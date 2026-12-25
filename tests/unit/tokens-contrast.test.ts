@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { composite, contrastRatio, parseColor } from "../support/color";
+import { composite, contrastRatio, luminance, parseColor } from "../support/color";
 import { customProperties } from "../support/css";
 
 const tokens = customProperties("src/styles/tokens.css");
@@ -9,19 +9,32 @@ const color = (name: string) => {
   return parseColor(value);
 };
 
-/** Ground behind a pane: both gradient stops, plus the brightest backdrop after blur and saturation. */
-const GROUNDS = ["ground-top", "ground-peak", "ground-bottom"] as const;
+/** The backdrop filter dims whatever is behind a pane by this factor (`brightness()`). */
+const brightness = Number(tokens["pane-brightness"]);
+const dim = (c: ReturnType<typeof parseColor>) => ({ ...c, r: c.r * brightness, g: c.g * brightness, b: c.b * brightness });
+
+/**
+ * Backdrops behind a pane, after the pane's backdrop filter: both gradient stops dimmed by the brightness factor,
+ * plus the brightest backdrop after blur, saturation and brightness (`ground-peak` already includes the factor).
+ */
+const BACKDROPS = {
+  "ground-top": () => dim(color("ground-top")),
+  "ground-peak": () => color("ground-peak"),
+  "ground-bottom": () => dim(color("ground-bottom")),
+} as const;
+const GROUNDS = Object.keys(BACKDROPS) as Array<keyof typeof BACKDROPS>;
 const TEXT_TOKENS = ["text", "text-muted", "accent", "danger"] as const;
 
 describe("design token contrast", () => {
-  it("Token pairs pass at both gradient extremes: text over the minimum pane tint", () => {
+  it("Token pairs pass at both gradient extremes: text over the lightest pane tint and the dimmed backdrops", () => {
     // Arrange
     const tint = color("pane-tint-min");
     const failures: string[] = [];
+    expect(brightness).toBeGreaterThan(0);
 
     // Act
     for (const ground of GROUNDS) {
-      const surface = composite(tint, color(ground));
+      const surface = composite(tint, BACKDROPS[ground]());
       for (const text of TEXT_TOKENS) {
         const ratio = contrastRatio(color(text), surface);
         if (ratio < 4.5) failures.push(`${text} on ${ground}: ${ratio.toFixed(2)}`);
@@ -81,7 +94,22 @@ describe("design token contrast", () => {
 
     // Assert
     expect(declared).toEqual(radii);
-    expect(min.a).toBeGreaterThanOrEqual(0.6);
     expect(max.a).toBeGreaterThanOrEqual(min.a);
+  });
+
+  it("keeps ground-peak at or above every dimmed ground the panes can sit over, glows included", () => {
+    // Arrange
+    const peak = luminance(color("ground-peak"));
+    const glows = Object.keys(tokens).filter((n) => n.startsWith("ground-glow-"));
+
+    // Act
+    const brightest = [
+      luminance(dim(color("ground-top"))),
+      ...glows.map((g) => luminance(dim(composite(color(g), color("ground-top"))))),
+    ];
+
+    // Assert
+    expect(glows.length).toBeGreaterThanOrEqual(2);
+    for (const l of brightest) expect(peak).toBeGreaterThanOrEqual(l);
   });
 });

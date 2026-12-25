@@ -5,24 +5,33 @@
 
 :root {
   --pane-bg: linear-gradient(180deg, var(--pane-tint-min), var(--pane-tint-max));
-  --pane-backdrop: blur(var(--pane-blur)) saturate(var(--pane-saturate));
+  --pane-layers: var(--pane-sheen), var(--pane-bg);
+  --pane-backdrop: blur(var(--pane-blur)) saturate(var(--pane-saturate)) brightness(var(--pane-brightness));
 }
 
-/* The gradient lives on its own fixed layer: a fixed-attachment background behind backdrop-filter smears on repaint. */
+/*
+ * The ground lives on its own fixed layer: a fixed-attachment background behind backdrop-filter smears on repaint.
+ * Soft orange glows sit over the vertical gradient so a pane's blur and saturation have something to act on;
+ * each glow fades to transparent inside its ellipse, away from the left gutter, so the gutter keeps the plain gradient.
+ */
 body::before {
   content: "";
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: linear-gradient(180deg, var(--ground-top) 0%, var(--ground-mid) 55%, var(--ground-bottom) 100%);
+  background:
+    radial-gradient(ellipse 50vw 32vh at 78% 10%, var(--ground-glow-a), transparent),
+    radial-gradient(ellipse 45vw 30vh at 68% 50%, var(--ground-glow-b), transparent),
+    radial-gradient(ellipse 40vw 28vh at 55% 86%, var(--ground-glow-c), transparent),
+    linear-gradient(180deg, var(--ground-top) 0%, var(--ground-mid) 55%, var(--ground-bottom) 100%);
 }
 
 .glass,
 .menu__card,
 .menu__empty,
 .toast {
-  background: var(--pane-bg);
+  background: var(--pane-layers);
   -webkit-backdrop-filter: var(--pane-backdrop);
   backdrop-filter: var(--pane-backdrop);
   border: 1px solid var(--pane-border);
@@ -35,7 +44,7 @@ body::before {
 /* Browsers without backdrop filters (some Smart TVs) get an opaque pane with the same borders and radii. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :root {
-    --pane-bg: var(--pane-fallback);
+    --pane-layers: var(--pane-fallback);
     --pane-backdrop: none;
   }
   .modal__scrim {
@@ -45,7 +54,7 @@ body::before {
 
 @media (prefers-reduced-transparency: reduce) {
   :root {
-    --pane-bg: var(--pane-fallback);
+    --pane-layers: var(--pane-fallback);
     --pane-backdrop: none;
   }
   .modal__scrim {

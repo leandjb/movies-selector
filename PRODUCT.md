@@ -35,7 +35,7 @@ A crowd-ranked shortlist where the poster, title, year, and score make the brows
 - Movie cards show: poster, title, year, TMDB score (when TMDB resolved the title), and IMDb, TMDB, and Details links.
 - A details page at `movie/?id=tt…` shows a TMDB section (backdrop, overview, genres, runtime, score, top cast, trailer link) and an IMDb section, for any IMDb title id.
 - A vote budget (1 to 99, default 10) is allocated across loaded movies; the navbar pill counts the votes still missing; the winner is revealed on demand, with ties broken by order added.
-- Import by IMDb link (locale-prefixed links accepted), by gist URL or ID, or by GitHub username with a picklist.
+- Import by IMDb or TMDB title link (locale-prefixed links accepted; a TMDB link resolves to its IMDb id and needs the TMDB key), by gist URL or ID, or by GitHub username with a picklist.
 - The board holds at most 9 movies. Fetching is bounded: a small concurrency window, paced starts, in-flight dedup and a session cache, `Retry-After` honored on 429, and at most four requests per movie.
 - Interactive behavior is bundled TypeScript with no framework; the only runtime network targets are TMDB, IMDb, and GitHub.
 - WCAG 2.2 AA conformance is proven automatically (axe-core plus pixel-sampled contrast over the gradient and glass).

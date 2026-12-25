@@ -52,6 +52,8 @@ export const world = {
   imdb: new Map<string, ImdbEntry | Failure>(),
   gists: new Map<string, { files: Record<string, GistFile> } | Failure>(),
   users: new Map<string, Array<Record<string, unknown>> | Failure>(),
+  /** `external_ids` answers keyed `movie-278` / `tv-1396`: an IMDb id, `null` (none), or a failure. Unset keys derive from `tmdb`. */
+  externalIds: new Map<string, string | null | Failure>(),
   raw: new Map<string, string>(),
   requests: [] as URL[],
   reset(): void {
@@ -59,6 +61,7 @@ export const world = {
     this.imdb.clear();
     this.gists.clear();
     this.users.clear();
+    this.externalIds.clear();
     this.raw.clear();
     this.requests.length = 0;
   },
@@ -110,6 +113,16 @@ export function respond(url: URL): Reply {
       const entry = world.tmdb.get(decodeURIComponent(find[1]!));
       if (!entry) return { status: 200, json: { movie_results: [], tv_results: [] } };
       return isFailure(entry) ? fail(entry) : { status: 200, json: findPayload(entry) };
+    }
+    const external = /^\/3\/(movie|tv)\/(\d+)\/external_ids$/.exec(path);
+    if (external) {
+      const key = `${external[1]}-${external[2]}`;
+      const set = world.externalIds.get(key);
+      if (set !== undefined) return isFailure(set) ? fail(set) : { status: 200, json: { id: Number(external[2]), imdb_id: set } };
+      const found = [...world.tmdb.entries()].find(
+        ([, e]) => !isFailure(e) && e.tmdbId === Number(external[2]) && e.mediaType === external[1],
+      );
+      return found ? { status: 200, json: { id: Number(external[2]), imdb_id: found[0] } } : notFound;
     }
     const details = /^\/3\/(movie|tv)\/(\d+)$/.exec(path);
     if (details) {

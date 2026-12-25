@@ -121,9 +121,10 @@ describe("CI workflow", () => {
     expect(deploy.concurrency).toEqual({ group: "pages", "cancel-in-progress": false });
   });
 
-  it("maps the TMDB secret to the build variable in the build job only", () => {
+  it("CI maps the secret to the variable: the TMDB secret reaches the build job only", () => {
     // Arrange
     const withKey = Object.entries(jobs).filter(([, job]) => JSON.stringify(job).includes("PUBLIC_TMDB_API_KEY"));
+    const withSecret = Object.entries(jobs).filter(([, job]) => JSON.stringify(job).includes("secrets.TMDB_API_KEY"));
 
     // Act
     const [name, job] = withKey[0]!;
@@ -131,6 +132,7 @@ describe("CI workflow", () => {
 
     // Assert
     expect(withKey).toHaveLength(1);
+    expect(withSecret.map(([n]) => n)).toEqual(["build"]);
     expect(name).toBe("build");
     expect(buildStep?.env?.PUBLIC_TMDB_API_KEY).toBe("${{ secrets.TMDB_API_KEY }}");
     expect(stepsText(jobs.build!)).toContain("pnpm build");

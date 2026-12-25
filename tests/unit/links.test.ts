@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractImdbIds, imdbTitleUrl, isImdbId } from "../../src/lib/links";
+import { extractImdbIds, imdbTitleUrl, isImdbId, parseTitleRefs, parseTmdbParam } from "../../src/lib/links";
 
 describe("IMDb link parsing", () => {
   it("extracts the id from a canonical title link", () => {
@@ -123,5 +123,101 @@ describe("IMDb link parsing", () => {
 
     // Assert
     expect(url).toBe("https://www.imdb.com/title/tt0111161/");
+  });
+});
+
+describe("TMDB link parsing", () => {
+  it("Canonical and slugged links are recognized", () => {
+    // Arrange
+    const text = "https://www.themoviedb.org/movie/278\nhttps://www.themoviedb.org/tv/1396-breaking-bad";
+
+    // Act
+    const refs = parseTitleRefs(text);
+
+    // Assert
+    expect(refs).toEqual([
+      { kind: "tmdb", type: "movie", id: 278 },
+      { kind: "tmdb", type: "tv", id: 1396 },
+    ]);
+  });
+
+  it("Localized and decorated links are recognized", () => {
+    // Arrange
+    const text = [
+      "https://www.themoviedb.org/es/movie/278-cadena-perpetua?language=es-ES",
+      "themoviedb.org/pt-BR/tv/1396#cast",
+    ].join("\n");
+
+    // Act
+    const refs = parseTitleRefs(text);
+
+    // Assert
+    expect(refs).toEqual([
+      { kind: "tmdb", type: "movie", id: 278 },
+      { kind: "tmdb", type: "tv", id: 1396 },
+    ]);
+  });
+
+  it("Other links are not recognized", () => {
+    // Arrange
+    const text = [
+      "https://www.themoviedb.org/person/287-brad-pitt",
+      "https://example.com/movie/278",
+      "https://notthemoviedb.org/movie/278",
+      "278",
+    ].join("\n");
+
+    // Act
+    const refs = parseTitleRefs(text);
+
+    // Assert
+    expect(refs).toEqual([]);
+  });
+
+  it("returns IMDb and TMDB references in order of appearance", () => {
+    // Arrange
+    const text = [
+      "https://www.themoviedb.org/movie/278",
+      "https://www.imdb.com/title/tt0111161/",
+      "https://www.themoviedb.org/tv/1396",
+    ].join("\n");
+
+    // Act
+    const refs = parseTitleRefs(text);
+
+    // Assert
+    expect(refs).toEqual([
+      { kind: "tmdb", type: "movie", id: 278 },
+      { kind: "imdb", id: "tt0111161" },
+      { kind: "tmdb", type: "tv", id: 1396 },
+    ]);
+  });
+
+  it("returns nothing for empty or non-string input", () => {
+    // Arrange
+    const inputs = ["", null, undefined, 42];
+
+    // Act
+    const results = inputs.map((v) => parseTitleRefs(v as unknown as string));
+
+    // Assert
+    expect(results).toEqual([[], [], [], []]);
+  });
+
+  it("parses the details page reference form", () => {
+    // Arrange
+    const valid = ["movie-278", "tv-1396"];
+    const invalid = ["", "movie", "movie-", "movie-x", "person-1", "movie-278x", "MOVIE-278", null];
+
+    // Act
+    const parsed = valid.map(parseTmdbParam);
+    const rejected = invalid.map(parseTmdbParam);
+
+    // Assert
+    expect(parsed).toEqual([
+      { kind: "tmdb", type: "movie", id: 278 },
+      { kind: "tmdb", type: "tv", id: 1396 },
+    ]);
+    expect(rejected.every((r) => r === null)).toBe(true);
   });
 });

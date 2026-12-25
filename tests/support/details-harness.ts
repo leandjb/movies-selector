@@ -24,11 +24,13 @@ export interface DetailsHarness {
 export interface OpenDetailsOptions extends PageOptions {
   /** Query string after `movie/?`. Defaults to `id=<id>` when `id` is given. */
   id?: string | null;
+  /** A raw query string (without `?`), for pages addressed by `tmdb=` or several parameters. */
+  query?: string;
   tmdbKey?: string;
 }
 
 export async function openDetails(options: OpenDetailsOptions = {}): Promise<DetailsHarness> {
-  const query = options.id === null ? "" : options.id === undefined ? "" : `?id=${options.id}`;
+  const query = options.query !== undefined ? `?${options.query}` : options.id === null ? "" : options.id === undefined ? "" : `?id=${options.id}`;
   const dom = loadPage(await detailsHtml(), { ...options, url: options.url ?? `${SITE_URL}movie/${query}` });
   const { window } = dom;
   const { document } = window;

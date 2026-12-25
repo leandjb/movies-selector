@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   backdropUrl,
   detailsUrl,
+  externalIdsUrl,
   findUrl,
   normalizeDetails,
+  normalizeExternalIds,
   normalizeFind,
   posterUrl,
   roundScore,
@@ -283,5 +285,41 @@ describe("TMDB details", () => {
 
     // Assert
     expect(results).toEqual([null, null, null, null]);
+  });
+});
+
+describe("TMDB external ids", () => {
+  it("builds the external_ids URL with the key as the api_key parameter", () => {
+    // Arrange
+    const type = "tv";
+
+    // Act
+    const url = new URL(externalIdsUrl(type, 1396, "KEY123"));
+
+    // Assert
+    expect(url.origin + url.pathname).toBe("https://api.themoviedb.org/3/tv/1396/external_ids");
+    expect(url.searchParams.get("api_key")).toBe("KEY123");
+  });
+
+  it("reads the IMDb id when present", () => {
+    // Arrange
+    const payload = { id: 278, imdb_id: "tt0111161", wikidata_id: "Q172241" };
+
+    // Act
+    const id = normalizeExternalIds(payload);
+
+    // Assert
+    expect(id).toBe("tt0111161");
+  });
+
+  it("returns null when the IMDb id is null, empty, malformed, or the payload unusable", () => {
+    // Arrange
+    const payloads = [{ imdb_id: null }, { imdb_id: "" }, { imdb_id: "nm0000093" }, { imdb_id: "tt12" }, {}, null, "x"];
+
+    // Act
+    const ids = payloads.map(normalizeExternalIds);
+
+    // Assert
+    expect(ids.every((id) => id === null)).toBe(true);
   });
 });

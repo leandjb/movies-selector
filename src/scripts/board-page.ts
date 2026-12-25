@@ -3,6 +3,7 @@ import { config } from "../lib/config";
 import { classifyGistRef, fetchGistText, GistError, type GistErrorCode } from "../lib/gist";
 import { listUserGists, type GistSummary } from "../lib/gists-list";
 import { createResolver } from "../lib/metadata/resolve";
+import { parseTitleRefs, TMDB_KEYLESS_MESSAGE, type TmdbRef } from "../lib/links";
 import { POSTER_FALLBACK } from "../lib/poster";
 import { createQueue } from "../lib/queue";
 import { loadGistUser, loadVotes, saveGistUser, saveVotes } from "../lib/storage";
@@ -39,7 +40,29 @@ export interface BoardPageController {
   idle(): Promise<void>;
 }
 
-type Job = { kind: "hydrate" | "enrich"; id: string };
+type Job = { kind: "hydrate" | "enrich"; id: string } | { kind: "resolve"; ref: TmdbRef };
+
+/** What a queue job yields: card details, or (for `resolve`) the IMDb id of a TMDB title. */
+type JobResult = Details | string | null;
+
+/** What happened to the links of one add, beyond the board's own summary. */
+interface AddOutcome {
+  summary: AddSummary;
+  /** TMDB links rejected up front because the build has no key. */
+  keyless: number;
+  /** TMDB titles that exist but hold no IMDb id. */
+  noImdb: number;
+  /** TMDB links whose lookup failed (error status, timeout, no such title). */
+  failed: number;
+}
+
+const MESSAGES = {
+  invalid: "That doesn't look like a valid IMDb or TMDB title link.",
+  keyless: `${TMDB_KEYLESS_MESSAGE} Paste an IMDb link instead.`,
+  noImdb: "That TMDB title has no IMDb id, so it can't be added.",
+  failed: "Could not resolve that TMDB link — try again later.",
+  resolving: "Resolving TMDB links…",
+} as const;
 
 const GIST_ERRORS: Partial<Record<GistErrorCode, string>> = {
   "bad-ref": "That doesn't look like a gist URL or ID.",
@@ -55,6 +78,8 @@ const GIST_LIST_ERRORS: Partial<Record<GistErrorCode, string>> = {
   "rate-limited": "GitHub rate limit reached — try again in a few minutes.",
   "no-importable-gist": "That user has no gist with a .txt file to import.",
 };
+
+const ADDER_PLACEHOLDER = "Paste an IMDb or TMDB link, e.g. https://www.imdb.com/title/tt0118881/";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -74,8 +99,11 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
   const storage = safeStorage(win);
 
   const resolver = createResolver({ fetch: options.fetch, tmdbKey: options.tmdbKey ?? config.tmdbKey });
-  const queue = createQueue<Job, Details>({
-    worker: (job) => (job.kind === "enrich" ? resolver.resolveTmdb(job.id) : resolver.resolve(job.id)),
+  const queue = createQueue<Job, JobResult>({
+    worker: (job) => {
+      if (job.kind === "resolve") return resolver.resolveImdbId(job.ref.type, job.ref.id);
+      return job.kind === "enrich" ? resolver.resolveTmdb(job.id) : resolver.resolve(job.id);
+    },
     concurrency: options.queue?.concurrency ?? 3,
     gap: options.queue?.gap,
     jitter: options.queue?.jitter,
@@ -120,6 +148,9 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
     void promise.finally(() => pending.delete(promise)).catch(() => undefined);
     return promise;
   };
+
+  /** Number of adds currently waiting on TMDB; keeps the submit button disabled. */
+  let resolving = 0;
 
   /* ---- rendering ---- */
   const cardFor = (id: string): HTMLElement | undefined =>
@@ -190,9 +221,9 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
     showWinnerBtn.disabled = empty;
 
     const full = board.isFull();
-    adderAdd.disabled = full;
+    adderAdd.disabled = full || resolving > 0;
     adderInput.disabled = full;
-    adderInput.placeholder = full ? "Board is full (9 / 9)" : "Paste an IMDb link, e.g. https://www.imdb.com/title/tt0118881/";
+    adderInput.placeholder = full ? "Board is full (9 / 9)" : ADDER_PLACEHOLDER;
     renderTopbar();
   }
 
@@ -218,7 +249,7 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
       queue.enqueue({ kind: "hydrate", id }, id).then(
         (details) => {
           if (!board.hasId(id)) return;
-          board.hydrate(id, details);
+          board.hydrate(id, details as Details);
           render();
         },
         () => {
@@ -233,7 +264,7 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
     track(
       queue.enqueue({ kind: "enrich", id }, `enrich:${id}`).then(
         (details) => {
-          if (board.enrich(id, details)) render();
+          if (board.enrich(id, details as Details)) render();
         },
         () => {
           board.enrich(id, null);
@@ -243,24 +274,71 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
   }
 
   /* ---- add pipeline ---- */
-  function handleAdd(raw: string, announce = true): AddSummary {
-    const summary = board.addFromText(raw);
+  /** One TMDB link to an IMDb id: the id, `"none"` (TMDB holds none), or `"failed"`. */
+  const resolveRef = (ref: TmdbRef): Promise<string> =>
+    queue.enqueue({ kind: "resolve", ref }, `resolve:${ref.type}-${ref.id}`).then(
+      (id) => (typeof id === "string" ? id : "none"),
+      () => "failed",
+    );
+
+  /**
+   * Adds every IMDb and TMDB link in `raw`, in order. IMDb-only text (and a keyless build) stays synchronous;
+   * text with TMDB links waits for their IMDb ids, then adds everything at once.
+   */
+  function addLinks(raw: string): AddOutcome | Promise<AddOutcome> {
+    const text = String(raw || "");
+    const refs = parseTitleRefs(text);
+    const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
+    const unrecognized = Math.max(0, lines.length - refs.length);
+    const tmdbRefs = refs.filter((r): r is TmdbRef => r.kind === "tmdb");
+
+    if (tmdbRefs.length === 0) return { summary: board.addFromText(text), keyless: 0, noImdb: 0, failed: 0 };
+    if (!resolver.tmdbEnabled) {
+      const imdbIds = refs.flatMap((r) => (r.kind === "imdb" ? [r.id] : []));
+      const summary = board.addIds(imdbIds, unrecognized + tmdbRefs.length);
+      return { summary, keyless: tmdbRefs.length, noImdb: 0, failed: 0 };
+    }
+
+    resolving += 1;
+    adderAdd.disabled = true;
+    const progress = toasts.show(MESSAGES.resolving);
+    return Promise.all(refs.map((r) => (r.kind === "imdb" ? r.id : resolveRef(r)))).then((results) => {
+      resolving -= 1;
+      toasts.dismiss(progress.id);
+      const idsInOrder = results.filter((r) => r !== "none" && r !== "failed");
+      const noImdb = results.filter((r) => r === "none").length;
+      const failed = results.filter((r) => r === "failed").length;
+      return { summary: board.addIds(idsInOrder, unrecognized + noImdb + failed), keyless: 0, noImdb, failed };
+    });
+  }
+
+  /** Renders the board, reports the outcome, and hydrates what was added. */
+  function finishAdd({ summary, keyless, noImdb, failed }: AddOutcome, announce: boolean): AddSummary {
     render();
     if (announce) {
       if (summary.addedIds.length > 0) say(summaryText(summary));
       else if (summary.duplicates > 0) say("That movie is already on the board.", true);
-      else if (summary.invalid > 0) say("That doesn't look like a valid IMDb link.", true);
+      else if (keyless > 0) say(MESSAGES.keyless, true);
+      else if (noImdb > 0) say(MESSAGES.noImdb, true);
+      else if (failed > 0) say(MESSAGES.failed, true);
+      else if (summary.invalid > 0) say(MESSAGES.invalid, true);
       else if (summary.skipped > 0) say("Board is full (9 / 9).", true);
     }
     for (const id of summary.addedIds) enqueueHydration(id);
     return summary;
   }
 
+  /** Synchronous for IMDb-only text, so the card appears at once; a promise when TMDB links must resolve first. */
+  function handleAdd(raw: string, announce = true): AddSummary | Promise<AddSummary> {
+    const outcome = addLinks(raw);
+    return outcome instanceof Promise ? outcome.then((o) => finishAdd(o, announce)) : finishAdd(outcome, announce);
+  }
+
   adderForm.addEventListener("submit", (event) => {
     event.preventDefault();
     const value = adderInput.value.trim();
     if (!value) return;
-    handleAdd(value);
+    void track(Promise.resolve(handleAdd(value)));
     adderInput.value = "";
   });
 
@@ -303,8 +381,8 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
     gistImportBtn.disabled = true;
     try {
       const { name, content } = await fetchGistText(ref, options.fetch);
-      const summary = handleAdd(content, false);
-      say(`Imported ${name}: ${summaryText(summary) || "no IMDb links found"}`);
+      const summary = await handleAdd(content, false);
+      say(`Imported ${name}: ${summaryText(summary) || "no IMDb or TMDB links found"}`);
       gistInput.value = "";
     } catch (err) {
       say((err instanceof GistError && GIST_ERRORS[err.code]) || "Could not import that gist.", true);

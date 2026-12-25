@@ -5,9 +5,12 @@ colors:
   ground-top: "#f97316"
   ground-mid: "#c2410c"
   ground-bottom: "#451a03"
-  ground-peak: "#fb923c"
-  pane-tint-min: "rgba(28, 10, 2, 0.6)"
-  pane-tint-max: "rgba(28, 10, 2, 0.68)"
+  ground-glow-a: "rgba(255, 176, 72, 0.6)"
+  ground-glow-b: "rgba(255, 200, 100, 0.5)"
+  ground-glow-c: "rgba(255, 150, 50, 0.5)"
+  ground-peak: "#b8722e"
+  pane-tint-min: "rgba(28, 10, 2, 0.42)"
+  pane-tint-max: "rgba(28, 10, 2, 0.5)"
   pane-fallback: "#3b1606"
   pane-border: "rgba(255, 237, 213, 0.22)"
   pane-lip: "rgba(255, 237, 213, 0.18)"
@@ -109,13 +112,13 @@ components:
 
 **Creative North Star: "Glass Over Orange Dusk"**
 
-A movie-night shortlist rendered as liquid-glass panes floating over an orange sky that darkens toward dusk. The page ground is a vertical gradient from saturated orange at the top to dark orange at the bottom. Every piece of content (navbar, hero panels, control panels, movie cards, modals, toasts, details sections) sits on a dark-orange glass pane with a light specular lip, so the ground carries the mood and the panes carry the text. The winner's pane takes the accent when it is deliberately revealed.
+A movie-night shortlist rendered as liquid-glass panes floating over an orange sky that darkens toward dusk. The page ground is a vertical gradient from saturated orange at the top to dark orange at the bottom, with soft orange glows that the panes visibly blur. Every piece of content (navbar, hero panels, control panels, movie cards, modals, toasts, details sections) sits on a dark-orange glass pane with a light specular lip, so the ground carries the mood and the panes carry the text. The winner's pane takes the accent when it is deliberately revealed.
 
 Density is calm and modern: large panes, even radii, hairline borders, soft neutral depth. Motion is a quiet rise: panes settle into place, the missing-votes pill breathes, toasts slide in from the corner. Legibility is the discipline: every pane that holds text keeps at least 4.5:1 contrast over the brightest part of the gradient, posters sit in clear (unblurred) wells, and a browser without backdrop filters gets an opaque pane with the same borders and radii.
 
 **Key Characteristics:**
 - Orange vertical gradient ground: `ground-top` at the top, `ground-mid` in the middle, `ground-bottom` at the bottom. It never carries text directly.
-- Liquid-glass panes: a translucent dark-orange tint, a 20px blur with raised saturation, a 1px light border on all four sides, a specular lip, and a neutral shadow.
+- Liquid-glass panes: a translucent dark-orange tint, a 20px blur with raised saturation and a brightness of 0.7, a light diagonal sheen, a 1px light border on all four sides, a specular lip, and a neutral shadow.
 - One accent: gold (`accent`) with its dark ink. Everything else is cream text and dark-orange glass.
 - Symmetric by construction: equal borders on every side, one radius per component kind on every corner, equal-width grid columns with equal gaps.
 - Status lives up top: the navbar carries the board count, the missing-votes pill, and the reveal.
@@ -127,10 +130,12 @@ Cream and gold on dark-orange glass over an orange-to-ember gradient.
 
 ### Ground
 - **Ground Top** (#f97316), **Ground Mid** (#c2410c), **Ground Bottom** (#451a03): the vertical gradient, drawn on a fixed layer (`body::before`).
-- **Ground Peak** (#fb923c): not painted anywhere. It is the brightest backdrop a pane can sit over after blur and saturation, and the worst case for contrast tests.
+- **Ground Glow A, B, C** (rgba(255, 176, 72, 0.6), rgba(255, 200, 100, 0.5), rgba(255, 150, 50, 0.5)): soft orange highlights layered over the gradient as large radial ellipses on the same fixed layer. They give a pane's blur and saturation something to act on. They stay in the orange hue range and away from the left gutter.
+- **Ground Peak** (#b8722e): not painted anywhere. It is the brightest backdrop a pane can sit over after blur, saturation and the brightness reduction, and the worst case for contrast tests.
 
 ### Panes
-- **Pane Tint** (`pane-tint-min` rgba(28, 10, 2, 0.6) at the top, `pane-tint-max` rgba(28, 10, 2, 0.68) at the bottom): the glass fill.
+- **Pane Tint** (`pane-tint-min` rgba(28, 10, 2, 0.42) at the top, `pane-tint-max` rgba(28, 10, 2, 0.5) at the bottom): the glass fill. It is translucent (at most 0.5 alpha) so the blurred ground shows through; the backdrop filter dims what is behind it (`pane-brightness` 0.7) so contrast does not depend on an opaque tint.
+- **Pane Sheen** (`pane-sheen`, a 135deg cream wash at 0.12 alpha fading out by 40%): a second background layer of the pane, never a second backdrop filter.
 - **Pane Border** (rgba(255, 237, 213, 0.22)), **Pane Lip** (rgba(255, 237, 213, 0.18)), **Pane Shadow** (rgba(28, 10, 2, 0.45)).
 - **Pane Fallback** (#3b1606): the opaque fill used without backdrop-filter support and under `prefers-reduced-transparency`.
 - **Well** (rgba(28, 10, 2, 0.55)), **Track**, **Control Border**, **Control Fill**: sub-surfaces inside a pane. They are never glass themselves.

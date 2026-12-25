@@ -1,6 +1,14 @@
 import type { Details, MediaType } from "../types";
 import { normalizeSuggestion, suggestionUrl } from "./imdb";
-import { detailsUrl, findUrl, normalizeDetails, normalizeFind, type TmdbDetails, type TmdbSummary } from "./tmdb";
+import {
+  detailsUrl,
+  externalIdsUrl,
+  findUrl,
+  normalizeDetails,
+  normalizeExternalIds,
+  normalizeFind, type TmdbDetails,
+  type TmdbSummary,
+} from "./tmdb";
 
 /**
  * Metadata resolution: TMDB first, IMDb's suggestion endpoint as the direct fallback.
@@ -121,7 +129,13 @@ export function createResolver(options: ResolverOptions) {
     return details;
   }
 
-  return { tmdbEnabled, resolve, resolveTmdb, fetchImdb, fetchTmdbDetails };
+  /** One request: the IMDb id of a TMDB title, or `null` when TMDB holds none. Rejects on failure. */
+  async function resolveImdbId(type: MediaType, tmdbId: number): Promise<string | null> {
+    requireTmdb();
+    return normalizeExternalIds(await getJson(externalIdsUrl(type, tmdbId, tmdbKey)));
+  }
+
+  return { tmdbEnabled, resolve, resolveImdbId, resolveTmdb, fetchImdb, fetchTmdbDetails };
 }
 
 export type Resolver = ReturnType<typeof createResolver>;

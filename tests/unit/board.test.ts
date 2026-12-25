@@ -16,6 +16,94 @@ const tmdb = (over: Partial<Details> = {}): Details => ({
   ...over,
 });
 
+describe("adding resolved ids", () => {
+  const id = (n: number) => `tt${String(n).padStart(7, "0")}`;
+
+  it("adds the ids in order as loading cards", () => {
+    // Arrange
+    const board = createBoard(new MemoryStorage());
+
+    // Act
+    const summary = board.addIds([id(3), id(1), id(2)], 0);
+
+    // Assert
+    expect(summary).toMatchObject({ addedIds: [id(3), id(1), id(2)], duplicates: 0, invalid: 0, skipped: 0, full: false });
+    expect(board.list().map((m) => m.id)).toEqual([id(3), id(1), id(2)]);
+    expect(board.list().every((m) => m.status === "loading")).toBe(true);
+  });
+
+  it("counts duplicates, including those shared with IMDb-added cards and repeats in the same call", () => {
+    // Arrange
+    const board = createBoard(new MemoryStorage());
+    board.addFromText(link(1));
+
+    // Act
+    const summary = board.addIds([id(1), id(2), id(2)], 0);
+
+    // Assert
+    expect(summary).toMatchObject({ addedIds: [id(2)], duplicates: 2 });
+    expect(board.count()).toBe(2);
+  });
+
+  it("reports the invalid count it is given", () => {
+    // Arrange
+    const board = createBoard(new MemoryStorage());
+
+    // Act
+    const summary = board.addIds([id(1)], 3);
+
+    // Assert
+    expect(summary).toMatchObject({ addedIds: [id(1)], invalid: 3 });
+  });
+
+  it("enforces the 9-card limit and counts the skipped ids", () => {
+    // Arrange
+    const board = createBoard(new MemoryStorage());
+    const ids = Array.from({ length: 11 }, (_, i) => id(i + 1));
+
+    // Act
+    const summary = board.addIds(ids, 0);
+
+    // Assert
+    expect(summary.addedIds).toEqual(ids.slice(0, MAX_CARDS));
+    expect(summary).toMatchObject({ skipped: 2, full: true });
+  });
+
+  it("saves to storage once per call", () => {
+    // Arrange
+    const storage = new MemoryStorage();
+    let writes = 0;
+    const original = storage.setItem.bind(storage);
+    storage.setItem = (key, value) => {
+      writes += 1;
+      original(key, value);
+    };
+    const board = createBoard(storage);
+
+    // Act
+    board.addIds([id(1), id(2), id(3)], 0);
+
+    // Assert
+    expect(writes).toBe(1);
+    expect(parseBoard(storage.getItem(KEYS.board)).map((m) => m.id)).toEqual([id(1), id(2), id(3)]);
+  });
+
+  it("addFromText gives the same summary as parsing the links and calling addIds", () => {
+    // Arrange
+    const text = `${link(1)}\nnot a link\n${link(1)}\n${link(2)}`;
+    const viaText = createBoard(new MemoryStorage());
+    const viaIds = createBoard(new MemoryStorage());
+
+    // Act
+    const a = viaText.addFromText(text);
+    const b = viaIds.addIds([id(1), id(1), id(2)], 1);
+
+    // Assert
+    expect(a).toEqual(b);
+    expect(viaText.list()).toEqual(viaIds.list());
+  });
+});
+
 describe("adding from text", () => {
   it("Valid link creates a card immediately in the loading state", () => {
     // Arrange

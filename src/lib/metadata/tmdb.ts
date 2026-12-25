@@ -41,6 +41,9 @@ export const findUrl = (imdbId: string, key: string): string =>
 export const detailsUrl = (type: MediaType, tmdbId: number, key: string): string =>
   `${TMDB_API}/${type}/${tmdbId}?append_to_response=credits,videos&api_key=${encodeURIComponent(key)}`;
 
+export const externalIdsUrl = (type: MediaType, tmdbId: number, key: string): string =>
+  `${TMDB_API}/${type}/${tmdbId}/external_ids?api_key=${encodeURIComponent(key)}`;
+
 export const posterUrl = (path: unknown, size = "w500"): string | null => {
   const p = str(path);
   return p ? `${TMDB_IMAGE}/${size}${p}` : null;
@@ -120,4 +123,11 @@ export function normalizeDetails(payload: unknown, type: MediaType): TmdbDetails
     backdropUrl: backdropUrl(payload.backdrop_path),
     pageUrl: tmdbPageUrl(type, base.tmdbId),
   };
+}
+
+/** The IMDb title id of an `external_ids` response; `null` when TMDB holds none or it is malformed. */
+export function normalizeExternalIds(payload: unknown): string | null {
+  if (!isRecord(payload)) return null;
+  const id = str(payload.imdb_id);
+  return id !== null && /^tt\d{7,10}$/.test(id) ? id : null;
 }

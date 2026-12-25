@@ -11,6 +11,8 @@ import "../styles/layout.css";
 import "../styles/components.css";
 import Navbar from "../components/Navbar.astro";
 import Attribution from "../components/Attribution.astro";
+// Loading the module validates the TMDB credential and logs a warning once per build.
+import "../lib/config";
 
 interface Props {
   title: string;

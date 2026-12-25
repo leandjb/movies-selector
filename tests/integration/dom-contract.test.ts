@@ -70,7 +70,7 @@ describe("board page DOM contract", () => {
     const kickers = [...tools.querySelectorAll(".ctl__kicker")].map((n) => n.textContent);
 
     // Assert
-    expect(kickers).toEqual(["Number of persons", "Import by IMDb link", "Import from GitHub gist"]);
+    expect(kickers).toEqual(["Number of persons", "Import by IMDb or TMDB link", "Import from GitHub gist"]);
   });
 
   it("Budget progress is visible as a labelled progress bar", () => {

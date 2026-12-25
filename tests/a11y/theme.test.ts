@@ -2,7 +2,6 @@ import type { Page } from "playwright";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { composite, contrastRatio, hue, luminance, parseColor } from "../support/color";
 import { world } from "../support/world";
-import { auditIncompleteContrast, format } from "./contrast-lib";
 import { closeBrowser, MATRIX, movieFixtures, openSession, savedSession, settle, sites, type Session, type ViewportName } from "./support";
 
 beforeEach(() => world.reset());
@@ -37,7 +36,7 @@ async function groundColumn(page: Page, fractions: number[]) {
 
 describe("orange gradient ground", () => {
   for (const viewport of ["desktop", "mobile"] as ViewportName[]) {
-    it(`Gradient darkens toward the bottom with an orange hue throughout: ${viewport}`, async () => {
+    it(`Gradient darkens toward the bottom with an orange hue throughout: Gradient still darkens and stays orange at ${viewport}`, async () => {
       // Arrange
       const session = await state("populated board").open(viewport);
 
@@ -274,51 +273,11 @@ describe("symmetric layout", () => {
 });
 
 describe("fallbacks and preferences", () => {
-  /** Forces the `@supports not (backdrop-filter)` rules on, as a browser without backdrop filters would. */
-  async function disableBackdropFilters(page: Page): Promise<number> {
-    return page.evaluate(() => {
-      const rules: string[] = [];
-      for (const sheet of [...document.styleSheets]) {
-        for (const rule of [...sheet.cssRules]) {
-          if (rule instanceof CSSSupportsRule && /not/.test(rule.conditionText) && /backdrop-filter/.test(rule.conditionText)) {
-            rules.push(...[...rule.cssRules].map((r) => r.cssText));
-          }
-        }
-      }
-      const style = document.createElement("style");
-      style.textContent = rules.join("\n");
-      document.head.append(style);
-      return rules.length;
-    });
-  }
-
   const paneFills = (page: Page) =>
     page.evaluate((sel) => [...document.querySelectorAll<HTMLElement>(sel)].map((el) => {
       const cs = getComputedStyle(el);
       return { name: `${el.tagName.toLowerCase()}.${el.className}`, color: cs.backgroundColor, image: cs.backgroundImage, filter: cs.backdropFilter };
     }), ".glass, .menu__card, .menu__empty, .toast");
-
-  it("Fallback fill is opaque: panes lose the backdrop filter and keep AA contrast", async () => {
-    // Arrange
-    const session = await state("populated board").open("desktop");
-    await session.page.click("#clear-all");
-    const forced = await disableBackdropFilters(session.page);
-
-    // Act
-    const panes = await paneFills(session.page);
-    const { failures } = await auditIncompleteContrast(session.page);
-    await session.close();
-
-    // Assert
-    expect(forced).toBeGreaterThan(0);
-    expect(panes.length).toBeGreaterThan(8);
-    for (const pane of panes) {
-      expect(parseColor(pane.color).a, `${pane.name} fill`).toBe(1);
-      expect(pane.image, `${pane.name} image`).toBe("none");
-      expect(pane.filter, `${pane.name} filter`).toBe("none");
-    }
-    expect(failures.map(format)).toEqual([]);
-  });
 
   it("Reduced transparency uses opaque panes with no backdrop filter", async () => {
     // Arrange

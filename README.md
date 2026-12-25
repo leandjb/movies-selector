@@ -1,6 +1,6 @@
 # The Shortlist
 
-A single-page movie-night voting board. Paste IMDb links (or import a `.txt`
+A single-page movie-night voting board. Paste IMDb or TMDB links (or import a `.txt`
 GitHub gist of links), set a vote budget, cast your votes in private, then
 reveal the winner on demand. No server, no accounts: everything stays in your
 browser.
@@ -33,12 +33,33 @@ keeps running until you stop it.
 
 ### TMDB key
 
-TMDB cards need a free TMDB **v3 API key**. Put it in a local `.env` (git
-ignores that file) as `PUBLIC_TMDB_API_KEY`. The key is inlined into the bundle
-at build time, so use only the read-only v3 key, never a password or a v4 write
-token. Without a key the build is **keyless**: TMDB is skipped and every card
-resolves from IMDb (no score, no TMDB link). The key is never committed; CI
-reads it from the `TMDB_API_KEY` repository secret.
+TMDB cards and TMDB links need a free TMDB **v3 API key**: the 32-character
+hexadecimal "API Key" in your TMDB account settings. Do not use the long "API
+Read Access Token" (the v4 token that starts with `eyJ`): it is not accepted, the
+build stays keyless, and a warning in the build or dev-server log says so. The
+key is public by design (it is inlined into the bundle), so use only the
+read-only v3 key.
+
+| Where | How the key is supplied |
+| --- | --- |
+| Local (`pnpm dev`, `pnpm build`) | `PUBLIC_TMDB_API_KEY` in an untracked `.env` (copy `.env.example`) |
+| Docker (`dev` service) | the same `.env`, or `PUBLIC_TMDB_API_KEY` exported in your shell; `preview` and `test` never receive it |
+| GitHub Actions | the `TMDB_API_KEY` repository secret, mapped to `PUBLIC_TMDB_API_KEY` in the production build job only |
+
+A misspelled variable (`PUBLIC_TMBD_API_KEY`) is detected and warned about.
+Without a valid key the build is **keyless**: TMDB is skipped, every card
+resolves from IMDb (no score, no TMDB link), and a pasted TMDB link is rejected
+with a message saying it needs a TMDB key. `.env` is ignored by git and by
+Docker build contexts; the key is never committed.
+
+### Adding movies
+
+Paste an IMDb title link or a TMDB title link (`themoviedb.org/movie/<id>` or
+`/tv/<id>`, with optional locale, slug, and query string) into the input, a
+`.txt` gist, or the gist picklist. A TMDB link resolves to the title's IMDb id
+(one request), so both link kinds name the same card. A title that has no IMDb
+id cannot be added. The details page also opens by TMDB reference:
+`movie/?tmdb=movie-278` or `movie/?tmdb=tv-1396`.
 
 ## Scripts
 
@@ -80,8 +101,9 @@ docker compose up -d --wait preview
 | `DEV_PORT` | `4321` | host port for `dev` (bound to `127.0.0.1`) |
 | `PREVIEW_PORT` | `8080` | host port for `preview` (the site is under `/movies-selector/`) |
 
-`dev` reads an optional local `.env`, so it can run with TMDB. The `preview`
-image is built **without** a key, so it contains no secret and runs keyless.
+`dev` receives `PUBLIC_TMDB_API_KEY` from your shell or from the local `.env`,
+so it can run with TMDB. The `preview` image is built **without** a key, so it
+contains no secret and runs keyless.
 
 ## Deployment
 

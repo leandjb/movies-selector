@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { delay, http, HttpResponse } from "msw";
+import { describe, expect, it, vi } from "vitest";
+import { KEYS } from "../../src/lib/storage";
 import { cardView, openBoard, type BoardHarness } from "../support/board-harness";
-import { imdbId, imdbLink, installNetwork, textGist, world } from "../support/msw";
+import { imdbId, imdbLink, installNetwork, respond, server, textGist, world } from "../support/msw";
 
 installNetwork();
 
@@ -34,7 +36,7 @@ describe("paste an IMDb link", () => {
     expect(page.$<HTMLInputElement>("imdb-input").value).toBe("");
   });
 
-  it("Invalid link is rejected with an error toast and creates no card", async () => {
+  it("Invalid link is rejected with an error toast and creates no card: Rejection names both kinds", async () => {
     // Arrange
     const page = await openBoard();
 
@@ -43,7 +45,7 @@ describe("paste an IMDb link", () => {
 
     // Assert
     expect(page.cards()).toHaveLength(0);
-    expect(page.toasts()).toEqual(["That doesn't look like a valid IMDb link."]);
+    expect(page.toasts()).toEqual(["That doesn't look like a valid IMDb or TMDB title link."]);
     expect(page.document.querySelector("#toast-region .toast")?.getAttribute("role")).toBe("alert");
   });
 
@@ -463,5 +465,369 @@ describe("find gists by username", () => {
 
     // Assert
     expect(page.window.localStorage.getItem("gistUser.v1")).toBe("octocat");
+  });
+});
+
+const tmdbLink = (n: number, type: "movie" | "tv" = "movie") => `https://www.themoviedb.org/${type}/${1000 + n}`;
+
+describe("paste a TMDB link", () => {
+  it("Valid TMDB link creates a card once resolved: TMDB link creates the same card as the IMDb link, identified by its IMDb id", async () => {
+    // Arrange
+    knownMovies(1, 1);
+    const page = await openBoard();
+
+    // Act
+    page.paste(tmdbLink(1));
+    await page.idle();
+
+    // Assert
+    expect(ids(page)).toEqual([imdbId(1)]);
+    expect(cardView(page.card(imdbId(1))).title).toBe("Movie 1");
+    expect(world.to("api.themoviedb.org").map((u) => u.pathname)).toContain("/3/movie/1001/external_ids");
+    expect(page.toasts()).toEqual(["Added 1 movie"]);
+    expect(page.stored<Array<{ id: string }>>(KEYS.board)?.map((m) => m.id)).toEqual([imdbId(1)]);
+  });
+
+  it("a TMDB tv link resolves through the tv endpoint", async () => {
+    // Arrange
+    world.tmdb.set(imdbId(5), { tmdbId: 1396, mediaType: "tv", title: "Breaking Bad", year: 2008 });
+    const page = await openBoard();
+
+    // Act
+    page.paste("https://www.themoviedb.org/tv/1396-breaking-bad");
+    await page.idle();
+
+    // Assert
+    expect(ids(page)).toEqual([imdbId(5)]);
+    expect(world.to("api.themoviedb.org").map((u) => u.pathname)).toContain("/3/tv/1396/external_ids");
+  });
+
+  it("slug and locale links create the same card", async () => {
+    // Arrange
+    knownMovies(1, 1);
+    const page = await openBoard();
+
+    // Act
+    page.paste("https://www.themoviedb.org/es/movie/1001-algo?language=es-ES");
+    await page.idle();
+
+    // Assert
+    expect(ids(page)).toEqual([imdbId(1)]);
+  });
+
+  it("TMDB and IMDb links are duplicates of each other: IMDb first", async () => {
+    // Arrange
+    knownMovies(1, 1);
+    const page = await openBoard();
+    page.paste(imdbLink(1));
+    await page.idle();
+
+    // Act
+    page.paste(tmdbLink(1));
+    await page.idle();
+
+    // Assert
+    expect(ids(page)).toEqual([imdbId(1)]);
+    expect(page.toasts().at(-1)).toBe("That movie is already on the board.");
+  });
+
+  it("TMDB and IMDb links are duplicates of each other: TMDB first", async () => {
+    // Arrange
+    knownMovies(1, 1);
+    const page = await openBoard();
+    page.paste(tmdbLink(1));
+    await page.idle();
+
+    // Act
+    page.paste(imdbLink(1));
+    await page.idle();
+
+    // Assert
+    expect(ids(page)).toEqual([imdbId(1)]);
+    expect(page.toasts().at(-1)).toBe("That movie is already on the board.");
+  });
+
+  it("Title without an IMDb id is rejected with its own message", async () => {
+    // Arrange
+    world.externalIds.set("movie-77", null);
+    const page = await openBoard();
+
+    // Act
+    page.paste("https://www.themoviedb.org/movie/77");
+    await page.idle();
+
+    // Assert
+    expect(page.cards()).toHaveLength(0);
+    expect(page.toasts().at(-1)).toBe("That TMDB title has no IMDb id, so it can't be added.");
+  });
+
+  it("Resolution failure is reported: a 404 and a 500 leave the board unchanged", async () => {
+    // Arrange
+    knownMovies(1, 1);
+    world.externalIds.set("movie-404", { status: 404 });
+    world.externalIds.set("movie-500", { status: 500 });
+    const page = await openBoard();
+    page.paste(imdbLink(1));
+    await page.idle();
+
+    // Act
+    page.paste("https://www.themoviedb.org/movie/404");
+    await page.idle();
+    page.paste("https://www.themoviedb.org/movie/500");
+    await page.idle();
+
+    // Assert
+    expect(ids(page)).toEqual([imdbId(1)]);
+    expect(page.toasts().slice(-2)).toEqual(["Could not resolve that TMDB link — try again later.", "Could not resolve that TMDB link — try again later."]);
+  });
+
+  it("Resolution failure is reported: a timeout leaves the board unchanged", async () => {
+    // Arrange
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const hang = ((_url: unknown, init?: RequestInit) =>
+        new Promise<Response>((_, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+        })) as typeof fetch;
+      const page = await openBoard({ mount: { fetch: hang } });
+
+      // Act
+      page.paste("https://www.themoviedb.org/movie/1001");
+      await vi.advanceTimersByTimeAsync(10_000);
+      await page.idle();
+
+      // Assert
+      expect(page.cards()).toHaveLength(0);
+      expect(page.toasts().at(-1)).toBe("Could not resolve that TMDB link — try again later.");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows progress and disables the button while resolving", async () => {
+    // Arrange
+    knownMovies(1, 1);
+    server.use(
+      http.get("https://api.themoviedb.org/3/movie/1001/external_ids", async ({ request }) => {
+        await delay(40);
+        return HttpResponse.json(respond(new URL(request.url)).json as never);
+      }),
+    );
+    const page = await openBoard();
+
+    // Act
+    page.paste(tmdbLink(1));
+    const during = { toasts: page.toasts(), disabled: page.$<HTMLButtonElement>("adder-add").disabled };
+    await page.idle();
+
+    // Assert
+    expect(during).toEqual({ toasts: ["Resolving TMDB links…"], disabled: true });
+    expect(page.$<HTMLButtonElement>("adder-add").disabled).toBe(false);
+    expect(page.toasts()).toEqual(["Added 1 movie"]);
+  });
+
+  it("a mixed batch keeps file order and reports one summary", async () => {
+    // Arrange
+    knownMovies(1, 4);
+    const page = await openBoard();
+
+    // Act
+    page.paste([tmdbLink(3), imdbLink(1), tmdbLink(2), imdbLink(4), imdbLink(1)].join("\n"));
+    await page.idle();
+
+    // Assert
+    expect(ids(page)).toEqual([imdbId(3), imdbId(1), imdbId(2), imdbId(4)]);
+    expect(page.toasts()).toEqual(["Added 4 movies · 1 duplicate"]);
+  });
+
+  it("IMDb-only text stays synchronous: the card exists before any await", async () => {
+    // Arrange
+    knownMovies(1, 1);
+    const page = await openBoard();
+
+    // Act
+    page.paste(imdbLink(1));
+    const immediately = ids(page);
+    await page.idle();
+
+    // Assert
+    expect(immediately).toEqual([imdbId(1)]);
+    expect(world.to("api.themoviedb.org").filter((u) => u.pathname.endsWith("/external_ids"))).toHaveLength(0);
+  });
+});
+
+describe("a keyless build", () => {
+  it("Keyless build rejects a TMDB link and makes no TMDB request", async () => {
+    // Arrange
+    knownMovies(1, 1);
+    const page = await openBoard({ tmdbKey: "" });
+
+    // Act
+    page.paste(tmdbLink(1));
+    await page.idle();
+
+    // Assert
+    expect(page.cards()).toHaveLength(0);
+    expect(page.toasts()).toEqual(["TMDB links need a TMDB key, and this build has none. Paste an IMDb link instead."]);
+    expect(world.to("api.themoviedb.org")).toHaveLength(0);
+  });
+
+  it("Keyless build still accepts IMDb links", async () => {
+    // Arrange
+    world.imdb.set(imdbId(1), { title: "Movie 1", year: 2000 });
+    const page = await openBoard({ tmdbKey: "" });
+
+    // Act
+    page.paste(imdbLink(1));
+    await page.idle();
+
+    // Assert
+    expect(ids(page)).toEqual([imdbId(1)]);
+    expect(cardView(page.card(imdbId(1))).title).toBe("Movie 1");
+    expect(world.to("api.themoviedb.org")).toHaveLength(0);
+  });
+});
+
+describe("TMDB links on every add path", () => {
+  it("Mixed text imports in order from a gist URL, with one summary and none invalid", async () => {
+    // Arrange
+    knownMovies(1, 4);
+    world.gists.set(GIST_ID, textGist([imdbLink(2), tmdbLink(1), imdbLink(4), tmdbLink(3)].join("\n")));
+    const page = await openBoard();
+
+    // Act
+    page.type("gist-input", `https://gist.github.com/octocat/${GIST_ID}`);
+    page.click("gist-import");
+    await page.idle();
+
+    // Assert
+    expect(ids(page)).toEqual([imdbId(2), imdbId(1), imdbId(4), imdbId(3)]);
+    expect(page.toasts().at(-1)).toBe("Imported movies.txt: Added 4 movies");
+  });
+
+  it("a bare gist id imports TMDB links too", async () => {
+    // Arrange
+    knownMovies(1, 2);
+    world.gists.set(GIST_ID, textGist(`${tmdbLink(1)}\n${tmdbLink(2)}`));
+    const page = await openBoard();
+
+    // Act
+    page.type("gist-input", GIST_ID);
+    page.press("gist-input", "Enter");
+    await page.idle();
+
+    // Assert
+    expect(ids(page)).toEqual([imdbId(1), imdbId(2)]);
+  });
+
+  it("a gist chosen from the username picklist imports TMDB links too", async () => {
+    // Arrange
+    knownMovies(1, 2);
+    world.users.set("octocat", [
+      { id: OTHER_ID, description: "Movie night", created_at: "2025-01-01T00:00:00Z", files: { "m.txt": { filename: "m.txt", type: "text/plain" } } },
+    ]);
+    world.gists.set(OTHER_ID, textGist(`${tmdbLink(2)}\n${imdbLink(1)}`));
+    const page = await openBoard();
+
+    // Act
+    page.type("gist-input", "octocat");
+    page.click("gist-import");
+    await page.idle();
+    page.click(page.document.querySelector(".gist-picklist__item")!);
+    await page.idle();
+
+    // Assert
+    expect(ids(page)).toEqual([imdbId(2), imdbId(1)]);
+  });
+
+  it("Summary counts both link kinds: added, duplicate, invalid, and skipped", async () => {
+    // Arrange
+    knownMovies(1, 11);
+    world.externalIds.set("movie-77", null);
+    const text = [
+      imdbLink(1),
+      tmdbLink(1),
+      "https://www.themoviedb.org/movie/77",
+      "not a link",
+      ...[2, 3, 4, 5, 6, 7, 8].map((n) => tmdbLink(n)),
+      imdbLink(9),
+      tmdbLink(10),
+    ].join("\n");
+    world.gists.set(GIST_ID, textGist(text));
+    const page = await openBoard();
+
+    // Act
+    page.type("gist-input", GIST_ID);
+    page.click("gist-import");
+    await page.idle();
+
+    // Assert
+    expect(page.cards()).toHaveLength(9);
+    expect(page.toasts().at(-1)).toBe("Imported movies.txt: Added 9 movies · 1 duplicate · 2 invalid · 1 skipped (board full)");
+  });
+
+  it("Board limit applies to TMDB links: a full board rejects a new link", async () => {
+    // Arrange
+    knownMovies(1, 10);
+    const page = await openBoard();
+    page.paste(links(1, 9));
+    await page.idle();
+    world.gists.set(GIST_ID, textGist(tmdbLink(10)));
+
+    // Act
+    page.type("gist-input", GIST_ID);
+    page.click("gist-import");
+    await page.idle();
+
+    // Assert
+    expect(page.cards()).toHaveLength(9);
+    expect(page.toasts().at(-1)).toBe("Imported movies.txt: 1 skipped (board full)");
+  });
+
+  it("Resolution stays within the request budget: bounded concurrency and one request per link", async () => {
+    // Arrange
+    knownMovies(1, 6);
+    let active = 0;
+    let peak = 0;
+    server.use(
+      http.get("https://api.themoviedb.org/3/:type/:id/external_ids", async ({ request }) => {
+        active += 1;
+        peak = Math.max(peak, active);
+        await delay(15);
+        active -= 1;
+        return HttpResponse.json(respond(new URL(request.url)).json as never);
+      }),
+    );
+    world.gists.set(GIST_ID, textGist([1, 2, 3, 4, 5, 6].map((n) => tmdbLink(n)).join("\n")));
+    const page = await openBoard();
+
+    // Act
+    page.type("gist-input", GIST_ID);
+    page.click("gist-import");
+    await page.idle();
+
+    // Assert
+    const lookups = world.to("api.themoviedb.org").filter((u) => u.pathname.endsWith("/external_ids"));
+    expect(page.cards()).toHaveLength(6);
+    expect(lookups).toHaveLength(6);
+    expect(peak).toBeGreaterThan(1);
+    expect(peak).toBeLessThanOrEqual(3);
+  });
+});
+
+describe("the link inputs say which links they accept", () => {
+  it("Input advertises both link kinds in its label and placeholder", async () => {
+    // Arrange
+    const page = await openBoard();
+
+    // Act
+    const label = page.document.querySelector("label[for='imdb-input']")?.textContent ?? "";
+    const placeholder = page.$<HTMLInputElement>("imdb-input").placeholder;
+
+    // Assert
+    expect(label).toMatch(/IMDb/);
+    expect(label).toMatch(/TMDB/);
+    expect(placeholder).toMatch(/IMDb/);
+    expect(placeholder).toMatch(/TMDB/);
   });
 });

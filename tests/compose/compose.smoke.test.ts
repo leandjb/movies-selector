@@ -12,6 +12,8 @@ const DEFAULT_DEV_PORT = process.env.DEV_PORT || "4321";
 const OVERRIDE_PREVIEW_PORT = "18081";
 const OVERRIDE_DEV_PORT = "14321";
 const BASE = "/movies-selector/";
+/** A throwaway v3-shaped key: never a real credential. */
+const THROWAWAY_KEY = "0123456789abcdef0123456789abcdef";
 
 interface Run {
   status: number | null;
@@ -146,6 +148,25 @@ describe("Docker Compose environment", () => {
       expect(body).toContain('id="movie-grid"');
     });
 
+    it("Preview serves a keyless bundle even when the key is in the host environment", async () => {
+      // Arrange
+      composeOrThrow(["build", "preview"], { env: { PUBLIC_TMDB_API_KEY: THROWAWAY_KEY } });
+      composeOrThrow(["up", "-d", "--wait", "--wait-timeout", "30", "preview"], {
+        env: { PREVIEW_PORT: DEFAULT_PREVIEW_PORT, PUBLIC_TMDB_API_KEY: THROWAWAY_KEY },
+      });
+      const origin = `http://127.0.0.1:${DEFAULT_PREVIEW_PORT}`;
+      const page = await fetchText(`${origin}${BASE}`);
+      const scripts = [...page.body.matchAll(/src="([^"]+\.js)"/g)].map((m) => m[1]!);
+
+      // Act
+      const bundles = await Promise.all(scripts.map((src) => fetchText(new URL(src, `${origin}${BASE}`).href)));
+
+      // Assert
+      expect(scripts.length).toBeGreaterThan(0);
+      expect(bundles.some((b) => b.body.includes(THROWAWAY_KEY))).toBe(false);
+      expect(page.body).not.toContain(THROWAWAY_KEY);
+    });
+
     it("serves the details route under the site base", async () => {
       // Arrange
       composeOrThrow(["up", "-d", "--wait", "--wait-timeout", "30", "preview"], { env: { PREVIEW_PORT: DEFAULT_PREVIEW_PORT } });
@@ -208,6 +229,20 @@ describe("Docker Compose environment", () => {
       expect(before.body).toBe("first version\n");
       expect(after.status).toBe(200);
       expect(after.body).toBe("second version\n");
+    });
+
+    it("Dev serves a TMDB-enabled build: the bundled configuration holds the key from the environment", async () => {
+      // Arrange
+      composeOrThrow(["up", "-d", "--wait", "--wait-timeout", "120", "dev"], {
+        env: { DEV_PORT: DEFAULT_DEV_PORT, PUBLIC_TMDB_API_KEY: THROWAWAY_KEY },
+      });
+
+      // Act
+      const { status, body } = await fetchText(`http://127.0.0.1:${DEFAULT_DEV_PORT}${BASE}src/lib/config.ts`);
+
+      // Assert
+      expect(status).toBe(200);
+      expect(body).toContain(THROWAWAY_KEY);
     });
 
     it("serves on the port set through DEV_PORT", async () => {

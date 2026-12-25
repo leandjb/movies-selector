@@ -9,7 +9,7 @@ afterAll(closeBrowser);
 describe("pixel-sampled contrast", () => {
   for (const viewport of Object.keys(VIEWPORTS) as ViewportName[]) {
     for (const state of MATRIX) {
-      it(`Incomplete contrast is measured: ${state.name} at ${viewport}`, async () => {
+      it(`Incomplete contrast is measured: Contrast holds with the sheen over ${state.name} at ${viewport}`, async () => {
         // Arrange
         const session = await state.open(viewport);
 

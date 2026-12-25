@@ -3,7 +3,8 @@ name: movies-selector
 services:
   # Astro dev server on the working tree: a saved edit is served on the next request.
   # Bound to loopback because the mount exposes every file in the tree.
-  # Put PUBLIC_TMDB_API_KEY in a local .env (see .env.example) to enable TMDB.
+  # TMDB is enabled by the v3 key in PUBLIC_TMDB_API_KEY, taken from the host shell or, failing that, from a
+  # local .env (see .env.example). Only this service receives it; preview and test stay keyless.
   dev:
     build:
       context: .
@@ -15,6 +16,8 @@ services:
     volumes:
       - .:/app
       - node_modules:/app/node_modules
+    environment:
+      PUBLIC_TMDB_API_KEY: ${PUBLIC_TMDB_API_KEY:-}
     env_file:
       - path: .env
         required: false

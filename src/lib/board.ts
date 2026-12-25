@@ -22,10 +22,11 @@ export function createBoard(storage: StorageLike | null) {
   const find = (id: string) => movies.find((m) => m.id === id);
   const save = () => saveBoard(storage, movies);
 
-  function addFromText(raw: string): AddSummary {
-    const text = String(raw || "");
-    const ids = extractImdbIds(text);
-    const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
+  /**
+   * Adds already-resolved IMDb ids in order. Duplicates (on the board or earlier in `ids`) are counted,
+   * ids beyond the card limit are skipped, and `invalid` is carried into the summary. Saves once.
+   */
+  function addIds(ids: readonly string[], invalid: number): AddSummary {
     const seen = new Set<string>();
     const addedIds: string[] = [];
     let duplicates = 0;
@@ -47,7 +48,14 @@ export function createBoard(storage: StorageLike | null) {
     }
 
     save();
-    return { addedIds, duplicates, invalid: Math.max(0, lines.length - ids.length), skipped, full: movies.length >= MAX_CARDS };
+    return { addedIds, duplicates, invalid, skipped, full: movies.length >= MAX_CARDS };
+  }
+
+  function addFromText(raw: string): AddSummary {
+    const text = String(raw || "");
+    const ids = extractImdbIds(text);
+    const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
+    return addIds(ids, Math.max(0, lines.length - ids.length));
   }
 
   /** Applies resolved details to a loading/failed card; `null` marks the card as failed. */
@@ -104,6 +112,7 @@ export function createBoard(storage: StorageLike | null) {
     },
     save,
     addFromText,
+    addIds,
     hydrate,
     enrich,
     remove,

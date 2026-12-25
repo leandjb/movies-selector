@@ -5,18 +5,26 @@
   --ground-top: #f97316;
   --ground-mid: #c2410c;
   --ground-bottom: #451a03;
-  /* brightest backdrop a pane can sit over after blur and saturation; used for worst-case contrast */
-  --ground-peak: #fb923c;
+  /* ambient light on the ground: soft orange highlights for the panes' blur and saturation to act on */
+  --ground-glow-a: rgba(255, 176, 72, 0.6);
+  --ground-glow-b: rgba(255, 200, 100, 0.5);
+  --ground-glow-c: rgba(255, 150, 50, 0.5);
+  /* brightest backdrop a pane can sit over after blur, saturation and brightness; used for worst-case contrast */
+  --ground-peak: #b8722e;
 
   /* liquid-glass pane */
-  --pane-tint-min: rgba(28, 10, 2, 0.6);
-  --pane-tint-max: rgba(28, 10, 2, 0.68);
+  --pane-tint-min: rgba(28, 10, 2, 0.42);
+  --pane-tint-max: rgba(28, 10, 2, 0.5);
   --pane-fallback: #3b1606;
   --pane-border: rgba(255, 237, 213, 0.22);
   --pane-lip: rgba(255, 237, 213, 0.18);
   --pane-shadow: rgba(28, 10, 2, 0.45);
   --pane-blur: 20px;
   --pane-saturate: 160%;
+  /* dims the backdrop so a lighter tint still carries text contrast */
+  --pane-brightness: 0.7;
+  /* specular sheen: a light diagonal wash drawn as a second background layer (never a second backdrop filter) */
+  --pane-sheen: linear-gradient(135deg, rgba(255, 237, 213, 0.12), transparent 40%);
 
   /* sub-surfaces that sit inside a pane (never glass themselves) */
   --well: rgba(28, 10, 2, 0.55);

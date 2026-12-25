@@ -13,7 +13,10 @@ describe("no secrets in the repository", () => {
 
     // Assert
     expect(files.some((f) => f.path === ".env.example")).toBe(true);
-    expect(files.find((f) => f.path === ".env.example")?.content.trim()).toBe("PUBLIC_TMDB_API_KEY=");
+    const assignments = (files.find((f) => f.path === ".env.example")?.content ?? "")
+      .split("\n")
+      .filter((line) => line.trim() !== "" && !line.trim().startsWith("#"));
+    expect(assignments).toEqual(["PUBLIC_TMDB_API_KEY="]);
     expect(problems).toEqual([]);
   });
 

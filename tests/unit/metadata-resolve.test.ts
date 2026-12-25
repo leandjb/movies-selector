@@ -320,3 +320,97 @@ describe("details page requests", () => {
     expect(outcome).toBe("failed");
   });
 });
+
+describe("TMDB reference resolution", () => {
+  const EXTERNAL = { id: 278, imdb_id: "tt0111161" };
+
+  it("resolves a reference to its IMDb id with one request", async () => {
+    // Arrange
+    const { impl, calls } = fakeFetch(() => json(EXTERNAL));
+    const resolver = createResolver({ fetch: impl, tmdbKey: "K" });
+
+    // Act
+    const id = await resolver.resolveImdbId("movie", 278);
+
+    // Assert
+    expect(id).toBe("tt0111161");
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url.pathname).toBe("/3/movie/278/external_ids");
+    expect(calls[0]!.url.searchParams.get("api_key")).toBe("K");
+  });
+
+  it("resolves to null when TMDB holds no IMDb id", async () => {
+    // Arrange
+    const { impl } = fakeFetch(() => json({ id: 1, imdb_id: null }));
+    const resolver = createResolver({ fetch: impl, tmdbKey: "K" });
+
+    // Act
+    const id = await resolver.resolveImdbId("tv", 1);
+
+    // Assert
+    expect(id).toBeNull();
+  });
+
+  it("retries a 429 once and honors the Retry-After hint", async () => {
+    // Arrange
+    const { impl, calls } = fakeFetch((_, n) => (n === 1 ? status(429, { "Retry-After": "2" }) : json(EXTERNAL)));
+    const resolver = createResolver({ fetch: impl, tmdbKey: "K" });
+
+    // Act
+    const pending = resolver.resolveImdbId("movie", 278);
+    await vi.advanceTimersByTimeAsync(2000);
+    const id = await pending;
+
+    // Assert
+    expect(id).toBe("tt0111161");
+    expect(calls.map((c) => c.at)).toEqual([0, 2000]);
+  });
+
+  it("rejects on an error status without retrying it", async () => {
+    // Arrange
+    const { impl, calls } = fakeFetch(() => status(404));
+    const resolver = createResolver({ fetch: impl, tmdbKey: "K" });
+
+    // Act
+    const outcome = await resolver.resolveImdbId("movie", 1).then(
+      () => "resolved",
+      () => "rejected",
+    );
+
+    // Assert
+    expect(outcome).toBe("rejected");
+    expect(calls).toHaveLength(1);
+  });
+
+  it("aborts after 10 seconds and rejects", async () => {
+    // Arrange
+    const { impl } = fakeFetch(() => "hang");
+    const resolver = createResolver({ fetch: impl, tmdbKey: "K" });
+
+    // Act
+    const outcome = resolver.resolveImdbId("movie", 278).then(
+      () => "resolved",
+      () => "rejected",
+    );
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    // Assert
+    expect(await outcome).toBe("rejected");
+  });
+
+  it("issues no request when the build is keyless", async () => {
+    // Arrange
+    const { impl, calls } = fakeFetch(() => json(EXTERNAL));
+    const resolver = createResolver({ fetch: impl, tmdbKey: "" });
+
+    // Act
+    const outcome = await resolver.resolveImdbId("movie", 278).then(
+      () => "resolved",
+      () => "rejected",
+    );
+
+    // Assert
+    expect(outcome).toBe("rejected");
+    expect(calls).toHaveLength(0);
+  });
+});

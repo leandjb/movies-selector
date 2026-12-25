@@ -1,7 +1,8 @@
 import type { TestProject } from "vitest/node";
 import { buildSite, cacheDir, startPreview, type Preview } from "../support/build";
 
-export const FIXTURE_KEY = "fixture-tmdb-key";
+/** Shaped like a v3 key (32 hex characters) so the build accepts it; never a real credential. */
+export const FIXTURE_KEY = "00112233445566778899aabbccddeeff";
 
 declare module "vitest" {
   export interface ProvidedContext {

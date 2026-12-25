@@ -59,6 +59,119 @@ describe("details page address", () => {
   });
 });
 
+describe("details page TMDB address", () => {
+  it("Valid TMDB reference loads the page: resolves the IMDb id, then loads both sections", async () => {
+    // Arrange
+    world.tmdb.set(ID, heat);
+    world.imdb.set(ID, imdbHeat);
+
+    // Act
+    const page = await openDetails({ query: "tmdb=movie-949" });
+    await page.idle();
+
+    // Assert
+    expect(world.to("api.themoviedb.org").map((u) => u.pathname)[0]).toBe("/3/movie/949/external_ids");
+    expect(world.to("api.themoviedb.org").map((u) => u.pathname)).toContain(`/3/find/${ID}`);
+    expect(page.$("details-error").hidden).toBe(true);
+    expect(page.$("details-sections").hidden).toBe(false);
+    expect(page.text(page.$("tmdb-body").querySelector(".details__heading")!)).toBe("Heat (1995)");
+    expect(page.text("imdb-body")).toContain("Heat (IMDb)");
+  });
+
+  it("a TMDB tv reference resolves through the tv endpoint", async () => {
+    // Arrange
+    world.tmdb.set("tt0903747", { tmdbId: 1396, mediaType: "tv", title: "Breaking Bad", year: 2008 });
+    world.imdb.set("tt0903747", { title: "Breaking Bad", year: 2008 });
+
+    // Act
+    const page = await openDetails({ query: "tmdb=tv-1396" });
+    await page.idle();
+
+    // Assert
+    expect(world.to("api.themoviedb.org").map((u) => u.pathname)[0]).toBe("/3/tv/1396/external_ids");
+    expect(page.text(page.$("tmdb-body").querySelector(".details__heading")!)).toBe("Breaking Bad (2008)");
+  });
+
+  it("TMDB reference without a key is rejected with an error state, a link back, and no TMDB request", async () => {
+    // Arrange
+    world.tmdb.set(ID, heat);
+
+    // Act
+    const page = await openDetails({ query: "tmdb=movie-949", tmdbKey: "" });
+    await page.idle();
+
+    // Assert
+    expect(page.$("details-error").hidden).toBe(false);
+    expect(page.text("details-error")).toContain("TMDB links need a TMDB key");
+    expect(page.$("details-sections").hidden).toBe(true);
+    expect(page.$<HTMLAnchorElement>("details-back").getAttribute("href")).toBe("/movies-selector/");
+    expect(world.requests).toHaveLength(0);
+  });
+
+  it("a malformed TMDB reference is rejected without any request", async () => {
+    // Arrange
+    const queries = ["tmdb=movie-", "tmdb=person-1", "tmdb=949", "tmdb=movie-1x"];
+
+    // Act
+    const pages = await Promise.all(queries.map((query) => openDetails({ query })));
+    await Promise.all(pages.map((p) => p.idle()));
+
+    // Assert
+    for (const page of pages) {
+      expect(page.$("details-error").hidden).toBe(false);
+      expect(page.$("details-sections").hidden).toBe(true);
+    }
+    expect(world.requests).toHaveLength(0);
+  });
+
+  it("a TMDB title without an IMDb id, or a failed lookup, shows an error state", async () => {
+    // Arrange
+    world.externalIds.set("movie-1", null);
+    world.externalIds.set("movie-2", { status: 500 });
+
+    // Act
+    const none = await openDetails({ query: "tmdb=movie-1" });
+    const failed = await openDetails({ query: "tmdb=movie-2" });
+    await Promise.all([none.idle(), failed.idle()]);
+
+    // Assert
+    expect(none.text("details-error")).toContain("no IMDb id");
+    expect(failed.text("details-error")).toContain("Could not resolve");
+    expect(none.$("details-sections").hidden).toBe(true);
+    expect(failed.$("details-sections").hidden).toBe(true);
+  });
+
+  it("the id parameter takes precedence over a TMDB reference", async () => {
+    // Arrange
+    world.tmdb.set(ID, heat);
+    world.imdb.set(ID, imdbHeat);
+
+    // Act
+    const page = await openDetails({ query: `id=${ID}&tmdb=movie-1` });
+    await page.idle();
+
+    // Assert
+    expect(world.to("api.themoviedb.org").some((u) => u.pathname.endsWith("/external_ids"))).toBe(false);
+    expect(page.text(page.$("tmdb-body").querySelector(".details__heading")!)).toBe("Heat (1995)");
+  });
+
+  it("a movie opened by TMDB reference can be added to the board under its IMDb id", async () => {
+    // Arrange
+    world.tmdb.set(ID, heat);
+    world.imdb.set(ID, imdbHeat);
+    const page = await openDetails({ query: "tmdb=movie-949" });
+    await page.idle();
+
+    // Act
+    page.click("details-add");
+    await page.idle();
+
+    // Assert
+    const saved = JSON.parse(page.window.localStorage.getItem("shortlistBoard.v1")!);
+    expect(saved).toEqual([expect.objectContaining({ id: ID, status: "ready" })]);
+  });
+});
+
 describe("TMDB section", () => {
   it("TMDB section renders for a movie with each available field", async () => {
     // Arrange
