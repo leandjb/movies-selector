@@ -24,7 +24,7 @@ describe("card hydration from TMDB", () => {
       score: "TMDB score 8.3",
       poster: "https://image.tmdb.org/t/p/w500/p949.jpg",
     });
-    expect(world.to("v3.sg.media-imdb.com")).toHaveLength(0);
+    expect(world.to("proxy.cors.dev")).toHaveLength(0);
   });
 
   it("Hydrated card shows the full badge row: year, score, IMDb, TMDB, and Details links", async () => {
@@ -57,7 +57,7 @@ describe("card hydration from TMDB", () => {
     expect(cardView(page.card(heat))).toMatchObject({ title: "Breaking Bad", year: "2008", tmdb: "https://www.themoviedb.org/tv/1396" });
   });
 
-  it("IMDb-fallback card omits TMDB items: no score and no TMDB link", async () => {
+  it("IMDb fallback hydrates without a score and IMDb-fallback card omits TMDB items: no score or TMDB link", async () => {
     // Arrange
     world.imdb.set(heat, { title: "Heat", year: 1995, poster: "https://m.media-amazon.com/heat.jpg" });
     const page = await openBoard();
@@ -72,6 +72,8 @@ describe("card hydration from TMDB", () => {
     expect(view.imdb).toBe("https://www.imdb.com/title/tt0113277/");
     expect(view.details).not.toBeNull();
     expect(world.to("api.themoviedb.org")).toHaveLength(1);
+    expect(world.to("proxy.cors.dev")).toHaveLength(1);
+    expect(world.to("v3.sg.media-imdb.com")).toHaveLength(0);
   });
 
   it("Fallback card omits the score even when TMDB answered with an error", async () => {

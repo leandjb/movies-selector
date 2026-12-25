@@ -8,7 +8,8 @@ browser.
 It is an [Astro](https://astro.build) static site written in strict TypeScript,
 with an orange vertical gradient and liquid-glass panes. Movie data comes from
 **TMDB first** (title, year, poster, score, and a details page with cast and
-trailer) with **IMDb's suggestion endpoint as the direct fallback**. Votes, the
+trailer), with **IMDb's suggestion endpoint via the fixed `proxy.cors.dev` CORS
+transport** as the fallback. Votes, the
 board, and your gist username persist in `localStorage`. The site is published
 to GitHub Pages at <https://leandjb.github.io/movies-selector/>.
 
@@ -48,9 +49,12 @@ read-only v3 key.
 
 A misspelled variable (`PUBLIC_TMBD_API_KEY`) is detected and warned about.
 Without a valid key the build is **keyless**: TMDB is skipped, every card
-resolves from IMDb (no score, no TMDB link), and a pasted TMDB link is rejected
-with a message saying it needs a TMDB key. `.env` is ignored by git and by
-Docker build contexts; the key is never committed.
+resolves from IMDb through `proxy.cors.dev` (no score, no TMDB link), and a pasted
+TMDB link is rejected with a message saying it needs a TMDB key. The TMDB credential
+is never included in IMDb transport requests; transport requests omit browser
+credentials and use only the fixed IMDb upstream allowlist. `.env` is ignored by git
+and by Docker build contexts; the key is never committed. If both metadata sources
+fail, cards keep honest placeholder values instead of fabricated data.
 
 ### Adding movies
 
@@ -180,8 +184,10 @@ sequenceDiagram
   alt TMDB match (movie or tv)
     T-->>R: title, year, poster, score
   else no match, error, timeout, or keyless build
-    R->>I: GET suggestion/x/{tt}.json (direct)
-    I-->>R: title, year, poster (no score)
+    R->>P: GET proxy.cors.dev/suggestion/x/{tt}.json
+    P->>I: fixed upstream request
+    I-->>P: title, year, poster
+    P-->>R: IMDb suggestion payload
   end
   R-->>Q: details
   Q-->>UI: hydrate(id, details), the card updates in place
@@ -189,7 +195,9 @@ sequenceDiagram
 
 A 429 retries the same source once, honoring `Retry-After` (capped at 15 s) or a
 jittered backoff. Other failures do not retry, so a movie never costs more than
-four requests, and no request ever goes through a CORS proxy.
+four requests. IMDb fallback requests use only `proxy.cors.dev`, omit browser
+credentials and custom headers, and do not expose the TMDB credential or accept a
+visitor-selected upstream host.
 
 ### Details page
 

@@ -3,9 +3,13 @@ import type { Details } from "../types";
 /** IMDb suggestion endpoint: title, year, and poster only (it carries no score). */
 
 export const IMDB_SUGGESTION_HOST = "v3.sg.media-imdb.com";
+export const CORS_TRANSPORT_ORIGIN = "https://proxy.cors.dev";
 
 export const suggestionUrl = (id: string): string =>
   `https://${IMDB_SUGGESTION_HOST}/suggestion/x/${encodeURIComponent(id)}.json`;
+
+export const transportUrl = (id: string): string =>
+  `${CORS_TRANSPORT_ORIGIN}/${suggestionUrl(id)}`;
 
 type Json = Record<string, unknown>;
 const isRecord = (v: unknown): v is Json => typeof v === "object" && v !== null;

@@ -8,7 +8,7 @@ export * from "./world";
 /** MSW handlers over the shared network double in `world.ts`. Per-test overrides use `server.use(...)`. */
 export const handlers = [
   http.get("https://api.themoviedb.org/3/*", ({ request }) => toResponse(respond(new URL(request.url)))),
-  http.get("https://v3.sg.media-imdb.com/suggestion/x/*", ({ request }) => toResponse(respond(new URL(request.url)))),
+  http.get("https://proxy.cors.dev/*", ({ request }) => toResponse(respond(new URL(request.url)))),
   http.get("https://api.github.com/*", ({ request }) => toResponse(respond(new URL(request.url)))),
   http.get("https://gist.githubusercontent.com/raw/*", ({ request }) => toResponse(respond(new URL(request.url)))),
 ];

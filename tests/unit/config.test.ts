@@ -17,7 +17,7 @@ describe("build configuration", () => {
     expect(config.warning).toBeUndefined();
   });
 
-  it("Keyless build uses IMDb only: Blank or unset stays keyless without any warning", () => {
+  it("Blank key uses IMDb transport only: Keyless build uses IMDb only and Blank or unset stays keyless", () => {
     // Arrange
     const envs = [{}, { PUBLIC_TMDB_API_KEY: "" }, { PUBLIC_TMDB_API_KEY: "   " }];
 
@@ -28,7 +28,7 @@ describe("build configuration", () => {
     expect(configs.every((c) => !c.tmdbEnabled && c.tmdbKey === "" && c.warning === undefined)).toBe(true);
   });
 
-  it("v4 token leaves the build keyless and the value is not exposed", () => {
+  it("Malformed key uses IMDb transport only: v4 token leaves the build keyless and the value is not exposed", () => {
     // Arrange
     const env = { PUBLIC_TMDB_API_KEY: V4 };
 

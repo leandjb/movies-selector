@@ -35,4 +35,22 @@ describe("credential documentation", () => {
     // Assert
     expect(mentionsV4).toBe(true);
   });
+
+  it("documents the fixed CORS transport, keyless privacy, and placeholder degradation", () => {
+    // Arrange
+    const docs = { "README.md": read("README.md"), "PRODUCT.md": read("PRODUCT.md") };
+
+    // Act
+    const missing = Object.entries(docs).flatMap(([name, text]) =>
+      [
+        ["fixed proxy host", /proxy\.cors\.dev/],
+        ["keyless operation", /keyless/i],
+        ["credential privacy", /credential[^.\n]*(never|omit|not)/i],
+        ["placeholder degradation", /placeholder/i],
+      ].flatMap(([label, pattern]) => ((pattern as RegExp).test(text) ? [] : [`${name} does not mention ${label}`])),
+    );
+
+    // Assert
+    expect(missing).toEqual([]);
+  });
 });

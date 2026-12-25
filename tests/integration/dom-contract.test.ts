@@ -97,7 +97,7 @@ describe("board page DOM contract", () => {
     expect(tools.querySelector(".board__headline #board-note")).not.toBeNull();
   });
 
-  it("Attribution is present: TMDB logo, the exact TMDB notice, and an IMDb credit", () => {
+  it("Board and details pages disclose the transport and Disclosure does not claim provider ownership: Attribution is present", () => {
     // Arrange
     const attribution = document.getElementById("attribution")!;
 
@@ -107,6 +107,11 @@ describe("board page DOM contract", () => {
 
     // Assert
     expect(text).toContain("This product uses the TMDB API but is not endorsed or certified by TMDB");
+    expect(text).toContain("IMDb");
+    expect(text).toContain("cors.dev");
+    expect(text).toContain("CORS transport");
+    expect(text).not.toContain("cors.dev supplies");
+    expect(text).not.toContain("cors.dev owns");
     expect(logo?.getAttribute("src")).toBe("/movies-selector/tmdb-logo.svg");
     expect(attribution.querySelector('a[href="https://www.imdb.com/"]')?.textContent).toBe("IMDb");
   });

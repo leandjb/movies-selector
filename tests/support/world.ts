@@ -131,8 +131,10 @@ export function respond(url: URL): Reply {
     }
     return notFound;
   }
-  if (url.hostname === "v3.sg.media-imdb.com") {
-    const id = /\/suggestion\/x\/([^/]+?)\.json$/.exec(path)?.[1] ?? "";
+  if (url.hostname === "proxy.cors.dev") {
+    const upstream = /^\/(https:\/\/v3\.sg\.media-imdb\.com\/suggestion\/x\/[^/]+\.json)$/.exec(url.pathname)?.[1];
+    if (!upstream) return notFound;
+    const id = /\/suggestion\/x\/([^/]+?)\.json$/.exec(new URL(upstream).pathname)?.[1] ?? "";
     const entry = world.imdb.get(id);
     if (!entry) return { status: 200, json: { d: [] } };
     if (isFailure(entry)) return fail(entry);

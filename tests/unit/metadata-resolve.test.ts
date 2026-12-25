@@ -13,10 +13,10 @@ const status = (code: number, headers: Record<string, string> = {}) => new Respo
 
 /** A fetch double: replies are chosen per request by `route`; every call is recorded. */
 function fakeFetch(route: (url: URL, n: number) => Reply) {
-  const calls: Array<{ url: URL; at: number }> = [];
+  const calls: Array<{ url: URL; at: number; init?: RequestInit }> = [];
   const impl = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
-    calls.push({ url, at: Date.now() });
+    calls.push({ url, at: Date.now(), init });
     const reply = route(url, calls.length);
     if (reply === "hang") {
       return new Promise<Response>((_, reject) => {
@@ -28,7 +28,7 @@ function fakeFetch(route: (url: URL, n: number) => Reply) {
   return { impl: impl as unknown as typeof fetch, calls };
 }
 const isTmdb = (u: URL) => u.hostname === "api.themoviedb.org";
-const isImdb = (u: URL) => u.hostname === "v3.sg.media-imdb.com";
+const isTransport = (u: URL) => u.hostname === "proxy.cors.dev";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -39,7 +39,7 @@ afterEach(() => {
 });
 
 describe("resolution chain", () => {
-  it("TMDB match hydrates the card in one request and no IMDb request is made", async () => {
+  it("TMDB match hydrates the card in one request and TMDB remains the direct first source: no IMDb request is made", async () => {
     // Arrange
     const { impl, calls } = fakeFetch(() => json(FIND_HIT));
     const resolver = createResolver({ fetch: impl, tmdbKey: "K" });
@@ -53,7 +53,7 @@ describe("resolution chain", () => {
     expect(calls[0]!.url.searchParams.get("api_key")).toBe("K");
   });
 
-  it("falls back to IMDb only after TMDB fails", async () => {
+  it("IMDb uses the allowlisted CORS transport only after TMDB fails", async () => {
     // Arrange
     const { impl, calls } = fakeFetch((u) => (isTmdb(u) ? json({ movie_results: [], tv_results: [] }) : json(SUGGESTION)));
     const resolver = createResolver({ fetch: impl, tmdbKey: "K" });
@@ -64,10 +64,14 @@ describe("resolution chain", () => {
     // Assert
     expect(details).toMatchObject({ source: "imdb", title: "Heat", year: 1995 });
     expect(details).not.toHaveProperty("rating");
-    expect(calls.map((c) => c.url.hostname)).toEqual(["api.themoviedb.org", "v3.sg.media-imdb.com"]);
+    expect(calls.map((c) => c.url.hostname)).toEqual(["api.themoviedb.org", "proxy.cors.dev"]);
+    expect(calls[1]!.url.toString()).toBe("https://proxy.cors.dev/https://v3.sg.media-imdb.com/suggestion/x/tt0113277.json");
+    expect(calls[1]!.init).toMatchObject({ credentials: "omit" });
+    expect(calls[1]!.init?.headers).toBeUndefined();
+    expect(calls[1]!.init?.signal).toBeInstanceOf(AbortSignal);
   });
 
-  it("Keyless build uses IMDb only and issues no TMDB request", async () => {
+  it("Blank key uses IMDb transport only, Keyless build uses the readable fallback, and Credential is never forwarded to the fallback: no TMDB request", async () => {
     // Arrange
     const { impl, calls } = fakeFetch(() => json(SUGGESTION));
     const resolver = createResolver({ fetch: impl, tmdbKey: "" });
@@ -78,7 +82,9 @@ describe("resolution chain", () => {
     // Assert
     expect(resolver.tmdbEnabled).toBe(false);
     expect(details.source).toBe("imdb");
-    expect(calls.every((c) => isImdb(c.url))).toBe(true);
+    expect(calls.every((c) => isTransport(c.url))).toBe(true);
+    expect(calls.every((c) => c.init?.credentials === "omit")).toBe(true);
+    expect(calls.every((c) => c.url.hostname !== "v3.sg.media-imdb.com")).toBe(true);
   });
 
   it("Bounded retries end in placeholders: when every attempt fails the resolution rejects and the card keeps its placeholders", async () => {
@@ -254,12 +260,12 @@ describe("rate limits and timeouts", () => {
     expect(MAX_REQUESTS_PER_MOVIE).toBe(4);
     expect(calls).toHaveLength(4);
     expect(calls.filter((c) => isTmdb(c.url))).toHaveLength(2);
-    expect(calls.filter((c) => isImdb(c.url))).toHaveLength(2);
+    expect(calls.filter((c) => isTransport(c.url))).toHaveLength(2);
   });
 
-  it("No proxy is ever contacted, whether the sources succeed or fail", async () => {
+  it("No proxy is ever contacted for TMDB success or failure: approved hosts only", async () => {
     // Arrange
-    const allowed = new Set(["api.themoviedb.org", "v3.sg.media-imdb.com"]);
+    const allowed = new Set(["api.themoviedb.org", "proxy.cors.dev"]);
     const ok = fakeFetch(() => json(FIND_HIT));
     const bad = fakeFetch(() => status(500));
 
@@ -292,7 +298,7 @@ describe("details page requests", () => {
     expect(calls[0]!.url.searchParams.get("append_to_response")).toBe("credits,videos");
   });
 
-  it("fetches the IMDb suggestion directly", async () => {
+  it("fetches IMDb through the CORS transport", async () => {
     // Arrange
     const { impl, calls } = fakeFetch(() => json(SUGGESTION));
     const resolver = createResolver({ fetch: impl, tmdbKey: "" });
@@ -302,7 +308,9 @@ describe("details page requests", () => {
 
     // Assert
     expect(details.title).toBe("Heat");
-    expect(calls[0]!.url.pathname).toBe("/suggestion/x/tt0113277.json");
+    expect(calls[0]!.url.hostname).toBe("proxy.cors.dev");
+    expect(calls[0]!.url.pathname).toBe("/https://v3.sg.media-imdb.com/suggestion/x/tt0113277.json");
+    expect(calls[0]!.init?.credentials).toBe("omit");
   });
 
   it("rejects TMDB details when the response is unusable", async () => {

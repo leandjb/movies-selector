@@ -20,14 +20,14 @@ A single-page board where visitors build a 9-movie shortlist from IMDb links, vo
 
 ## Positioning
 
-A crowd-ranked shortlist where the poster, title, year, and score make the browsing itself the case for each film. The page fetches metadata at runtime, TMDB first and IMDb's suggestion endpoint as the direct fallback, so the shortlist is live and the host stays a free static one.
+A crowd-ranked shortlist where the poster, title, year, and score make the browsing itself the case for each film. The page fetches metadata at runtime, TMDB first and IMDb's suggestion endpoint through the fixed `proxy.cors.dev` CORS transport as the fallback, so the shortlist is live and the host stays a free static one.
 
 ## Operating Context
 
 - Static pages served from GitHub Pages at `https://leandjb.github.io/movies-selector/`, with no server code. Compose provides a dev, test, and preview environment only.
 - Votes, the vote budget, the board, and the remembered gist username persist per browser in `localStorage` (`movieVotes.v1`, `shortlistBoard.v1`, `gistUser.v1`). Boards saved by earlier versions load unchanged. There are no accounts and no server round-trip.
-- Data sources: TMDB through the owner's v3 API key (public by design, injected at build time from `PUBLIC_TMDB_API_KEY`), resolved from the IMDb title id; IMDb's suggestion endpoint as a direct fallback (title, year, poster, no score); the GitHub Gists API for imports. Keyless builds skip TMDB. No CORS proxy is ever used.
-- Every page carries the TMDB logo and the notice "This product uses the TMDB API but is not endorsed or certified by TMDB", and credits IMDb as the fallback source.
+- Data sources: TMDB through the owner's v3 API key (public by design, injected at build time from `PUBLIC_TMDB_API_KEY`), resolved from the IMDb title id; IMDb's suggestion endpoint through `proxy.cors.dev` (title, year, poster, no score); the GitHub Gists API for imports. Keyless builds skip TMDB and use the same fixed IMDb transport. The transport omits browser credentials and the TMDB credential, accepts no visitor-selected upstream host, and cannot replace honest placeholder data when it fails.
+- Every page carries the TMDB logo and the notice "This product uses the TMDB API but is not endorsed or certified by TMDB", and credits IMDb as the fallback source while identifying `cors.dev` as the CORS transport.
 - The grid stays in insertion order; the winner is decided on reveal via vote tally.
 
 ## Capabilities and Constraints

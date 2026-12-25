@@ -1,5 +1,5 @@
 import type { Details, MediaType } from "../types";
-import { normalizeSuggestion, suggestionUrl } from "./imdb";
+import { normalizeSuggestion, transportUrl } from "./imdb";
 import {
   detailsUrl,
   externalIdsUrl,
@@ -11,11 +11,11 @@ import {
 } from "./tmdb";
 
 /**
- * Metadata resolution: TMDB first, IMDb's suggestion endpoint as the direct fallback.
+ * Metadata resolution: TMDB first, IMDb's suggestion endpoint through a fixed CORS transport.
  *
  * Request budget per movie: TMDB at most 2 requests + IMDb at most 2 = 4. A 429 is retried once,
  * honoring `Retry-After` (capped) or else a jittered exponential backoff. Other failures are not
- * retried. No request ever goes through a CORS proxy.
+ * retried. No arbitrary upstream or proxy host is accepted.
  */
 
 export const REQUEST_TIMEOUT_MS = 10_000;
@@ -62,11 +62,11 @@ export function createResolver(options: ResolverOptions) {
 
   const backoff = (attempt: number) => Math.min(BACKOFF_BASE_MS * 2 ** attempt, BACKOFF_CAP_MS) + random() * BACKOFF_JITTER_MS;
 
-  async function timedFetch(url: string): Promise<Response> {
+  async function timedFetch(url: string, init: RequestInit = {}): Promise<Response> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     try {
-      return await doFetch(url, { signal: controller.signal });
+      return await doFetch(url, { ...init, signal: controller.signal });
     } catch (err) {
       throw new SourceError(err instanceof Error ? err.message : "network error");
     } finally {
@@ -75,9 +75,9 @@ export function createResolver(options: ResolverOptions) {
   }
 
   /** GET JSON with the 429 retry rule. Anything else that is not a 2xx fails at once. */
-  async function getJson(url: string): Promise<unknown> {
+  async function getJson(url: string, init: RequestInit = {}): Promise<unknown> {
     for (let attempt = 0; ; attempt += 1) {
-      const res = await timedFetch(url);
+      const res = await timedFetch(url, init);
       if (res.status === 429 && attempt < MAX_RETRIES_PER_SOURCE) {
         const hint = retryAfterMs(res);
         await sleep(hint === null ? backoff(attempt) : Math.min(hint, RETRY_AFTER_CAP_MS));
@@ -105,7 +105,7 @@ export function createResolver(options: ResolverOptions) {
   }
 
   async function fetchImdb(imdbId: string): Promise<Details> {
-    const details = normalizeSuggestion(imdbId, await getJson(suggestionUrl(imdbId)));
+    const details = normalizeSuggestion(imdbId, await getJson(transportUrl(imdbId), { credentials: "omit" }));
     if (!details) throw new SourceError("IMDb returned no usable data");
     return details;
   }

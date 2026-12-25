@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeSuggestion, suggestionUrl } from "../../src/lib/metadata/imdb";
+import { normalizeSuggestion, suggestionUrl, transportUrl } from "../../src/lib/metadata/imdb";
 
 describe("IMDb suggestion normalization", () => {
   it("IMDb fallback hydrates without a score: maps title, year, and poster", () => {
@@ -60,14 +60,29 @@ describe("IMDb suggestion normalization", () => {
     expect(details).toEqual({ source: "imdb", title: null, year: 1999, posterUrl: null });
   });
 
-  it("builds the direct suggestion URL on the IMDb host", () => {
+  it("builds the exact CORS transport URL from a fixed IMDb suggestion upstream", () => {
     // Arrange
     const id = "tt0113277";
+    const upstream = "https://v3.sg.media-imdb.com/suggestion/x/tt0113277.json";
 
     // Act
     const url = suggestionUrl(id);
+    const outer = transportUrl(id);
 
     // Assert
-    expect(url).toBe("https://v3.sg.media-imdb.com/suggestion/x/tt0113277.json");
+    expect(url).toBe(upstream);
+    expect(outer).toBe(`https://proxy.cors.dev/${upstream}`);
+  });
+
+  it("Arbitrary upstreams cannot be selected and Upstream host cannot be changed by input: title id cannot change hosts", () => {
+    // Arrange
+    const id = "tt?evil.example";
+
+    // Act
+    const outer = transportUrl(id);
+
+    // Assert
+    expect(outer).toBe("https://proxy.cors.dev/https://v3.sg.media-imdb.com/suggestion/x/tt%3Fevil.example.json");
+    expect(new URL(outer).hostname).toBe("proxy.cors.dev");
   });
 });
