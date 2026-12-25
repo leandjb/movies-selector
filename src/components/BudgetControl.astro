@@ -1,0 +1,19 @@
+<section class="ctl glass" aria-labelledby="ctl-budget-title">
+  <p class="ctl__kicker" id="ctl-budget-title">Number of persons</p>
+  <div class="ctl__body">
+    <div class="budget" role="group" aria-label="Set your vote budget">
+      <span class="budget__label" id="budget-label">votes to give</span>
+      <button class="budget__btn" id="budget-minus" type="button" aria-label="Fewer votes">
+        <span aria-hidden="true">−</span>
+      </button>
+      <span class="budget__value" id="budget-value" aria-live="polite">10</span>
+      <button class="budget__btn" id="budget-plus" type="button" aria-label="More votes">
+        <span aria-hidden="true">+</span>
+      </button>
+    </div>
+    <div class="budget__progress" id="budget-progress" role="progressbar" aria-label="Votes given" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0">
+      <span class="budget__bar" id="budget-bar"></span>
+    </div>
+    <p class="budget__remaining" id="budget-remaining" aria-live="polite">10 votes left</p>
+  </div>
+</section>

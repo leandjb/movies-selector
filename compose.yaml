@@ -1,0 +1,49 @@
+name: movies-selector
+
+services:
+  # Astro dev server on the working tree: a saved edit is served on the next request.
+  # Bound to loopback because the mount exposes every file in the tree.
+  # Put PUBLIC_TMDB_API_KEY in a local .env (see .env.example) to enable TMDB.
+  dev:
+    build:
+      context: .
+      target: deps
+    # A container that was killed leaves Astro's dev lock in the bind-mounted tree; clear it so the next start is not refused.
+    command: ["sh", "-c", "rm -f .astro/dev.json && exec pnpm dev --host 0.0.0.0 --port 4321"]
+    ports:
+      - "127.0.0.1:${DEV_PORT:-4321}:4321"
+    volumes:
+      - .:/app
+      - node_modules:/app/node_modules
+    env_file:
+      - path: .env
+        required: false
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4321/movies-selector/').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  # Runs the full automated suite in the pinned toolchain; exits with its status.
+  test:
+    image: movies-selector-test
+    build:
+      context: .
+      target: test
+
+  # Serves an immutable, production-like image of the site (built without a TMDB key).
+  preview:
+    image: movies-selector-preview
+    build:
+      context: .
+      target: runtime
+    ports:
+      - "${PREVIEW_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/movies-selector/"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+
+volumes:
+  node_modules:

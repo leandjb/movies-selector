@@ -1,0 +1,123 @@
+import type { MediaType } from "../types";
+
+/** TMDB v3 clients: URL builders and response normalizers (no network, no DOM). */
+
+export const TMDB_API = "https://api.themoviedb.org/3";
+export const TMDB_IMAGE = "https://image.tmdb.org/t/p";
+
+export interface TmdbSummary {
+  source: "tmdb";
+  tmdbId: number;
+  mediaType: MediaType;
+  title: string | null;
+  year: number | null;
+  posterUrl: string | null;
+  rating: number | null;
+}
+
+export interface CastMember {
+  name: string;
+  character: string | null;
+}
+
+export interface TmdbDetails extends TmdbSummary {
+  overview: string | null;
+  genres: string[];
+  runtimeMinutes: number | null;
+  cast: CastMember[];
+  trailerUrl: string | null;
+  backdropUrl: string | null;
+  pageUrl: string;
+}
+
+type Json = Record<string, unknown>;
+const isRecord = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
+const str = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" ? v : null);
+const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+
+export const findUrl = (imdbId: string, key: string): string =>
+  `${TMDB_API}/find/${encodeURIComponent(imdbId)}?external_source=imdb_id&api_key=${encodeURIComponent(key)}`;
+
+export const detailsUrl = (type: MediaType, tmdbId: number, key: string): string =>
+  `${TMDB_API}/${type}/${tmdbId}?append_to_response=credits,videos&api_key=${encodeURIComponent(key)}`;
+
+export const posterUrl = (path: unknown, size = "w500"): string | null => {
+  const p = str(path);
+  return p ? `${TMDB_IMAGE}/${size}${p}` : null;
+};
+export const backdropUrl = (path: unknown): string | null => posterUrl(path, "w1280");
+
+export const tmdbPageUrl = (type: MediaType, tmdbId: number): string => `https://www.themoviedb.org/${type}/${tmdbId}`;
+
+/** A 0-10 score rounded to one decimal; absent when TMDB holds no votes. */
+export function roundScore(average: unknown, count: unknown): number | null {
+  const avg = num(average);
+  const votes = num(count);
+  if (avg === null || votes === null || votes <= 0) return null;
+  return Math.round(avg * 10) / 10;
+}
+
+function yearOf(date: unknown): number | null {
+  const m = /^(\d{4})/.exec(str(date) ?? "");
+  return m ? Number(m[1]) : null;
+}
+
+function summary(entry: Json, type: MediaType): TmdbSummary | null {
+  const id = num(entry.id);
+  if (id === null) return null;
+  const movie = type === "movie";
+  return {
+    source: "tmdb",
+    tmdbId: id,
+    mediaType: type,
+    title: str(movie ? entry.title : entry.name),
+    year: yearOf(movie ? entry.release_date : entry.first_air_date),
+    posterUrl: posterUrl(entry.poster_path),
+    rating: roundScore(entry.vote_average, entry.vote_count),
+  };
+}
+
+/** First movie result, else first TV result, of a `/find` response; `null` when TMDB has no match. */
+export function normalizeFind(payload: unknown): TmdbSummary | null {
+  if (!isRecord(payload)) return null;
+  const movie = Array.isArray(payload.movie_results) ? payload.movie_results[0] : undefined;
+  if (isRecord(movie)) {
+    const found = summary(movie, "movie");
+    if (found) return found;
+  }
+  const tv = Array.isArray(payload.tv_results) ? payload.tv_results[0] : undefined;
+  if (isRecord(tv)) return summary(tv, "tv");
+  return null;
+}
+
+/** Maps a `/movie/{id}` or `/tv/{id}` response (with credits and videos appended). */
+export function normalizeDetails(payload: unknown, type: MediaType): TmdbDetails | null {
+  if (!isRecord(payload)) return null;
+  const base = summary(payload, type);
+  if (!base) return null;
+  if (base.title === null) return null;
+
+  const genres = Array.isArray(payload.genres)
+    ? payload.genres.flatMap((g) => (isRecord(g) && str(g.name) ? [str(g.name)!] : []))
+    : [];
+  const runtimes = Array.isArray(payload.episode_run_time) ? payload.episode_run_time : [];
+  const runtime = type === "movie" ? num(payload.runtime) : num(runtimes[0]);
+  const castRaw = isRecord(payload.credits) && Array.isArray(payload.credits.cast) ? payload.credits.cast : [];
+  const cast: CastMember[] = castRaw
+    .flatMap((c) => (isRecord(c) && str(c.name) ? [{ name: str(c.name)!, character: str(c.character) }] : []))
+    .slice(0, 10);
+  const videos = isRecord(payload.videos) && Array.isArray(payload.videos.results) ? payload.videos.results : [];
+  const trailer = videos.find((v) => isRecord(v) && v.site === "YouTube" && v.type === "Trailer" && str(v.key));
+  const trailerKey = isRecord(trailer) ? str(trailer.key) : null;
+
+  return {
+    ...base,
+    overview: str(payload.overview),
+    genres,
+    runtimeMinutes: runtime && runtime > 0 ? runtime : null,
+    cast,
+    trailerUrl: trailerKey ? `https://www.youtube.com/watch?v=${encodeURIComponent(trailerKey)}` : null,
+    backdropUrl: backdropUrl(payload.backdrop_path),
+    pageUrl: tmdbPageUrl(type, base.tmdbId),
+  };
+}

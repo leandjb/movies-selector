@@ -1,0 +1,21 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Hero from "../components/Hero.astro";
+import Board from "../components/Board.astro";
+import ClearModal from "../components/ClearModal.astro";
+import WinnerModal from "../components/WinnerModal.astro";
+import ToastRegion from "../components/ToastRegion.astro";
+---
+
+<BaseLayout title="Movie Shortlist — Vote for tonight">
+  <Hero />
+  <Board />
+  <ToastRegion slot="after-main" />
+  <ClearModal slot="after-main" />
+  <WinnerModal slot="after-main" />
+</BaseLayout>
+
+<script>
+  import { mountBoardPage } from "../scripts/board-page";
+  mountBoardPage();
+</script>

@@ -1,0 +1,55 @@
+/*
+ * Liquid-glass panes. A pane is a translucent dark-orange tint over a background blur with a light
+ * specular lip. Panes never nest: anything inside a pane uses --well or --control-fill instead.
+ */
+
+:root {
+  --pane-bg: linear-gradient(180deg, var(--pane-tint-min), var(--pane-tint-max));
+  --pane-backdrop: blur(var(--pane-blur)) saturate(var(--pane-saturate));
+}
+
+/* The gradient lives on its own fixed layer: a fixed-attachment background behind backdrop-filter smears on repaint. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(180deg, var(--ground-top) 0%, var(--ground-mid) 55%, var(--ground-bottom) 100%);
+}
+
+.glass,
+.menu__card,
+.menu__empty,
+.toast {
+  background: var(--pane-bg);
+  -webkit-backdrop-filter: var(--pane-backdrop);
+  backdrop-filter: var(--pane-backdrop);
+  border: 1px solid var(--pane-border);
+  box-shadow:
+    inset 0 1px 0 var(--pane-lip),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.04),
+    0 18px 40px var(--pane-shadow);
+}
+
+/* Browsers without backdrop filters (some Smart TVs) get an opaque pane with the same borders and radii. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --pane-bg: var(--pane-fallback);
+    --pane-backdrop: none;
+  }
+  .modal__scrim {
+    background: var(--scrim);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --pane-bg: var(--pane-fallback);
+    --pane-backdrop: none;
+  }
+  .modal__scrim {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

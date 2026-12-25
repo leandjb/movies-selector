@@ -147,3 +147,6 @@ vite.config.ts.timestamp-*
 .opencode
 .codex
 opencode
+
+# Astro generated types
+.astro/

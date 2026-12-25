@@ -1,0 +1,62 @@
+/* Design tokens: "Glass Over Orange Dusk". Values are mirrored in DESIGN.md and .impeccable/design.json. */
+
+:root {
+  /* ground: orange vertical gradient, bright at the top, dark orange at the bottom */
+  --ground-top: #f97316;
+  --ground-mid: #c2410c;
+  --ground-bottom: #451a03;
+  /* brightest backdrop a pane can sit over after blur and saturation; used for worst-case contrast */
+  --ground-peak: #fb923c;
+
+  /* liquid-glass pane */
+  --pane-tint-min: rgba(28, 10, 2, 0.6);
+  --pane-tint-max: rgba(28, 10, 2, 0.68);
+  --pane-fallback: #3b1606;
+  --pane-border: rgba(255, 237, 213, 0.22);
+  --pane-lip: rgba(255, 237, 213, 0.18);
+  --pane-shadow: rgba(28, 10, 2, 0.45);
+  --pane-blur: 20px;
+  --pane-saturate: 160%;
+
+  /* sub-surfaces that sit inside a pane (never glass themselves) */
+  --well: rgba(28, 10, 2, 0.55);
+  --track: rgba(255, 237, 213, 0.24);
+  --control-border: rgba(255, 237, 213, 0.6);
+  --control-fill: rgba(255, 237, 213, 0.1);
+  --scrim: rgba(28, 10, 2, 0.72);
+
+  /* ink */
+  --text: #fff7ed;
+  --text-muted: #fed7aa;
+
+  /* one accent, with its ink */
+  --accent: #ffc857;
+  --accent-deep: #f59e0b;
+  --accent-ink: #241300;
+
+  /* destructive actions */
+  --danger: #ffb4a2;
+  --danger-fill: #fecaca;
+  --danger-ink: #450a0a;
+
+  /* radii: one value per component kind, equal on every corner */
+  --radius-card: 12px;
+  --radius-panel: 10px;
+  --radius-input: 8px;
+  --radius-control: 6px;
+
+  /* spacing */
+  --space-xs: 0.4rem;
+  --space-sm: 0.7rem;
+  --space-md: 1rem;
+  --space-lg: 1.3rem;
+  --space-xl: 2rem;
+  --page-width: 1120px;
+
+  /* typography */
+  --font-display: "Sora", system-ui, sans-serif;
+  --font-body: "Archivo", system-ui, -apple-system, sans-serif;
+
+  /* motion */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}

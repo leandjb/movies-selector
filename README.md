@@ -1,58 +1,118 @@
 # The Shortlist
 
-A single-page movie-night voting board. Paste IMDb links (or import a `.txt` /
-GitHub gist of links), set a vote budget, cast your votes in private, then reveal
-the winner on demand — no server, no accounts, everything in your browser.
+A single-page movie-night voting board. Paste IMDb links (or import a `.txt`
+GitHub gist of links), set a vote budget, cast your votes in private, then
+reveal the winner on demand. No server, no accounts: everything stays in your
+browser.
 
-Built as vanilla HTML/CSS/JS with a frosted dark-glass look. Movie metadata is
-fetched live from IMDb — **directly from the browser first**, with the public
-CORS proxies kept only as a fallback; votes and the board persist in
-`localStorage`.
+It is an [Astro](https://astro.build) static site written in strict TypeScript,
+with an orange vertical gradient and liquid-glass panes. Movie data comes from
+**TMDB first** (title, year, poster, score, and a details page with cast and
+trailer) with **IMDb's suggestion endpoint as the direct fallback**. Votes, the
+board, and your gist username persist in `localStorage`. The site is published
+to GitHub Pages at <https://leandjb.github.io/movies-selector/>.
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+Automated contributors: start with [`AGENTS.md`](AGENTS.md).
 
 ## Quick start
 
-This repo use pnpm rather than npm/npx:
+This repo uses pnpm. Do not use npm or npx.
 
 ```bash
-pnpm install
-
-# runs the full Jest suite (ESM + jsdom)
-pnpm test          
+pnpm install --frozen-lockfile
+cp .env.example .env          # then put your TMDB v3 API key after the = sign (optional)
+pnpm exec astro check         # type-check the site
+pnpm build                    # build the static site into dist/
+pnpm test                     # unit + integration + accessibility
 ```
 
-To serve it locally, any static file server works, e.g.
-`pnpm dlx serve .` — there is no build step.
+`pnpm dev` starts the dev server on <http://localhost:4321/movies-selector/> and
+keeps running until you stop it.
+
+### TMDB key
+
+TMDB cards need a free TMDB **v3 API key**. Put it in a local `.env` (git
+ignores that file) as `PUBLIC_TMDB_API_KEY`. The key is inlined into the bundle
+at build time, so use only the read-only v3 key, never a password or a v4 write
+token. Without a key the build is **keyless**: TMDB is skipped and every card
+resolves from IMDb (no score, no TMDB link). The key is never committed; CI
+reads it from the `TMDB_API_KEY` repository secret.
+
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| `pnpm dev` | Astro dev server on port 4321 |
+| `pnpm build` | static build into `dist/` |
+| `pnpm preview` | serve the built `dist/` |
+| `pnpm test` | all three levels: unit, integration, a11y |
+| `pnpm test:unit` | pure modules, token contrast, AAA and spec-coverage guards, build checks |
+| `pnpm test:integration` | pages rendered with the Astro Container API, driven in jsdom with MSW |
+| `pnpm test:a11y` | built site in Chromium: axe-core, pixel-sampled contrast, theme, keyboard |
+| `pnpm test:compose` | Compose smoke suite (needs Docker; excluded from `pnpm test`) |
+| `pnpm exec astro check` | TypeScript and Astro diagnostics |
+| `pnpm exec impeccable detect dist` | design detector over the build |
+
+`pnpm test:a11y` needs Chromium once: `pnpm exec playwright install chromium`.
+
+## Docker Compose
+
+Docker Compose is a development, test, and preview environment only; GitHub
+Pages remains the host. The only host requirement is Docker Engine with Compose
+v2: no host Node.js, pnpm, or `node_modules`. The images pin Node 24 and the pnpm
+version from `package.json`, and install dependencies from the frozen lockfile.
+
+```bash
+# Astro dev server on the working tree (edits show on the next request)
+docker compose up dev
+
+# run the full suite (with Chromium) in the pinned toolchain; exits with the suite status
+docker compose run --rm test
+
+# serve an immutable, production-like image once it is healthy
+docker compose up -d --wait preview
+```
+
+| Variable | Default | Effect |
+| --- | --- | --- |
+| `DEV_PORT` | `4321` | host port for `dev` (bound to `127.0.0.1`) |
+| `PREVIEW_PORT` | `8080` | host port for `preview` (the site is under `/movies-selector/`) |
+
+`dev` reads an optional local `.env`, so it can run with TMDB. The `preview`
+image is built **without** a key, so it contains no secret and runs keyless.
+
+## Deployment
+
+A push to `main` runs `.github/workflows/ci.yml`: workflow lint, unit and
+integration tests, the accessibility suite in the Playwright image, and the
+Compose smoke suite. Only when every job passes, the `build` job runs
+`pnpm build` with `PUBLIC_TMDB_API_KEY` taken from the `TMDB_API_KEY` secret and
+`deploy` publishes `dist/` to GitHub Pages. One-time repository settings:
+public repository, Settings → Pages → Source "GitHub Actions", and the
+`TMDB_API_KEY` secret.
 
 ## Project layout
 
 ```
 .
-├── index.html            # markup only; <head> loads the scripts, <body> is the app
-├── styles.css            # the dark-glass design system (tokens + components)
-├── src/                  # business modules (classic <script> + ESM-under-test)
-│   ├── app.js            # the controller (IIFE): DOM, state, voting, modals, reveal
-│   ├── board.js          # pure board state machine (no DOM) — UMD/globalThis
-│   ├── imdb.js           # link parsing + title metadata fetch/normalize — UMD
-│   ├── queue.js          # bounded-concurrency hydration queue (dedup + cache)
-│   ├── gist.js           # GitHub gist fetching — UMD
-│   ├── winner.js         # pure winner tally for the reveal modal — UMD
-│   ├── topbar.js         # navbar status model (count, missing votes) — UMD
-│   └── toast.js          # transient corner feedback — UMD
-├── favicon.svg
-├── DESIGN.md             # visual design system (tokens, type ramp, components)
-├── tests/
-│   ├── helpers/app-harness.js   # jsdom harness: loads the real index.html + app.js
-│   ├── unit/                    # pure-module suites (*.test.js)
-│   ├── api/                     # imdb.api.test.js — fetch/CORS/rate-limit suite
-│   ├── integration/             # DOM-less + DOM-through-app pipeline suites
-│   └── ui/                      # jsdom suites (cards, sections, modals, fixture)
-└── openspec/             # change proposals (spec-driven workflow)
+├── astro.config.mjs        # static output, site and base path, trailing slash
+├── src/
+│   ├── pages/              # index.astro (board), movie/index.astro (details)
+│   ├── layouts/            # BaseLayout: head, navbar, footer, attribution
+│   ├── components/         # Navbar, Hero, BudgetControl, AddLinkForm, GistImport, Board,
+│   │                       # MovieCard (template), WinnerModal, ClearModal, ToastRegion,
+│   │                       # DetailsTmdb, DetailsImdb, Attribution
+│   ├── lib/                # pure, DOM-free logic (links, board, votes, winner, queue,
+│   │   └── metadata/       # storage, gist, topbar, toast) and the TMDB/IMDb clients
+│   ├── scripts/            # board-page.ts and details-page.ts: DOM controllers
+│   └── styles/             # tokens, glass, layout, components
+├── public/                 # favicon and the TMDB logo
+├── tests/{unit,integration,a11y,compose}/   # Vitest, one folder per level
+├── DESIGN.md, PRODUCT.md   # design system and product contract
+└── openspec/               # specs and change proposals (spec-driven workflow)
 ```
-
-The modules under `src/` are written as UMD-ish scripts that attach to
-`globalThis` (so Jest can import them as ESM) and also work as classic
-`<script>` tags in the browser. `src/app.js` is a plain IIFE that wires them to
-the DOM.
 
 ## Architecture
 
@@ -60,100 +120,81 @@ the DOM.
 
 ```mermaid
 flowchart LR
-  HTML[index.html] --> APP[app.js IIFE]
-  APP --> BOARD[board.js]
-  APP --> Q[queue.js]
-  APP --> IMDB[imdb.js]
-  APP --> GIST[gist.js]
-  APP --> WIN[winner.js]
-  BOARD --> LS1[(localStorage: shortlistBoard.v1)]
-  APP --> LS2[(localStorage: movieVotes.v1)]
-  IMDB -->|direct GET, fallback to proxies| IMDb[(IMDb: suggestion API)]
+  PAGE[index.astro] --> BP[board-page.ts]
+  DET[movie/index.astro] --> DP[details-page.ts]
+  BP --> BOARD[board.ts]
+  BP --> VOTES[votes.ts]
+  BP --> WIN[winner.ts]
+  BP --> Q[queue.ts]
+  BP --> RES[metadata/resolve.ts]
+  BP --> GIST[gist.ts and gists-list.ts]
+  DP --> BOARD
+  DP --> RES
+  BOARD --> ST[storage.ts]
+  VOTES --> ST
+  ST --> LS[(localStorage: shortlistBoard.v1, movieVotes.v1, gistUser.v1)]
+  RES -->|find, details| TMDB[(TMDB API v3)]
+  RES -->|fallback| IMDB[(IMDb suggestion endpoint)]
   GIST -->|GET| GH[(GitHub Gists API)]
 ```
 
-### Add → hydrate data flow
+### Add and hydrate data flow
 
 ```mermaid
 sequenceDiagram
-  participant U as User
-  participant UI as app.js (DOM)
+  participant U as Visitor
+  participant UI as board-page.ts
   participant B as Board
-  participant Q as Hydration queue
-  participant IM as imdb.js
+  participant Q as Queue (3 in flight, paced)
+  participant R as resolve.ts
+  participant T as TMDB
   participant I as IMDb
-  U->>UI: paste link / submit
-  UI->>B: addFromText(link)
-  B-->>UI: summary (added / duplicates / invalid)
-  UI->>Q: enqueue hydrate(id)
-  loop bounded concurrency, paced gap
-    Q->>IM: fetchTitle(id)
-    IM->>I: direct GET suggestion/{id}.json
-    alt direct fails (CORS/network/timeout)
-      IM->>I: same endpoint via rotated CORS proxies
-    end
-    I-->>IM: { title, year, poster }
-    IM-->>Q: details
+  U->>UI: paste link or import a gist
+  UI->>B: addFromText(text)
+  B-->>UI: summary (added, duplicates, invalid, skipped)
+  UI->>Q: enqueue(id)
+  Q->>R: resolve(id)
+  R->>T: GET /3/find/{tt}?external_source=imdb_id
+  alt TMDB match (movie or tv)
+    T-->>R: title, year, poster, score
+  else no match, error, timeout, or keyless build
+    R->>I: GET suggestion/x/{tt}.json (direct)
+    I-->>R: title, year, poster (no score)
   end
-  Q-->>UI: hydrate(id, details) → card updates in place
+  R-->>Q: details
+  Q-->>UI: hydrate(id, details), the card updates in place
 ```
 
-The hydration queue runs with **bounded concurrency** (3 in flight) and a short
-randomized gap (150–400 ms) between launches, so a bulk import never bursts the
-network and — because the happy path is a single direct request — stays well
-under any rate limit.
+A 429 retries the same source once, honoring `Retry-After` (capped at 15 s) or a
+jittered backoff. Other failures do not retry, so a movie never costs more than
+four requests, and no request ever goes through a CORS proxy.
 
+### Details page
 
-
-## IMDb data pipeline
-
-`src/imdb.js` resolves each movie's details by fetching the IMDb **suggestion
-API** directly from the browser first:
-
-```
-https://v3.sg.media-imdb.com/suggestion/x/{id}.json
-```
-
-The endpoint sends `Access-Control-Allow-Origin`, so the browser can call it
-with no proxy at all — one request, typically under ~100 ms. Only if that direct
-request fails (network error, blocked request, timeout, or an unusable body) does
-the pipeline fall back to the same endpoint wrapped in a rotating chain of three
-CORS proxies. 
-
-The suggestion API carries **title, year, and poster — no rating**. The card
-shows those three plus an IMDb link; no rating is fetched or displayed.
-
-
+`movie/?id=tt…` is a static shell. `details-page.ts` validates the id, then loads a
+TMDB section (find, then `/movie/{id}` or `/tv/{id}` with credits and videos) and an
+IMDb section in parallel, and offers "Add to board" using the same board rules as
+the board page.
 
 ## Testing
 
-Run the whole suite (or one file):
-
-```bash
-pnpm test
-
-# all suites                                  
-node --experimental-vm-modules node_modules/jest/bin/jest.js tests/ui/sections.test.js
-```
-
-
+Every behavior change starts with a failing test (see `AGENTS.md`), every test body
+is laid out as Arrange, Act, Assert, and every spec scenario is named by a test
+title; `tests/unit/aaa-structure.test.ts` and `tests/unit/spec-coverage.test.ts`
+enforce both.
 
 ### Test map
 
-| Suite | Coverage |
-| --- | --- |
-| `tests/ui/fixture.test.js` | asserts the shipped DOM contract (required ids + sections) |
-| `tests/ui/sections.test.js` | vote-budget stepper (clamp, trim-largest-on-shrink), add-by-link (add/duplicate/invalid/9-9), gist import triggers, status bar (count, feedback, Clear-all) |
-| `tests/ui/modals.test.js` | clear-all (open/close/Escape/backdrop/focus-trap/focus-return/wipe) and winner reveal (disabled-empty, blocked-with-message, winner hero + ranked rows, tie→earliest, focus-return, fresh re-tally) |
-| `tests/ui/cards.test.js` | insertion order, rank chips, remove, badge row (year + IMDb link, no rating), poster-fallback wiring, empty state, counter arc share, +/− disabled edges, aria-labels |
-| `tests/integration/pipeline.integration.test.js` | add-by-link hydration (direct-first → proxy fallback → all-fail error state), TXT multi-import (dedupe + full-board skip), gist success/failure paths, reload persistence |
-| `tests/api/imdb.api.test.js` | API contract, CORS posture, fetch transport, and rate-limit strategy over the injected-fetch harness |
-| `tests/unit/imdb.test.js` / `tests/unit/board.test.js` / `tests/unit/gist.test.js` / `tests/unit/winner.test.js` / `tests/integration/integration.test.js` | the pure modules + a DOM-less pipeline simulation |
+| Level | Files | Covers |
+| --- | --- | --- |
+| unit | `links`, `storage`, `board`, `votes`, `winner`, `queue`, `metadata-*`, `gist*`, `topbar`, `toast`, `config` | every module in `src/lib` (90% line and branch thresholds) |
+| unit | `tokens-contrast`, `design-docs` | token contrast at both gradient extremes; `DESIGN.md` and `design.json` match `tokens.css` |
+| unit | `base-path`, `no-secrets`, `ci-workflow`, `impeccable-detect`, `agents-guide` | built output under the base path, no committed key, deploy gating, detector, agent guide |
+| integration | `dom-contract`, `hydration`, `import`, `voting`, `modals`, `session-compat`, `details-page` | the pages as a visitor uses them, with TMDB, IMDb, and GitHub answered by MSW |
+| a11y | `axe`, `contrast`, `theme`, `keyboard` | WCAG 2.2 AA in Chromium over the full state matrix at 1280×800 and 390×844 |
+| compose | `compose.smoke` | the Docker environment |
 
-The UI suites load the **real `index.html`** and run the **real `src/app.js`**
-through a small harness (`tests/helpers/app-harness.js`) — there is no copied
-fixture markup to drift. Network is fully mocked (`fetch` is routed by the
-unwrapped IMDb / GitHub target), so the suite is **offline** and makes **zero
-real requests**.
-
-
+Network is fully mocked in integration (MSW) and a11y (Playwright routes), so the
+suite is offline and makes no real request. Boards saved by the previous
+vanilla version are committed verbatim under `tests/fixtures/legacy-storage/` and
+must keep loading.

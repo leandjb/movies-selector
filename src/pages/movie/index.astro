@@ -1,0 +1,30 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import DetailsTmdb from "../../components/DetailsTmdb.astro";
+import DetailsImdb from "../../components/DetailsImdb.astro";
+
+const base = import.meta.env.BASE_URL;
+---
+
+<BaseLayout title="Movie details — The Shortlist" nav="details">
+  <div class="details">
+    <header class="details__head glass">
+      <a class="details__action details__back" id="details-back" href={base}>← Back to the board</a>
+      <h1 class="details__title" id="details-title">Movie details</h1>
+      <p class="details__status" id="details-error" role="alert" hidden></p>
+      <div class="details__board" id="details-board">
+        <button class="details__action details__action--primary" id="details-add" type="button" disabled>Add to board</button>
+        <p class="details__status" id="details-board-note" aria-live="polite"></p>
+      </div>
+    </header>
+    <div class="details__sections" id="details-sections" hidden>
+      <DetailsTmdb />
+      <DetailsImdb />
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import { mountDetailsPage } from "../../scripts/details-page";
+  mountDetailsPage();
+</script>

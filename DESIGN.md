@@ -1,31 +1,30 @@
 ---
 name: The Shortlist
-description: A modern orange-glass shortlist for movie-night voting.
+description: A liquid-glass shortlist over an orange dusk gradient for movie-night voting.
 colors:
-  bg-deep: "#0a0806"
-  bg-mid: "#14100c"
-  ground-wash: "rgba(28, 20, 12, 0.95)"
-  glow-blob-ember: "rgba(217, 119, 6, 0.32)"
-  glow-blob-amber: "rgba(245, 165, 36, 0.16)"
-  glass-fill: "rgba(245, 165, 36, 0.08)"
-  glass-fill-strong: "rgba(245, 165, 36, 0.12)"
-  glass-border: "rgba(255, 200, 87, 0.16)"
-  glass-hi: "rgba(255, 200, 87, 0.06)"
-  glass-line: "rgba(245, 165, 36, 0.1)"
-  glass-chip: "rgba(255, 255, 255, 0.07)"
-  glass-track: "rgba(255, 255, 255, 0.16)"
-  glass-border-hover: "rgba(255, 255, 255, 0.24)"
-  glass-edge: "rgba(255, 255, 255, 0.35)"
-  glass-fallback: "rgba(26, 18, 10, 0.94)"
-  scrim: "rgba(7, 9, 13, 0.72)"
-  chip-bg: "rgba(20, 14, 8, 0.55)"
-  poster-wash: "rgba(20, 14, 8, 0.6)"
-  text: "#f6f1ea"
-  text-muted: "#c9beb0"
-  accent: "#f5a524"
-  accent-bright: "#ffc857"
-  accent-deep: "#d97706"
+  ground-top: "#f97316"
+  ground-mid: "#c2410c"
+  ground-bottom: "#451a03"
+  ground-peak: "#fb923c"
+  pane-tint-min: "rgba(28, 10, 2, 0.6)"
+  pane-tint-max: "rgba(28, 10, 2, 0.68)"
+  pane-fallback: "#3b1606"
+  pane-border: "rgba(255, 237, 213, 0.22)"
+  pane-lip: "rgba(255, 237, 213, 0.18)"
+  pane-shadow: "rgba(28, 10, 2, 0.45)"
+  well: "rgba(28, 10, 2, 0.55)"
+  track: "rgba(255, 237, 213, 0.24)"
+  control-border: "rgba(255, 237, 213, 0.6)"
+  control-fill: "rgba(255, 237, 213, 0.1)"
+  scrim: "rgba(28, 10, 2, 0.72)"
+  text: "#fff7ed"
+  text-muted: "#fed7aa"
+  accent: "#ffc857"
+  accent-deep: "#f59e0b"
   accent-ink: "#241300"
+  danger: "#ffb4a2"
+  danger-fill: "#fecaca"
+  danger-ink: "#450a0a"
 typography:
   display:
     fontFamily: "Sora, system-ui, sans-serif"
@@ -52,35 +51,23 @@ typography:
     fontWeight: 400
     lineHeight: 1.55
   scale:
-    step-060: "0.6rem"
-    step-062: "0.62rem"
-    step-068: "0.68rem"
     step-072: "0.72rem"
-    step-078: "0.78rem"
     step-080: "0.8rem"
-    step-082: "0.82rem"
     step-085: "0.85rem"
-    step-088: "0.88rem"
     step-090: "0.9rem"
     step-095: "0.95rem"
-    step-098: "0.98rem"
-    step-102: "1.02rem"
-    step-105: "1.05rem"
-    step-112: "1.12rem"
-    step-115: "1.15rem"
+    step-100: "1rem"
+    step-110: "1.1rem"
     step-120: "1.2rem"
     step-150: "1.5rem"
     step-200: "2rem"
-    step-220: "2.2rem"
     step-350: "3.5rem"
-  rounded:
-    micro: "3px"
-    xs: "4px"
-    sm: "6px"
-    md: "8px"
-    lg: "10px"
-    xl: "12px"
-    pill: "999px"
+rounded:
+  card: "12px"
+  panel: "10px"
+  input: "8px"
+  control: "6px"
+  pill: "999px"
 spacing:
   xs: "0.4rem"
   sm: "0.7rem"
@@ -88,42 +75,31 @@ spacing:
   lg: "1.3rem"
   xl: "2rem"
 components:
-  button-cta:
+  button-primary:
     backgroundColor: "{colors.accent}"
     textColor: "{colors.accent-ink}"
-    rounded: "{rounded.sm}"
-    padding: "0.85rem 1.7rem"
+    rounded: "{rounded.control}"
+    padding: "0.7rem 1.3rem"
     typography: "{typography.label}"
+  button-secondary:
+    backgroundColor: "{colors.control-fill}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.control}"
+    padding: "0.7rem 1.3rem"
   button-vote:
-    backgroundColor: "{colors.glass-fill}"
+    backgroundColor: "{colors.control-fill}"
     textColor: "{colors.text}"
-    rounded: "{rounded.md}"
+    rounded: "{rounded.control}"
     size: "2.5rem"
-  button-vote-active:
-    backgroundColor: "{colors.accent}"
-    textColor: "{colors.accent-ink}"
-    rounded: "{rounded.md}"
-    size: "2.5rem"
-  button-reveal:
-    backgroundColor: "{colors.accent}"
-    textColor: "{colors.accent-ink}"
-    rounded: "{rounded.sm}"
-    padding: "0.5rem 1.05rem"
-    typography: "{typography.label}"
   badge:
-    backgroundColor: "{colors.glass-chip}"
+    backgroundColor: "{colors.well}"
     textColor: "{colors.text}"
-    rounded: "{rounded.sm}"
+    rounded: "{rounded.control}"
     padding: "0.24rem 0.6rem"
-  pill-status:
-    backgroundColor: "{colors.glass-chip}"
-    textColor: "{colors.text}"
-    rounded: "{rounded.sm}"
-    padding: "0.34rem 0.8rem"
   card-pane:
-    backgroundColor: "{colors.glass-fill}"
+    backgroundColor: "{colors.pane-tint-min}"
     textColor: "{colors.text}"
-    rounded: "{rounded.xl}"
+    rounded: "{rounded.card}"
     padding: "0.8rem"
 ---
 
@@ -131,123 +107,112 @@ components:
 
 ## Overview
 
-**Creative North Star: "Glass Over Embers"**
+**Creative North Star: "Glass Over Orange Dusk"**
 
-A movie-night shortlist rendered as frosted glass panes floating over a deep, warm-tinted night lit by ember glow. Films hang on the board as translucent cards; the status of the night lives in the navbar, not the page body; the winner's pane carries the accent when deliberately revealed. The world refuses both the streaming-grid rut and the cool violet glass this page wore before — no indigo, no chrome, just dark warm glass, one amber accent, and a reveal you call yourself.
+A movie-night shortlist rendered as liquid-glass panes floating over an orange sky that darkens toward dusk. The page ground is a vertical gradient from saturated orange at the top to dark orange at the bottom. Every piece of content (navbar, hero panels, control panels, movie cards, modals, toasts, details sections) sits on a dark-orange glass pane with a light specular lip, so the ground carries the mood and the panes carry the text. The winner's pane takes the accent when it is deliberately revealed.
 
-Density is calm and modern: large frosted panels, generous radii, hairline glass borders, soft depth. Motion is a quiet rise-and-glow — panes settle into place, the missing-votes pill breathes, toasts slide in from the corner. Legibility is the discipline: every frosted surface stays dark enough behind text to hold ≥4.5:1, and posters sit in clear (unblurred) wells so artwork never fogs.
+Density is calm and modern: large panes, even radii, hairline borders, soft neutral depth. Motion is a quiet rise: panes settle into place, the missing-votes pill breathes, toasts slide in from the corner. Legibility is the discipline: every pane that holds text keeps at least 4.5:1 contrast over the brightest part of the gradient, posters sit in clear (unblurred) wells, and a browser without backdrop filters gets an opaque pane with the same borders and radii.
 
 **Key Characteristics:**
-- One accent: amber. Everything else is amber/white glass tints over warm-near-black.
-- Frosted panes: translucent white fills, backdrop blur, 1px hairline borders, a top-edge glass highlight.
+- Orange vertical gradient ground: `ground-top` at the top, `ground-mid` in the middle, `ground-bottom` at the bottom. It never carries text directly.
+- Liquid-glass panes: a translucent dark-orange tint, a 20px blur with raised saturation, a 1px light border on all four sides, a specular lip, and a neutral shadow.
+- One accent: gold (`accent`) with its dark ink. Everything else is cream text and dark-orange glass.
+- Symmetric by construction: equal borders on every side, one radius per component kind on every corner, equal-width grid columns with equal gaps.
 - Status lives up top: the navbar carries the board count, the missing-votes pill, and the reveal.
-- Feedback is transient: toasts in the corner, never a permanent status strip.
-- Sora for display over Archivo body — geometric and modern, never Inter.
-- The dark is warm-tinted (#0a0806), never pure black and never cool gray.
+- Sora for display over Archivo body, both self-hosted.
 
 ## Colors
 
-Amber on warm-tinted frosted glass over a deep ember night — light behind glass, not paint on canvas.
+Cream and gold on dark-orange glass over an orange-to-ember gradient.
 
-### Primary
-- **Amber** (#f5a524): The one accent — active votes, the winner, focus, the CTA, the counter digits, the reveal button.
-- **Amber Bright** (#ffc857) / **Amber Deep** (#d97706): gradient and border partners. **Amber Ink** (#241300): text on accent fills (≥7:1 on accent).
+### Ground
+- **Ground Top** (#f97316), **Ground Mid** (#c2410c), **Ground Bottom** (#451a03): the vertical gradient, drawn on a fixed layer (`body::before`).
+- **Ground Peak** (#fb923c): not painted anywhere. It is the brightest backdrop a pane can sit over after blur and saturation, and the worst case for contrast tests.
 
-### Secondary
-No second accent. The ambient blobs (ember `rgba(217,119,6,0.32)`, amber `rgba(245,165,36,0.16)`) are atmosphere behind the glass, never UI color.
+### Panes
+- **Pane Tint** (`pane-tint-min` rgba(28, 10, 2, 0.6) at the top, `pane-tint-max` rgba(28, 10, 2, 0.68) at the bottom): the glass fill.
+- **Pane Border** (rgba(255, 237, 213, 0.22)), **Pane Lip** (rgba(255, 237, 213, 0.18)), **Pane Shadow** (rgba(28, 10, 2, 0.45)).
+- **Pane Fallback** (#3b1606): the opaque fill used without backdrop-filter support and under `prefers-reduced-transparency`.
+- **Well** (rgba(28, 10, 2, 0.55)), **Track**, **Control Border**, **Control Fill**: sub-surfaces inside a pane. They are never glass themselves.
 
-### Accent tonal ramp (amber at strength)
-Borders, hover states, and tints reuse the one accent at these documented alphas — never a second hue:
-`rgba(245,165,36,0.05)` wash · `0.08` fill-strong · `0.1` divider · `0.12` top highlight · `0.16` border · `0.32` ambient · `0.5` hover border · `0.6` poster wash.
-
-### Neutral
-- **Ember Deep** (#0a0806) and **Ember Mid** (#14100c): the gradient ground; **Ground Wash** (rgba(28,20,12,0.95)) anchors the bottom edge.
-- **Amber Glass** tints: fill (rgba(245,165,36,0.05)), fill-strong (0.08), border (rgba(255,200,87,0.16)), top highlight (rgba(255,200,87,0.12)), divider line (rgba(245,165,36,0.1)).
-- **White Glass** sub-tints for nested controls: chip fill (0.07), ring track (0.16), hover border (0.24), edge (0.35), and the no-blur fallback (rgba(26,18,10,0.94)).
-- **Chip Backdrop** (rgba(20,14,8,0.55)) and **Poster Wash** (rgba(20,14,8,0.6)): scrims behind chips and the poster fallback.
-- **Warm White** (#f6f1ea) text on ember night (~13:1) and **Muted Warm** (#b0a698) for secondary copy (~7:1).
+### Ink
+- **Text** (#fff7ed) and **Text Muted** (#fed7aa): at least 4.5:1 over the pane tint on top of the brightest backdrop.
+- **Accent** (#ffc857) on **Accent Ink** (#241300): the one accent, for live decisions, with its dark ink on filled controls.
+- **Danger** (#ffb4a2) for error borders; **Danger Fill** (#fecaca) on **Danger Ink** (#450a0a) for the destructive confirm button.
 
 ### Named Rules
-**The One Light Rule.** Amber appears only where a decision is live: an active vote, the winner, focus, the CTA, the reveal, and the missing-votes pill. Ambient blobs are atmosphere; they never carry UI.
-**The No-Halo Rule.** No chromatic `text-shadow` or blurred colored `box-shadow` anywhere. Elevation is neutral black shadow only; focus is a solid (unblurred) accent outline.
-**The Frosted-Enough Rule.** Every glass panel holding text keeps ≥4.5:1 contrast over the gradient; posters live in unblurred wells.
-**The Warm Night Rule.** The dark is always warm-tinted (#0a0806 ground). Pure black, cool gray, and blue-tinted darks are banned.
+**The One Light Rule.** Gold appears only where a decision is live: an active vote, the winner, focus, the CTA, the reveal, and the missing-votes pill.
+**The No-Halo Rule.** No chromatic `text-shadow` or blurred colored `box-shadow`. Elevation is a neutral dark shadow; focus is a solid, unblurred outline.
+**The Frosted-Enough Rule.** Every pane holding text keeps at least 4.5:1 contrast over the brightest backdrop; `tests/unit/tokens-contrast.test.ts` and the accessibility suite prove it.
+**The No-Text-On-Ground Rule.** Text is never placed directly on the gradient; it always sits on a pane.
 
 ## Typography
 
-**Display Font:** Sora — geometric, modern, weight-led.
-**Body Font:** Archivo — quiet and readable under the glass.
-
-**Character:** A contemporary pairing with real presence: Sora's 800-weight display for the announcement, Archivo for the fine print. No serifs, no mono, no Inter.
+**Display Font:** Sora, self-hosted through `@fontsource/sora`.
+**Body Font:** Archivo, self-hosted through `@fontsource/archivo`.
 
 ### Hierarchy
-- **Display** (Sora, 800, clamp(2.2rem→3.5rem), 1.04, −0.02em): The hero title.
-- **Title** (Sora, 800, clamp(1.5rem→2rem), 1.2, −0.01em): Board title and card titles.
-- **Label** (Sora, 600, 0.8rem, +0.05em caps): Kickers, buttons, badges, chips, the status pill.
-- **Body** (Archivo, 400, 1rem, 1.55): Lede, notes, footer, toast copy. Max ~46ch for the lede.
-
-The full ramp (0.6rem → 3.5rem) is in the frontmatter `typography.scale`; pick from it rather than inventing steps.
+- **Display** (Sora, 800, clamp(2.2rem to 3.5rem), 1.04, -0.02em): the hero title.
+- **Title** (Sora, 800, clamp(1.5rem to 2rem), 1.2, -0.01em): board title, details title, and card titles.
+- **Label** (Sora, 600 to 700, 0.8rem, +0.05em caps): kickers, buttons, badges, chips, the status pill.
+- **Body** (Archivo, 400, 1rem, 1.55): lede, notes, footer, toast copy.
 
 ### Named Rules
 **The Two-Face Rule.** Sora announces, Archivo explains. Never swap their jobs, and never add a third face.
 
 ## Layout
 
-One 1120px container with a 1.5rem gutter. The navbar is a sticky frosted bar carrying brand + count chip on the left and the votes pill + reveal on the right. The hero is a two-column grid (glass pitch panel | stacked control column) that stacks under 1020px; the control column stacks budget (stepper + progress bar), add-by-IMDb-link, and gist import. The board is a 3-column grid of panes that steps 3 → 2 → 1 at 1020 / 640px, with a tools row above it holding the headline and a quiet clear-all at its right edge. Spacing rhythm: grid gap 1.3rem, card padding 0.8rem, hero panel padding ~2.6rem, section padding 3.5rem vertical.
+One 1120px container with a 1.5rem gutter. The navbar is a sticky pane with brand and count chip on the left and the votes pill and reveal on the right. The hero is a grid of two equal columns (pitch panel and a stacked control column) that becomes one column under 1020px. The board is a grid of equal-width columns with equal row and column gaps that steps 3, 2, 1 at 1020px and 640px. Rows of controls are flex rows. The details page stacks a TMDB section and an IMDb section in two equal columns that collapse under 1020px.
 
 ## Elevation & Depth
 
-Glass floats: two deep shadows (`0 18px 40px rgba(0,0,0,0.45)` at rest, `0 26px 60px rgba(0,0,0,0.55)` on hover) under panes that rise 4px on hover. Every pane carries a subtle inset top highlight (1px at 0.06 alpha) — the glass lip catching the light without reading as a bright edge. The ambient ember gradient lives on a dedicated fixed composited layer (`body::before`) — never `background-attachment: fixed`, which smears into bright streaks behind `backdrop-filter` panes on repaint. No element emits a chromatic glow — elevation is neutral shadow only (see The No-Halo Rule).
+Panes float on a neutral shadow (`0 18px 40px` at `pane-shadow`) with an inset specular lip. The gradient lives on a dedicated fixed layer, never `background-attachment: fixed`, which smears behind `backdrop-filter`.
 
 ### Named Rules
-**The Glass-Lip Rule.** Every frosted pane has the inset top highlight — no highlight, it's a sticker, not glass.
+**The Glass-Lip Rule.** Every pane has the inset top highlight; without it, it is a sticker, not glass.
+**The One-Layer Rule.** Panes are never nested inside panes. Anything inside a pane uses a well or a control fill.
 
 ## Shapes
 
-Squared, contemporary geometry: hero panels and cards at 12px radius, control panels and the header at 10px, inputs/wells/toasts at 8px, chips/badges/buttons at 6px, the budget progress track at 3px; the status-pill dot and the counter ring stay round by geometry. Focus outline is 3px amber with no radius mutation. Hairline borders (1px, amber glass 0.16) everywhere; the winner's border goes amber. Hover states move (translateY) but never brighten.
+One radius per component kind, equal on every corner: cards and modals 12px (`card`), panels and the navbar 10px (`panel`), inputs, wells, and toasts 8px (`input`), chips, badges, and buttons 6px (`control`). Borders are 1px on all four sides. The status-pill dot and the counter ring are round by geometry.
 
 ## Components
 
 ### Buttons
-- **Shape:** 6px rounded rectangles for CTA/reveal/clear-all; 8px squares for votes.
-- **CTA:** amber gradient (bright → accent) with a white edge, amber-ink Sora caps, no glow. Hover: rises 2px, no glare.
-- **Reveal (navbar):** amber gradient rounded rect with amber-ink caps; disabled at 40% opacity while the board is empty.
-- **Clear all:** a quiet ghost rounded rect at the board's edge — muted label, hairline border, amber only on focus. Never competes with the CTA.
-- **Vote (+/−):** frosted square, white glyph. No hover glare — amber appears only on active fill and on focus. Active: amber fill, amber-ink glyph — the vote snaps into the accent.
-- **Focus:** solid 3px amber outline, 3px offset (never a blurred glow ring).
-### Chips (score badges)
-- Frosted 6px rounded rects with a hairline border. Year: muted digits. A trailing "IMDb ↗" rounded-rect link opens the title page in a new tab. No rating badge is rendered.
+- **Primary** (CTA, reveal, add link): `accent` fill, `accent-ink` Sora caps, 6px radius. Hover raises 2px.
+- **Secondary** (import, cancel, clear all, back): `control-fill` with a `control-border`, cream label.
+- **Destructive confirm:** `danger-fill` with `danger-ink`.
+- **Vote (+/-):** a 2.5rem square with a `control-border`. Disabled controls drop to 50% opacity.
+- **Focus:** a solid 3px `accent` outline with a 3px offset.
 
-### Cards / Containers (frosted panes)
-- **Corner Style:** 12px.
-- **Background:** glass gradient (fill-strong → fill) with plain blur(16px) — no saturate boost.
-- **Border:** 1px amber glass 0.16; the winner's border goes amber (no glow).
-- **Internal Padding:** 0.8rem all around; the vote cluster separates on a 1px white hairline.
-- **Rank:** a frosted chip top-left with muted digits.
-- **Winner chip:** amber rounded rect top-right, amber-ink caps "WINNER".
-- **Poster well:** clear (unblurred) 8px well, 2:3 aspect, glass border; an amber "NO POSTER" SVG placeholder on load failure.
+### Chips and badges
+Year, score (`accent` star), IMDb, TMDB, and Details badges are 6px rects on a `well` with a `control-border`. Links open external pages in a new tab with `rel="noopener noreferrer"`; Details opens in the same tab.
 
-### The Navbar Status Pill (signature component)
-A frosted rounded rect at the navbar's right edge: an amber dot plus uppercase caps reading "N VOTES MISSING". The dot breathes while votes are owed; at full allocation the pill inverts to a solid amber fill with "ALL VOTES CAST". Updates live on every vote, trim, and removal.
+### Cards
+Glass panes with a 12px radius and 0.8rem padding. A rank chip and a remove control sit over the poster on opaque `pane-fallback` chips (never glass, so panes do not nest). The poster lives in a clear 8px well.
 
-### The Counter (card signature)
-A frosted 3.2rem ring: the track is glass white (0.16), the arc is amber and its sweep equals the movie's share of total votes, and the net score sits in amber digits (no glow). Re-renders live on every vote.
+### The Navbar Status Pill
+A 6px chip with a dot that breathes while votes are owed; at full allocation it fills with `accent`.
+
+### The Counter
+A 3.2rem ring: `track` for the track, `accent` for the arc, whose sweep equals the movie's share of the top allocation.
 
 ### Toasts
-Frosted panes stacked bottom-right over an `aria-live="polite"` region: 8px radius, glass lip, hairline border, warm-white body copy. Errors take an amber border. Each auto-dismisses after 4s and carries its own close control; at most three are visible at once.
+Glass panes bottom-right over an `aria-live` region, 8px radius, at most three visible, auto-dismiss after 4 seconds. Errors take a `danger` border.
+
+### Details sections
+Two glass panes (TMDB and IMDb) with a backdrop, poster, facts, overview, cast, and links.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** reserve amber for live decisions — active votes, the winner, focus, the CTA, the reveal, and the status pill.
-- **Do** keep glass panels dark enough for ≥4.5:1 text contrast, and keep posters in unblurred wells.
-- **Do** give every frosted pane its top-edge glass highlight.
-- **Do** set announcements in Sora and body copy in Archivo.
-- **Do** ease with `cubic-bezier(0.22,1,0.36,1)`; panes rise, the pill breathes, toasts slide, nothing bounces.
+- **Do** keep every text surface on a pane and every pane at 4.5:1 or better.
+- **Do** keep borders and radii symmetric, and one radius per component kind.
+- **Do** provide the opaque fallback for browsers without backdrop filters and for reduced transparency.
+- **Do** ease with `cubic-bezier(0.22, 1, 0.36, 1)` and remove animation under reduced motion.
 
 ### Don't:
-- **Don't** add a second saturated color — amber is the one light; ambient blobs stay atmospheric.
-- **Don't** blur text-bearing glass until it's unreadable, or put posters behind blur.
-- **Don't** use pure black, cool gray, or blue-tinted darks — the night is warm (#0a0806).
-- **Don't** use Inter, system defaults, or serifs anywhere.
-- **Don't** nest frosted panes inside frosted panes — one glass layer, then clear content.
+- **Don't** nest panes, and don't blur posters.
+- **Don't** add a second accent hue or a third typeface.
+- **Don't** put text directly on the gradient.
+- **Don't** add glows or colored shadows.

@@ -1,0 +1,36 @@
+---
+/** Card template. The board script clones it once per movie and fills in the text, links, and counter. */
+---
+
+<template id="movie-card-template">
+  <li class="menu__card" data-id="">
+    <button type="button" class="menu__remove" data-remove="" aria-label="Remove from the shortlist">
+      <span aria-hidden="true">×</span>
+    </button>
+    <div class="menu__rank" aria-hidden="true"></div>
+    <div class="menu__poster-wrap"></div>
+    <div class="menu__meta">
+      <h3 class="menu__title"></h3>
+      <div class="menu__badges">
+        <span class="badge badge--year"></span>
+        <span class="badge badge--score" hidden></span>
+        <a class="badge badge--link badge--imdb" target="_blank" rel="noopener noreferrer">IMDb <span aria-hidden="true">↗</span></a>
+        <a class="badge badge--link badge--tmdb" target="_blank" rel="noopener noreferrer" hidden>TMDB <span aria-hidden="true">↗</span></a>
+        <a class="badge badge--link badge--details">Details</a>
+      </div>
+    </div>
+    <div class="menu__vote">
+      <div class="vote">
+        <button class="vote__btn vote__btn--dec" type="button" data-vote="" data-direction="dec"><span aria-hidden="true">−</span></button>
+        <div class="vote__counter" aria-hidden="true">
+          <svg viewBox="0 0 40 40">
+            <circle class="counter__track" cx="20" cy="20" r="15.5"></circle>
+            <circle class="counter__arc" cx="20" cy="20" r="15.5"></circle>
+          </svg>
+          <span class="vote__score">0</span>
+        </div>
+        <button class="vote__btn vote__btn--inc" type="button" data-vote="" data-direction="inc"><span aria-hidden="true">+</span></button>
+      </div>
+    </div>
+  </li>
+</template>

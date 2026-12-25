@@ -1,0 +1,18 @@
+<section class="ctl glass" aria-labelledby="ctl-import-title">
+  <p class="ctl__kicker" id="ctl-import-title">Import from GitHub gist</p>
+  <div class="ctl__body ctl__body--import">
+    <div class="gist">
+      <label class="adder__label" for="gist-input">Gist URL / username</label>
+      <input
+        class="adder__input gist__input"
+        id="gist-input"
+        type="text"
+        placeholder="GitHub username or gist URL"
+        autocomplete="off"
+        spellcheck="false"
+      />
+    </div>
+    <div class="gist-picklist" id="gist-picklist" role="group" aria-label="Gist list"></div>
+  </div>
+  <button class="gist__btn" id="gist-import" type="button">Import</button>
+</section>

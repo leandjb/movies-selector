@@ -1,0 +1,138 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { parse } from "yaml";
+import { describe, expect, it } from "vitest";
+import { ROOT } from "../support/files";
+
+interface Job {
+  if?: string;
+  needs?: string | string[];
+  "runs-on"?: string;
+  container?: string;
+  permissions?: Record<string, string>;
+  concurrency?: { group: string; "cancel-in-progress": boolean };
+  env?: Record<string, string>;
+  steps?: Array<{ uses?: string; run?: string; env?: Record<string, string>; with?: Record<string, string> }>;
+}
+interface Workflow {
+  on: Record<string, unknown>;
+  jobs: Record<string, Job>;
+}
+
+const workflow = parse(readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8")) as Workflow;
+const jobs = workflow.jobs;
+const needsOf = (job: Job): string[] => (Array.isArray(job.needs) ? job.needs : job.needs ? [job.needs] : []);
+const stepsText = (job: Job): string => (job.steps ?? []).map((s) => `${s.uses ?? ""}\n${s.run ?? ""}`).join("\n");
+const MAIN_ONLY = /github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'/;
+/** Jobs that test the code: everything that is neither the build nor the deploy. */
+const testJobs = Object.keys(jobs).filter((name) => name !== "build" && name !== "deploy");
+
+describe("CI workflow", () => {
+  it("runs on every push and pull request", () => {
+    // Arrange
+    const triggers = Object.keys(workflow.on);
+
+    // Act
+    const testsAreUnconditional = testJobs.every((name) => jobs[name]!.if === undefined);
+
+    // Assert
+    expect(triggers).toEqual(expect.arrayContaining(["push", "pull_request"]));
+    expect(testsAreUnconditional).toBe(true);
+  });
+
+  it("Green push deploys: the deploy job needs every test job and the build, and runs only on main", () => {
+    // Arrange
+    const deploy = jobs.deploy!;
+
+    // Act
+    const needs = needsOf(deploy);
+
+    // Assert
+    expect(testJobs.length).toBeGreaterThanOrEqual(4);
+    expect([...needs].sort()).toEqual([...testJobs, "build"].sort());
+    expect(deploy.if).toMatch(MAIN_ONLY);
+    expect(stepsText(deploy)).toContain("actions/deploy-pages");
+  });
+
+  it("Red push does not deploy: no job overrides the default success gate", () => {
+    // Arrange
+    const gated = [jobs.build!, jobs.deploy!];
+
+    // Act
+    const overrides = gated.filter((job) => /always\(\)|failure\(\)|cancelled\(\)|success\(\) \|\|/.test(job.if ?? ""));
+
+    // Assert
+    expect(overrides).toEqual([]);
+    expect(needsOf(jobs.build!).sort()).toEqual([...testJobs].sort());
+    expect(jobs.build!.if).toMatch(MAIN_ONLY);
+  });
+
+  it("Smoke suite gates the pipeline: a Docker-capable job runs the Compose suite and deploy needs it", () => {
+    // Arrange
+    const compose = jobs.compose!;
+
+    // Act
+    const runsSmoke = stepsText(compose).includes("pnpm test:compose");
+
+    // Assert
+    expect(runsSmoke).toBe(true);
+    expect(compose["runs-on"]).toBe("ubuntu-latest");
+    expect(compose.container).toBeUndefined();
+    expect(needsOf(jobs.deploy!)).toContain("compose");
+  });
+
+  it("runs the accessibility level in the Playwright image that matches the pinned playwright version", () => {
+    // Arrange
+    const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { devDependencies: Record<string, string> };
+    const version = pkg.devDependencies.playwright!;
+
+    // Act
+    const image = jobs.a11y!.container;
+
+    // Assert
+    expect(image).toContain(`mcr.microsoft.com/playwright:v${version}`);
+    expect(stepsText(jobs.a11y!)).toContain("pnpm test:a11y");
+  });
+
+  it("lints the workflow with actionlint and runs unit and integration tests in the pinned Node image", () => {
+    // Arrange
+    const unit = jobs["unit-integration"]!;
+
+    // Act
+    const text = stepsText(unit);
+
+    // Assert
+    expect(unit.container).toMatch(/^node:24/);
+    expect(text).toContain("pnpm install --frozen-lockfile");
+    expect(text).toContain("pnpm test:unit");
+    expect(text).toContain("pnpm test:integration");
+    expect(stepsText(jobs["lint-workflows"]!)).toContain("rhysd/actionlint");
+  });
+
+  it("gives deploy only the Pages permissions, serialized by the pages concurrency group", () => {
+    // Arrange
+    const deploy = jobs.deploy!;
+
+    // Act
+    const permissions = deploy.permissions;
+
+    // Assert
+    expect(permissions).toEqual({ pages: "write", "id-token": "write" });
+    expect(deploy.concurrency).toEqual({ group: "pages", "cancel-in-progress": false });
+  });
+
+  it("maps the TMDB secret to the build variable in the build job only", () => {
+    // Arrange
+    const withKey = Object.entries(jobs).filter(([, job]) => JSON.stringify(job).includes("PUBLIC_TMDB_API_KEY"));
+
+    // Act
+    const [name, job] = withKey[0]!;
+    const buildStep = job!.steps!.find((s) => s.env?.PUBLIC_TMDB_API_KEY);
+
+    // Assert
+    expect(withKey).toHaveLength(1);
+    expect(name).toBe("build");
+    expect(buildStep?.env?.PUBLIC_TMDB_API_KEY).toBe("${{ secrets.TMDB_API_KEY }}");
+    expect(stepsText(jobs.build!)).toContain("pnpm build");
+  });
+});

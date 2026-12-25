@@ -1,0 +1,20 @@
+---
+import BudgetControl from "./BudgetControl.astro";
+import AddLinkForm from "./AddLinkForm.astro";
+import GistImport from "./GistImport.astro";
+---
+
+<section class="hero" aria-labelledby="hero-title">
+  <div class="hero__panel glass">
+    <h1 id="hero-title" class="hero__title">Tonight's Movie Shortlist</h1>
+    <p class="hero__lede">
+      Paste an IMDb link, select number of persons, set your votes in the movie panel. Then, the winner stays hidden until you reveal the night's film.
+    </p>
+    <a class="hero__cta" href="#movie-grid">Build the shortlist</a>
+  </div>
+  <div class="hero__tools">
+    <BudgetControl />
+    <AddLinkForm />
+    <GistImport />
+  </div>
+</section>

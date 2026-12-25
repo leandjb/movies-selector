@@ -1,0 +1,20 @@
+# Dependencies are installed inside the image from the frozen lockfile
+**/node_modules
+
+# Version control and local agent tooling
+.git
+.agents
+.claude
+.opencode
+.codex
+opencode
+
+# Secrets never enter the build context
+.env
+.env.*
+!.env.example
+
+# Generated output
+coverage
+dist
+openspec/changes/archive
