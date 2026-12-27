@@ -127,9 +127,14 @@ describe("spec scenario coverage", () => {
     // Act
     const result = spawnSync(process.execPath, args, { cwd: ROOT, encoding: "utf8" });
     const report = JSON.parse(readFileSync(output, "utf8"));
+    const diagnostic = JSON.stringify({
+      missing: report.missing,
+      errors: report.errors,
+      stderr: result.stderr,
+    }, null, 2);
 
     // Assert
-    expect(result.status).toBe(0);
+    expect(result.status, diagnostic).toBe(0);
     expect(report.scenarioCount).toBeGreaterThan(0);
     expect(report.missing).toEqual([]);
     expect(report.errors).toEqual([]);

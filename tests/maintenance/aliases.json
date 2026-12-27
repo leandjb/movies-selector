@@ -208,5 +208,12 @@
   { "scenario": "Static body exits after scrolling", "file": "tests/unit/details-panel-controller.test.ts", "title": "moves from a static lower scroll boundary to Source and preserves the active tab" },
   { "scenario": "Source action returns upward", "file": "tests/unit/details-panel-controller.test.ts", "title": "Source Up returns to the last visible body control or the body focus level" },
   { "scenario": "Body exits preserve Details", "file": "tests/unit/details-panel-controller.test.ts", "title": "Tab and body focus levels provide one-level exits and preserve the panel" },
-  { "scenario": "Readiness has one control identity", "file": "tests/integration/dom-contract.test.ts", "title": "Navbar holds brand, count, budget, and reveal with one status bar" }
+  { "scenario": "Readiness has one control identity", "file": "tests/integration/dom-contract.test.ts", "title": "Navbar holds brand, count, budget, and reveal with one status bar" },
+  { "scenario": "Archived change context is available", "file": "tests/compose/compose.smoke.test.ts", "title": "Test image retains archived OpenSpec cleanup context" },
+  { "scenario": "Missing archived context fails the guard", "file": "tests/compose/compose.smoke.test.ts", "title": "Missing archived context fails the guard inside the test image" },
+  { "scenario": "Test service failure preserves guard diagnostics", "file": "tests/compose/compose.smoke.test.ts", "title": "Missing archived context fails the guard inside the test image" },
+  { "scenario": "Spatial scenario title is reconciled", "file": "tests/unit/test-maintenance.test.ts", "title": "Spatial scenario title is reconciled by a validated alias" },
+  { "scenario": "Unlinked scenario remains a failure", "file": "tests/unit/test-maintenance.test.ts", "title": "Unlinked scenario remains a failure with an actionable diagnostic" },
+  { "scenario": "Inventory failure identifies missing coverage", "file": "tests/unit/test-maintenance.test.ts", "title": "Unlinked scenario remains a failure with an actionable diagnostic" },
+  { "scenario": "Inventory failure identifies stale aliases", "file": "tests/unit/test-maintenance.test.ts", "title": "Inventory failure identifies stale aliases" }
 ]

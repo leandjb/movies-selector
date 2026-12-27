@@ -72,6 +72,83 @@ describe("automated test maintenance", () => {
     expect(exposesHostRecorder).toBe(false);
   });
 
+  it("Spatial scenario title is reconciled by a validated alias", () => {
+    // Arrange
+    const root = fixture();
+    write(root, "openspec/specs/demo/spec.md", [
+      "### Requirement: Demo",
+      "#### Scenario: Spatial scenario title is reconciled",
+      "  - **WHEN** differently titled proof is retained",
+      "  - **THEN** the scenario remains covered",
+    ].join("\n"));
+    write(root, "tests/unit/demo.test.ts", 'it("Retained D-pad behavior uses a descriptive title", () => {});\n');
+    write(root, "aliases.json", JSON.stringify([
+      {
+        scenario: "Spatial scenario title is reconciled",
+        file: "tests/unit/demo.test.ts",
+        title: "Retained D-pad behavior uses a descriptive title",
+      },
+    ]));
+    const output = join(root, "inventory.json");
+
+    // Act
+    const result = run("inventory", "--root", root, "--output", output, "--aliases", join(root, "aliases.json"));
+    const report = JSON.parse(readFileSync(output, "utf8"));
+
+    // Assert
+    expect(result.status).toBe(0);
+    expect(report.missing).toEqual([]);
+    expect(report.errors).toEqual([]);
+    expect(report.rows).toContainEqual(expect.objectContaining({
+      scenario: "Spatial scenario title is reconciled",
+      file: "tests/unit/demo.test.ts",
+      state: "active",
+    }));
+  });
+
+  it("Unlinked scenario remains a failure with an actionable diagnostic", () => {
+    // Arrange
+    const root = fixture();
+    write(root, "openspec/specs/demo/spec.md", [
+      "### Requirement: Demo",
+      "#### Scenario: Unlinked scenario remains a failure",
+      "  - **WHEN** retained proof is not linked",
+      "  - **THEN** the inventory fails visibly",
+    ].join("\n"));
+    const output = join(root, "inventory.json");
+
+    // Act
+    const result = run("inventory", "--root", root, "--output", output);
+    const report = JSON.parse(readFileSync(output, "utf8"));
+
+    // Assert
+    expect(result.status).toBe(1);
+    expect(report.missing).toEqual(["Unlinked scenario remains a failure"]);
+    expect(result.stderr).toContain("Unlinked scenario remains a failure");
+  });
+
+  it("Inventory failure identifies stale aliases", () => {
+    // Arrange
+    const root = fixture();
+    write(root, "aliases.json", JSON.stringify([
+      {
+        scenario: "Active mapping",
+        file: "tests/unit/removed.test.ts",
+        title: "Removed proof",
+      },
+    ]));
+    const output = join(root, "inventory.json");
+
+    // Act
+    const result = run("inventory", "--root", root, "--output", output, "--aliases", join(root, "aliases.json"));
+    const report = JSON.parse(readFileSync(output, "utf8"));
+
+    // Assert
+    expect(result.status).toBe(1);
+    expect(report.errors).toContain("Active mapping: alias test not found");
+    expect(result.stderr).toContain("Active mapping: alias test not found");
+  });
+
   it("A candidate lacks replacement coverage: fails an obsolete candidate without a linked replacement", () => {
     // Arrange
     const root = fixture();

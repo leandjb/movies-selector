@@ -300,7 +300,17 @@ function runInventory(args) {
     option(args, "--prerequisites"),
   );
   writeJson(output, report);
-  return report.errors.length > 0 || report.missing.length > 0 ? 1 : 0;
+  const failed = report.errors.length > 0 || report.missing.length > 0;
+  if (failed) {
+    console.error("Test maintenance inventory failed.");
+    for (const scenario of report.missing) {
+      console.error(`Missing scenario: ${scenario}`);
+    }
+    for (const error of report.errors) {
+      console.error(`Inventory error: ${error}`);
+    }
+  }
+  return failed ? 1 : 0;
 }
 
 function compareReports(before, after) {

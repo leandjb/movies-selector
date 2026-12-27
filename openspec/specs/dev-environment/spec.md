@@ -21,7 +21,7 @@ The images MUST use Node.js major version 24 and the pnpm version declared in `p
 - **THEN** Node reports major version 24 and pnpm reports the version declared in `package.json`
 
 ### Requirement: Test service runs the automated suite
-The `test` service MUST run the project's full default automated test suite and MUST exit with the suite's exit status. Its build context SHALL include archived completed OpenSpec changes used by repository guards.
+The `test` service MUST run the project's full default automated test suite and MUST exit with the suite's exit status. Its build context SHALL include archived completed OpenSpec changes used by repository guards. A failing service run SHALL preserve actionable output from the failed command so CI identifies the underlying guard failure.
 
 #### Scenario: Passing suite exits zero
 - **WHEN** `docker compose run --rm test` runs against a tree whose tests pass
@@ -40,6 +40,11 @@ The `test` service MUST run the project's full default automated test suite and 
 - **WHEN** the Docker test context omits completed archived changes required by a repository guard
 - **THEN** the test-maintenance guard reports the missing context
 - **AND** the Docker test service exits non-zero
+
+#### Scenario: Test service failure preserves guard diagnostics
+- **WHEN** the test service exits non-zero because the requirement-to-test inventory rejects repository state
+- **THEN** the CI-visible output identifies the missing scenarios, invalid aliases, or missing archived context that caused the rejection
+- **AND** the output does not report only an opaque non-zero status
 
 ### Requirement: Preview service serves a production-like site
 The `preview` service MUST serve the site's production artifacts from an immutable image, without bind mounts, as a non-root process, on a host port that defaults to 8080 and is configurable through the `PREVIEW_PORT` environment variable.

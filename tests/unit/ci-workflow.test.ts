@@ -101,12 +101,14 @@ describe("CI workflow", () => {
 
     // Act
     const text = stepsText(unit);
+    const unitIndex = text.indexOf("pnpm test:unit");
+    const integrationIndex = text.indexOf("pnpm test:integration");
 
     // Assert
     expect(unit.container).toMatch(/^node:24/);
     expect(text).toContain("pnpm install --frozen-lockfile");
-    expect(text).toContain("pnpm test:unit");
-    expect(text).toContain("pnpm test:integration");
+    expect(unitIndex).toBeGreaterThanOrEqual(0);
+    expect(integrationIndex).toBeGreaterThan(unitIndex);
     expect(stepsText(jobs["lint-workflows"]!)).toContain("rhysd/actionlint");
   });
 

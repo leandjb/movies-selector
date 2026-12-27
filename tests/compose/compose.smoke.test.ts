@@ -35,11 +35,12 @@ const compose = (args: string[], options?: { env?: Record<string, string> }): Ru
 
 function composeOrThrow(args: string[], options?: { env?: Record<string, string> }): string {
   const result = compose(args, options);
-  if (result.status !== 0) throw new Error(`docker compose ${args.join(" ")} failed (${result.status}):\n${result.stderr}`);
+  if (result.status !== 0) throw new Error(`docker compose ${args.join(" ")} failed (${result.status}):\n${runOutput(result)}`);
   return result.stdout;
 }
 
 const lastLine = (text: string): string => text.split("\n").pop() ?? "";
+const runOutput = (result: Run): string => `${result.stdout}\n${result.stderr}`.trim();
 
 function imageName(service: string): string {
   const config = JSON.parse(composeOrThrow(["config", "--format", "json"])) as { name: string; services: Record<string, { image?: string }> };
@@ -119,7 +120,7 @@ describe("Docker Compose environment", () => {
       const result = compose(args);
 
       // Assert
-      expect(result.status).toBe(0);
+      expect(result.status, runOutput(result)).toBe(0);
     });
 
     it("Test image retains archived OpenSpec cleanup context", () => {
@@ -142,6 +143,27 @@ describe("Docker Compose environment", () => {
       expect(result.status).toBe(0);
     });
 
+    it("Missing archived context fails the guard inside the test image", () => {
+      // Arrange
+      composeOrThrow(["build", "test"]);
+      const image = imageName("test");
+
+      // Act
+      const result = docker([
+        "run",
+        "--rm",
+        "--entrypoint",
+        "sh",
+        image,
+        "-c",
+        "rm -rf /app/openspec/changes/archive && pnpm exec vitest run --project unit tests/unit/spec-coverage.test.ts",
+      ]);
+
+      // Assert
+      expect(result.status).not.toBe(0);
+      expect(runOutput(result)).toContain("Archived OpenSpec cleanup context is missing");
+    });
+
     it("Failing suite exits non-zero when the runner reports a failure", () => {
       // Arrange
       const args = ["run", "--rm", "test", "pnpm", "exec", "vitest", "run", "--project", "unit", "__no_such_test__"];
@@ -151,7 +173,7 @@ describe("Docker Compose environment", () => {
 
       // Assert
       expect(result.status).not.toBe(0);
-      expect(`${result.stdout}\n${result.stderr}`).toContain("No test files found");
+      expect(runOutput(result)).toContain("No test files found");
     });
   });
 
