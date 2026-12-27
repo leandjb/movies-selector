@@ -196,5 +196,17 @@
   { "scenario": "Winner is reachable after completion", "file": "tests/a11y/keyboard.test.ts", "title": "Readiness announces the last vote, keeps valid vote focus, and activates winner with Enter" },
   { "scenario": "Winner is reached after card voting", "file": "tests/a11y/keyboard.test.ts", "title": "Board shell D-pad reaches budget and winner" },
   { "scenario": "Details matches cards on each viewport", "file": "tests/a11y/theme.test.ts", "title": "Cards, Details, and dialogs use the approved responsive geometry" },
-  { "scenario": "Internal Back does not close the panel", "file": "tests/unit/details-panel-controller.test.ts", "title": "Consumed internal Back does not reach the document-level close listener" }
+  { "scenario": "Internal Back does not close the panel", "file": "tests/unit/details-panel-controller.test.ts", "title": "Consumed internal Back does not reach the document-level close listener" },
+  { "scenario": "Advanced choices use spatial navigation", "file": "tests/a11y/keyboard.test.ts", "title": "Add main and Advanced choices move with arrows before Enter activation" },
+  { "scenario": "Advanced routes move in visual order", "file": "tests/a11y/keyboard.test.ts", "title": "Add main and Advanced choices move with arrows before Enter activation" },
+  { "scenario": "Main choices move with D-pad", "file": "tests/a11y/keyboard.test.ts", "title": "Add main and Advanced choices move with arrows before Enter activation" },
+  { "scenario": "Main choice boundaries do not wrap", "file": "tests/a11y/keyboard.test.ts", "title": "Add main and Advanced choices move with arrows before Enter activation" },
+  { "scenario": "Down leaves a lower boundary", "file": "tests/a11y/keyboard.test.ts", "title": "Details Enter entry can escape Watch and About lower boundaries to Source" },
+  { "scenario": "Up leaves an upper boundary", "file": "tests/unit/details-panel-controller.test.ts", "title": "Tab and body focus levels provide one-level exits and preserve the panel" },
+  { "scenario": "Enter on a tab keeps an exit path", "file": "tests/a11y/keyboard.test.ts", "title": "Details Enter entry can escape Watch and About lower boundaries to Source" },
+  { "scenario": "Last body control exits downward", "file": "tests/unit/details-panel-controller.test.ts", "title": "moves from the last body control to Source without changing the active tab" },
+  { "scenario": "Static body exits after scrolling", "file": "tests/unit/details-panel-controller.test.ts", "title": "moves from a static lower scroll boundary to Source and preserves the active tab" },
+  { "scenario": "Source action returns upward", "file": "tests/unit/details-panel-controller.test.ts", "title": "Source Up returns to the last visible body control or the body focus level" },
+  { "scenario": "Body exits preserve Details", "file": "tests/unit/details-panel-controller.test.ts", "title": "Tab and body focus levels provide one-level exits and preserve the panel" },
+  { "scenario": "Readiness has one control identity", "file": "tests/integration/dom-contract.test.ts", "title": "Navbar holds brand, count, budget, and reveal with one status bar" }
 ]

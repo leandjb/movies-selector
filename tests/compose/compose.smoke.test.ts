@@ -122,6 +122,26 @@ describe("Docker Compose environment", () => {
       expect(result.status).toBe(0);
     });
 
+    it("Test image retains archived OpenSpec cleanup context", () => {
+      // Arrange
+      composeOrThrow(["build", "test"]);
+      const image = imageName("test");
+
+      // Act
+      const result = docker([
+        "run",
+        "--rm",
+        "--entrypoint",
+        "sh",
+        image,
+        "-c",
+        "test -f /app/openspec/changes/archive/2026-12-26-remove-obsolete-tests/tasks.md",
+      ]);
+
+      // Assert
+      expect(result.status).toBe(0);
+    });
+
     it("Failing suite exits non-zero when the runner reports a failure", () => {
       // Arrange
       const args = ["run", "--rm", "test", "pnpm", "exec", "vitest", "run", "--project", "unit", "__no_such_test__"];

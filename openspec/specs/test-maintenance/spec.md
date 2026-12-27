@@ -39,7 +39,7 @@ Every retained or rewritten Vitest test SHALL contain explicit `// Arrange`, `//
 - **THEN** the test body still identifies its Arrange, Act, and Assert phases
 
 ### Requirement: Cleanup preserves automated coverage
-The final cleanup SHALL verify unit, integration, accessibility, type, build, impeccable, and strict OpenSpec gates. Human visual review SHALL NOT substitute for a removed automated assertion.
+The final cleanup SHALL verify unit, integration, accessibility, type, build, impeccable, and strict OpenSpec gates. Human visual review SHALL NOT substitute for a removed automated assertion. The requirement-to-test inventory SHALL link each retained scenario to at least one retained test through an exact title match or an explicit alias.
 
 #### Scenario: Focus behavior retains proof
 - **WHEN** an obsolete click-focused test is removed
@@ -48,6 +48,16 @@ The final cleanup SHALL verify unit, integration, accessibility, type, build, im
 #### Scenario: Design behavior retains proof
 - **WHEN** old layout geometry tests are removed
 - **THEN** new automated geometry, contrast, and detector tests prove the replacement layout
+
+#### Scenario: Spatial scenario title is reconciled
+- **WHEN** a spatial-navigation scenario is already proved by a retained integration or accessibility test but has a different test title
+- **THEN** the inventory retains exact title matching or an explicit alias for that test
+- **AND** the scenario is reported as covered instead of missing
+
+#### Scenario: Unlinked scenario remains a failure
+- **WHEN** a retained scenario has neither an exact title match nor a valid alias
+- **THEN** the inventory reports the scenario as missing
+- **AND** cleanup SHALL NOT proceed until replacement proof or a valid alias exists
 
 ### Requirement: Cleanup is non-behavioral
 The cleanup change SHALL not alter runtime behavior unless a pre-existing defect is exposed. Any required source change SHALL be separated into the earlier applicable feature change or a new change with its own proposal.

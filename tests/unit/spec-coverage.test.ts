@@ -13,19 +13,30 @@ import {
 } from "../support/specs";
 
 describe("spec scenario coverage", () => {
-  it("Cleanup rule is stated; Cleanup cannot remove the only proof; Cleanup guard is stated; Duplicate behavior is proven elsewhere; Similar setup is not sufficient evidence; Old grid assertion is obsolete; Active behavior lacks replacement proof; Retained test is checked; Helper-only setup remains out of test body; Focus behavior retains proof; Design behavior retains proof; Cleanup finds a defect; Runtime output is unchanged; Predecessor is incomplete; All predecessors are complete; Final cleanup is ready; Cleanup would reduce active coverage", () => {
-    // Arrange
-    const guide = readFileSync(join(ROOT, "AGENTS.md"), "utf8");
-    const changes = join(ROOT, "openspec", "changes");
+  const cleanupTasksPath = (changes: string) => {
     const activeTasks = join(changes, "remove-obsolete-tests", "tasks.md");
+    if (existsSync(activeTasks)) return activeTasks;
+
     const archive = join(changes, "archive");
+    if (!existsSync(archive)) {
+      throw new Error("Archived OpenSpec cleanup context is missing");
+    }
+
     const archivedTasks = readdirSync(archive)
       .filter((entry) => entry.endsWith("-remove-obsolete-tests"))
       .sort()
       .at(-1);
-    const tasksPath = existsSync(activeTasks)
-      ? activeTasks
-      : join(archive, archivedTasks!, "tasks.md");
+    if (!archivedTasks) {
+      throw new Error("Archived remove-obsolete-tests tasks are missing");
+    }
+    return join(archive, archivedTasks, "tasks.md");
+  };
+
+  it("Cleanup rule is stated; Cleanup cannot remove the only proof; Cleanup guard is stated; Duplicate behavior is proven elsewhere; Similar setup is not sufficient evidence; Old grid assertion is obsolete; Active behavior lacks replacement proof; Retained test is checked; Helper-only setup remains out of test body; Focus behavior retains proof; Design behavior retains proof; Cleanup finds a defect; Runtime output is unchanged; Predecessor is incomplete; All predecessors are complete; Final cleanup is ready; Cleanup would reduce active coverage", () => {
+    // Arrange
+    const guide = readFileSync(join(ROOT, "AGENTS.md"), "utf8");
+    const changes = join(ROOT, "openspec", "changes");
+    const tasksPath = cleanupTasksPath(changes);
     const tasks = readFileSync(tasksPath, "utf8");
 
     // Act
@@ -39,6 +50,24 @@ describe("spec scenario coverage", () => {
       hasEvidenceRule: true,
       hasFullSuiteRule: true,
       hasCompletedInventory: true,
+    });
+  });
+
+  it("Archived cleanup context is required", () => {
+    // Arrange
+    const archive = join(ROOT, "openspec", "changes", "archive");
+    const cleanupTasks = join(archive, "2026-12-26-remove-obsolete-tests", "tasks.md");
+
+    // Act
+    const archiveState = {
+      archive: existsSync(archive),
+      cleanupTasks: existsSync(cleanupTasks),
+    };
+
+    // Assert
+    expect(archiveState).toEqual({
+      archive: true,
+      cleanupTasks: true,
     });
   });
 

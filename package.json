@@ -11,7 +11,7 @@
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "test:a11y": "vitest run --project a11y",
-    "test:maintenance": "node scripts/test-maintenance.mjs",
+    "test:maintenance": "node scripts/test-maintenance.mjs inventory --root . --output /tmp/movies-selector-test-maintenance-inventory.json --aliases tests/maintenance/aliases.json --prerequisites tests/maintenance/prerequisites.json --placements tests/maintenance/placements.json --removals tests/maintenance/removals.json",
     "test:compose": "vitest run --project compose"
   },
   "keywords": [
