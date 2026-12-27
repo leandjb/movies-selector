@@ -111,6 +111,8 @@ describe("landscape shell geometry", () => {
 
     // Act
     const facts = [
+      layout.includes('.board-shell__workspace[data-details-open="true"]'),
+      !layout.includes(":has("),
       layout.includes("minmax(18rem, 34%)"),
       layout.includes("--visible-count: 3"),
       layout.includes("@media (min-width: 1800px)"),
@@ -118,6 +120,6 @@ describe("landscape shell geometry", () => {
     ];
 
     // Assert
-    expect(facts).toEqual([true, true, true, true]);
+    expect(facts).toEqual([true, true, true, true, true, true]);
   });
 });

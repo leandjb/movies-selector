@@ -1,9 +1,5 @@
 ---
 import BudgetControl from "./BudgetControl.astro";
-interface Props {
-  variant?: "board" | "details";
-}
-const { variant = "board" } = Astro.props;
 const base = import.meta.env.BASE_URL;
 ---
 
@@ -13,22 +9,14 @@ const base = import.meta.env.BASE_URL;
       <a class="brand" href={base} aria-label="The Shortlist, home">
         <span class="brand__name">Shortlist</span>
       </a>
-      {variant === "board" && <span class="chip chip--count" id="board-count-chip" aria-live="polite">0 / 9</span>}
+      <span class="chip chip--count" id="board-count-chip" aria-live="polite">0 / 9</span>
     </div>
-    {
-      variant === "board" && (
-        <div class="site-head__zone site-head__zone--budget">
-          <BudgetControl />
-        </div>
-      )
-    }
-    {
-      variant === "board" && (
-        <div class="site-head__zone site-head__zone--readiness">
-          <button class="readiness" id="show-winner" type="button" data-state="incomplete" aria-label="4 votes left" disabled>4 votes left</button>
-          <span class="sr-only" id="readiness-live" role="status" aria-live="polite"></span>
-        </div>
-      )
-    }
+    <div class="site-head__zone site-head__zone--budget">
+      <BudgetControl />
+    </div>
+    <div class="site-head__zone site-head__zone--readiness">
+      <button class="readiness" id="show-winner" type="button" data-state="incomplete" aria-label="4 votes left" disabled>4 votes left</button>
+      <span class="sr-only" id="readiness-live" role="status" aria-live="polite"></span>
+    </div>
   </div>
 </header>

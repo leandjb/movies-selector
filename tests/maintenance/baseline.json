@@ -1,23 +1,23 @@
 {
-  "scenarioCount": 550,
-  "generatedAt": "2026-12-27T01:04:18Z",
+  "scenarioCount": 641,
+  "generatedAt": "2026-12-27T14:37:31Z",
   "levels": {
     "unit": {
-      "count": 395,
-      "passedCount": 395,
-      "durationMs": 9840,
+      "count": 414,
+      "passedCount": 414,
+      "durationMs": 3815,
       "passed": true
     },
     "integration": {
-      "count": 173,
-      "passedCount": 173,
-      "durationMs": 20303,
+      "count": 183,
+      "passedCount": 183,
+      "durationMs": 6131,
       "passed": true
     },
     "a11y": {
-      "count": 155,
-      "passedCount": 155,
-      "durationMs": 131935,
+      "count": 163,
+      "passedCount": 163,
+      "durationMs": 153358,
       "passed": true
     }
   },

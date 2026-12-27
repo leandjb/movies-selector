@@ -569,3 +569,50 @@ Chromium accessibility, geometry, smoke, and end-to-end tests SHALL run inside `
 #### Scenario: The browser suite runs in a container
 - **WHEN** the repository's browser-test command starts
 - **THEN** Chromium is provided by the pinned Playwright image and the host requires no Playwright browser install
+
+### Requirement: Focus indication stays within control geometry
+The shared focus indicator SHALL remain complete on all four sides without crossing a neighboring control or being clipped by an overflow, modal, carousel, list, or panel boundary.
+
+#### Scenario: Adjacent controls are focused
+- **WHEN** browser automation focuses either of two adjacent controls
+- **THEN** the focused indicator is visible on all four sides and does not paint over the neighboring control
+
+#### Scenario: Edge-aligned control is focused
+- **WHEN** a first or last control inside a scroll or overflow container receives focus
+- **THEN** all four indicator edges remain visible within the supported viewport
+
+### Requirement: First-load keyboard activation is pointer independent
+The first keyboard or D-pad activation SHALL reach and activate the declared initial target without depending on pointer state.
+
+#### Scenario: Enter activates the first target
+- **WHEN** a supported landscape board loads and the visitor presses Enter once
+- **THEN** the initial target's documented activation completes and focus remains visible
+
+### Requirement: Add title search completes without pointer input
+The Add title-search path SHALL be operable from the Add trigger through query entry, Search, results, result activation, cancellation, and focus return using keyboard or D-pad events.
+
+#### Scenario: WebOS remote adds a search result
+- **WHEN** a visitor uses the Add dialog, enters a valid query, searches, focuses a result, and activates Enter using remote-equivalent events
+- **THEN** one valid title is added through the existing pipeline and the dialog closes with focus on the declared result target
+
+#### Scenario: WebOS remote cancels search
+- **WHEN** the visitor activates Back or Escape from a search screen
+- **THEN** the previous screen receives focus and no board state changes
+
+### Requirement: Search focus exits are visible and bounded
+Loading, errors, results, and cancellation SHALL keep focus on a visible enabled control inside the Add dialog or on the valid return target outside it.
+
+#### Scenario: Request fails
+- **WHEN** a title search request fails before results render
+- **THEN** Search or Retry remains the focused useful control and the failure is announced
+
+### Requirement: Details TV geometry is focus-safe
+The Details workspace SHALL keep panel and carousel focus targets within their own visible regions at 16:9, 1800p, and 4K landscape sizes.
+
+#### Scenario: Enter opens Details on TV
+- **WHEN** Enter is activated on a selected card at a supported TV viewport
+- **THEN** the right-side panel opens, focus enters the panel, and no focused control is hidden beneath the carousel or panel boundary
+
+#### Scenario: Back closes TV Details
+- **WHEN** Back or Escape closes the panel at the tab level
+- **THEN** focus returns to the still-visible selected card or its surviving Details action

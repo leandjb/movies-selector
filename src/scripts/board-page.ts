@@ -41,6 +41,7 @@ import { WatchRegionService } from "../lib/watch-region";
 import { SpatialFocusController } from "./spatial-focus";
 import { WatchProviderService } from "../lib/watch-provider";
 import { RequestCoordinator } from "../lib/request-coordinator";
+import { normalizeRemoteKey } from "./remote-key";
 
 export interface BoardPageOptions {
   window?: Win;
@@ -155,6 +156,7 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
   /* ---- elements ---- */
   const grid = byId<HTMLDivElement>(doc, "movie-grid");
   const carouselRoot = byId(doc, "movie-carousel");
+  const boardWorkspace = byId(doc, "board-workspace");
   const detailsPanel = byId(doc, "details-panel");
   const detailsClose = byId<HTMLButtonElement>(doc, "details-close");
   const detailsLegacyContext = byId(doc, "details-legacy-context");
@@ -219,6 +221,7 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
     panel: detailsPanel,
     closeButtonId: "details-close",
     onClose: () => {
+      boardWorkspace.removeAttribute("data-details-open");
       carouselController.setDetailsOpen(false);
       carouselController.reflow();
       watchPanelController.cancel();
@@ -513,16 +516,18 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
     }));
     adderInput.value = "";
   });
+
+  function routeAddDialogCancellation(event: KeyboardEvent, key: ReturnType<typeof normalizeRemoteKey>): boolean {
+    if (key !== "Escape" && key !== "Back") return false;
+    event.preventDefault();
+    event.stopPropagation();
+    if (key === "Escape") addDialog.close();
+    else addDialog.back();
+    return true;
+  }
+
   adderInput.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      addDialog.close();
-    } else if (event.key === "Back") {
-      event.preventDefault();
-      event.stopPropagation();
-      addDialog.back();
-    }
+    routeAddDialogCancellation(event, normalizeRemoteKey(event));
   });
 
   /* ---- gist import ---- */
@@ -549,22 +554,15 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
   }
 
   gistPicklist.addEventListener("keydown", (event) => {
+    const key = normalizeRemoteKey(event);
     const items = [...gistPicklist.querySelectorAll<HTMLElement>(".gist-picklist__item")];
     const index = items.indexOf(doc.activeElement as HTMLElement);
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    if (key === "ArrowDown" || key === "ArrowUp") {
       event.preventDefault();
-      const next = event.key === "ArrowDown" ? Math.min(items.length - 1, index + 1) : Math.max(0, index - 1);
+      const next = key === "ArrowDown" ? Math.min(items.length - 1, index + 1) : Math.max(0, index - 1);
       items[next]?.focus();
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      addDialog.close();
-    } else if (event.key === "Back") {
-      event.preventDefault();
-      event.stopPropagation();
-      clearPicklist();
-      gistUsernameStatus.textContent = "";
-      addDialog.back();
+    } else {
+      routeAddDialogCancellation(event, key);
     }
   });
 
@@ -658,31 +656,21 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
   gistImportBtn.addEventListener("click", () => void track(handleGistImport()));
   gistUsernameImport.addEventListener("click", () => void track(handleGistUsernameImport()));
   gistInput.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") {
+    const key = normalizeRemoteKey(event);
+    if (key === "Enter") {
       event.preventDefault();
       void track(handleGistImport());
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      addDialog.close();
-    } else if (event.key === "Back") {
-      event.preventDefault();
-      event.stopPropagation();
-      addDialog.back();
+    } else {
+      routeAddDialogCancellation(event, key);
     }
   });
   gistUsernameInput.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") {
+    const key = normalizeRemoteKey(event);
+    if (key === "Enter") {
       event.preventDefault();
       void track(handleGistUsernameImport());
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      addDialog.close();
-    } else if (event.key === "Back") {
-      event.preventDefault();
-      event.stopPropagation();
-      addDialog.back();
+    } else {
+      routeAddDialogCancellation(event, key);
     }
   });
 
@@ -821,6 +809,9 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
     if (!detailsPanel.hidden && detailsOpenId === id) {
       const origin = cardFor(id) ?? byId(doc, "rail-details");
       selectedId = id;
+      boardWorkspace.setAttribute("data-details-open", "true");
+      carouselController.setDetailsOpen(true);
+      carouselController.reflow();
       detailsPanelController.updateOrigin(origin);
       if (focusPanel) detailsPanelController.focus();
       return;
@@ -832,6 +823,7 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
     const wasOpen = !detailsPanel.hidden;
     selectedId = id;
     render();
+    boardWorkspace.setAttribute("data-details-open", "true");
     carouselController.setDetailsOpen(true);
     byId(doc, "details-panel-title").textContent = movie.title || movie.id;
     renderBasicAbout();
@@ -882,6 +874,7 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
     detailsOpenId = null;
     selectedId = null;
     detailsPanel.hidden = false;
+    boardWorkspace.setAttribute("data-details-open", "true");
     carouselController.setDetailsOpen(true);
     byId(doc, "details-panel-title").textContent = movie.title || movie.id;
     renderBasicAbout();
@@ -917,6 +910,7 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
     detailsOpenId = null;
     detailsGeneration += 1;
     detailsPanel.hidden = false;
+    boardWorkspace.setAttribute("data-details-open", "true");
     carouselController.setDetailsOpen(true);
     byId(doc, "details-panel-title").textContent = title;
     byId(doc, "details-about-content").replaceChildren(
@@ -928,20 +922,20 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
     carouselController.reflow();
   }
 
-  function openLegacyReference(): void {
+  function openLegacyReference(): boolean {
     const params = new URL(win.location.href).searchParams;
-    if (params.get("details") !== "1") return;
+    if (params.get("details") !== "1") return false;
     const id = params.get("id");
     const tmdb = params.get("tmdb");
 
     if (id !== null) {
       if (!isImdbId(id)) {
         openLegacyError("Invalid legacy link", "That IMDb title reference is not valid.");
-        return;
+        return true;
       }
       if (board.hasId(id)) {
         openDetails(id, true);
-        return;
+        return true;
       }
       void track(resolver.resolve(id, "interactive").then((details) => {
         const temporary: Movie = {
@@ -959,18 +953,18 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
       }).catch(() => {
         openLegacyError("Title unavailable", "Could not load details for that legacy IMDb link.");
       }));
-      return;
+      return true;
     }
 
     if (tmdb !== null) {
       if (!resolver.tmdbEnabled || params.get("error") === "tmdb-key") {
         openLegacyError("TMDB key required", `${TMDB_KEYLESS_MESSAGE} Paste an IMDb link instead.`);
-        return;
+        return true;
       }
       const parsed = parseTmdbParam(tmdb);
       if (!parsed) {
         openLegacyError("Invalid legacy link", "That TMDB title reference is not valid.");
-        return;
+        return true;
       }
       void track(resolver.resolveImdbId(parsed.type, parsed.id, "interactive").then((resolvedId) => {
         if (!resolvedId) {
@@ -985,7 +979,9 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
       }).catch(() => {
         openLegacyError("Could not resolve TMDB title", "The legacy TMDB title could not be resolved.");
       }));
+      return true;
     }
+    return false;
   }
 
   async function openLegacyReferenceForId(id: string): Promise<void> {
@@ -1127,7 +1123,7 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
 
   doc.addEventListener("keydown", (event) => {
     if (event.defaultPrevented) return;
-    if (event.key !== "Enter" && event.key !== " ") return;
+    if (normalizeRemoteKey(event) !== "Enter" && event.key !== " ") return;
     const active = doc.activeElement as HTMLElement | null;
     if (!active?.matches("button, [role='button'], a[href]")) return;
     if (active.closest(".menu__card")) return;
@@ -1327,10 +1323,11 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
 
       row.addEventListener("click", () => activateTitleSearchResult(candidate));
       row.addEventListener("keydown", (event) => {
-        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        const key = normalizeRemoteKey(event);
+        if (key === "ArrowDown" || key === "ArrowUp") {
           event.preventDefault();
           const items = [...titleSearchResults.querySelectorAll<HTMLButtonElement>(".title-search__result")];
-          if (event.key === "ArrowDown") {
+          if (key === "ArrowDown") {
             if (index < items.length - 1) items[index + 1]?.focus();
             else titleSearchSubmit.focus();
           } else if (index > 0) {
@@ -1338,20 +1335,8 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
           } else {
             items[0]?.focus();
           }
-        } else if (event.key === "Escape") {
-          event.preventDefault();
-          event.stopPropagation();
-          clearTitleSearchResults();
-          titleSearchStatus.textContent = "";
-          addDialog.close();
-        } else if (event.key === "Back") {
-          event.preventDefault();
-          event.stopPropagation();
-          titleSearchGeneration += 1;
-          titleSearchController.cancel();
-          clearTitleSearchResults();
-          titleSearchStatus.textContent = "";
-          addDialog.back();
+        } else {
+          routeAddDialogCancellation(event, key);
         }
       });
       titleSearchResults.append(row);
@@ -1389,30 +1374,17 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
   });
 
   titleSearchInput.addEventListener("keydown", (event) => {
-    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+    const key = normalizeRemoteKey(event);
+    if (key === "ArrowUp" || key === "ArrowDown") {
       // Arrow keys belong to text editing while the input has focus.
       return;
     }
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      titleSearchResults.replaceChildren();
-      titleSearchStatus.textContent = "";
-      titleSearchInput.value = "";
-      addDialog.close();
-    } else if (event.key === "Back") {
-      event.preventDefault();
-      event.stopPropagation();
-      titleSearchGeneration += 1;
-      titleSearchController.cancel();
-      titleSearchResults.replaceChildren();
-      titleSearchStatus.textContent = "";
-      addDialog.back();
-    }
+    if (key === "Escape") titleSearchInput.value = "";
+    routeAddDialogCancellation(event, key);
   });
 
   titleSearchSubmit.addEventListener("keydown", (event) => {
-    if (event.key !== "ArrowUp") return;
+    if (normalizeRemoteKey(event) !== "ArrowUp") return;
     event.preventDefault();
     event.stopPropagation();
     const items = [...titleSearchResults.querySelectorAll<HTMLButtonElement>(".title-search__result")];
@@ -1516,7 +1488,23 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
   win.addEventListener("resize", updateLandscapeMode);
   updateLandscapeMode();
   render();
-  openLegacyReference();
+  const legacyOwnsFocus = openLegacyReference();
+  const active = doc.activeElement;
+  const visibleDialog = [...doc.querySelectorAll<HTMLElement>("[role='dialog']")]
+    .some((dialog) => dialog.closest("[hidden]") === null);
+  const visibleSurfaceOwnsFocus = !detailsPanel.hidden
+    || visibleDialog
+    || (active !== null && active !== doc.body && active !== doc.documentElement);
+  if (!legacyOwnsFocus && !visibleSurfaceOwnsFocus) {
+    if (selectedId) {
+      const index = board.list().findIndex((movie) => movie.id === selectedId);
+      spatialShell.focus("cards", index);
+    } else {
+      const railIndex = [...byId(doc, "command-rail").querySelectorAll<HTMLElement>("button:not([disabled])")]
+        .indexOf(addMoviesBtn);
+      spatialShell.focus("rail", railIndex);
+    }
+  }
   for (const movie of board.needsHydration()) enqueueHydration(movie.id);
   if (resolver.tmdbEnabled) for (const movie of board.needsEnrichment()) enqueueEnrichment(movie.id);
 

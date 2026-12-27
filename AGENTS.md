@@ -18,6 +18,8 @@ The Shortlist is a single-page movie-night voting board: visitors paste IMDb lin
 
 ## Reference Files
 
+`AGENTS.md` SHALL own contributor workflow, reference-first dependencies, and completion proof. Each other source SHALL own its named concern: `PRODUCT.md` owns product behavior, `DESIGN.md` owns readable visual and interaction rules, `.impeccable/design.json` owns paired machine-readable design recipes, `.impeccable/config.json` owns justified detector exceptions, and `README.md` owns setup and commands.
+
 - `PRODUCT.md` — product purpose, users, stack, and constraints
 - `DESIGN.md` — design tokens, components, and visual rules
 - `.impeccable/design.json` — machine-readable design tokens and component recipes

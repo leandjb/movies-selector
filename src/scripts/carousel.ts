@@ -25,8 +25,7 @@ export function calculateVisibleCount(
   const minimum = Number.isFinite(options.minimumCardWidth)
     ? Math.max(1, options.minimumCardWidth ?? 280)
     : 280;
-  const reservedForDetails = options.detailsOpen ? 480 : 0;
-  const available = Math.max(0, width - reservedForDetails);
+  const available = Math.max(0, width);
   const calculated = Math.floor((available + actualGap) / (minimum + actualGap));
   const maximum = options.maximum ?? 5;
   const floor = options.detailsOpen ? 2 : 3;
@@ -138,7 +137,24 @@ export class CarouselController {
     const count = this.visibleCount;
     this.root.style.setProperty("--visible-count", String(count));
     this.root.style.setProperty("--carousel-gap", `${this.gap}px`);
+    this.ensureSelectedVisible();
     return count;
+  }
+
+  private ensureSelectedVisible(): void {
+    const menu = this.root.querySelector<HTMLElement>(".menu");
+    if (!menu) return;
+    const card = Array.from(menu.querySelectorAll<HTMLElement>("[data-id]"))
+      .find((candidate) => candidate.dataset.id === this.selectedId);
+    if (!card) return;
+    const cardRect = card.getBoundingClientRect();
+    const menuRect = menu.getBoundingClientRect();
+    if (cardRect.width <= 0 || menuRect.width <= 0) return;
+    if (cardRect.left < menuRect.left) {
+      menu.scrollLeft = Math.max(0, menu.scrollLeft - (menuRect.left - cardRect.left));
+    } else if (cardRect.right > menuRect.right) {
+      menu.scrollLeft += cardRect.right - menuRect.right;
+    }
   }
 
   private applySelection(): void {

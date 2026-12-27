@@ -482,3 +482,39 @@ The board SHALL NOT render a visible footer. Source, author, and copyright infor
 #### Scenario: Board renders without a footer
 - **WHEN** the built board page is inspected
 - **THEN** it contains no `footer` element and the required product attribution remains represented in document metadata
+
+### Requirement: Interactive focus uses one inset gold line
+Interactive controls and selected cards SHALL share one solid gold focus indicator that remains inside the control's rounded geometry and uses a contrasting separation layer. The indicator MUST NOT depend on an external outline offset for visibility.
+
+#### Scenario: Focus recipe is consistent
+- **WHEN** a button, input, card, tab, chip, or dialog control receives focus
+- **THEN** the same gold line recipe identifies all four sides with no asymmetric gap
+
+#### Scenario: Focus does not overlap neighbors
+- **WHEN** focused controls are rendered next to one another
+- **THEN** neither the focus line nor its separator extends into the neighboring hit target
+
+### Requirement: Add-dialog text has no opaque nested plate
+Modal headings and Add-choice labels SHALL sit on the parent glass pane or use a transparent treatment. They MUST NOT create an opaque second pane behind text.
+
+#### Scenario: Add dialog text is translucent
+- **WHEN** the Add dialog renders in a browser with backdrop-filter support
+- **THEN** title and choice-label text has no opaque `pane-fallback` plate and remains at least WCAG 2.2 AA contrast
+
+#### Scenario: Fallback remains opaque at the pane level
+- **WHEN** backdrop filters are unavailable
+- **THEN** only the modal pane uses the approved opaque fallback and nested text plates remain absent
+
+### Requirement: Details placement has a selector-independent state
+The board workspace SHALL render its two-column Details state consistently in every supported browser, including Smart-TV browsers without relational-selector support.
+
+#### Scenario: Relational selector is unavailable
+- **WHEN** Details is open in a supported browser that does not implement relational selectors
+- **THEN** the workspace still renders the carousel and panel as separate non-overlapping right-side columns
+
+### Requirement: Detail and carousel surfaces remain separate
+The panel's border and shadow SHALL NOT cover a movie-card boundary, and the carousel's cards SHALL NOT paint beneath the panel.
+
+#### Scenario: Geometry is sampled at panel boundary
+- **WHEN** browser automation compares the last visible card and panel rectangles
+- **THEN** the carousel gap remains non-negative and the panel does not intersect the card

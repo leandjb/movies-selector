@@ -33,12 +33,13 @@ body::before {
 .toast {
   background: var(--pane-layers);
   -webkit-backdrop-filter: var(--pane-backdrop);
-  backdrop-filter: var(--pane-backdrop);
-  border: 1px solid var(--pane-border);
-  box-shadow:
+  --component-shadow:
     inset 0 1px 0 var(--pane-lip),
     inset 0 0 0 1px rgba(255, 255, 255, 0.04),
     0 18px 40px var(--pane-shadow);
+  backdrop-filter: var(--pane-backdrop);
+  border: 1px solid var(--pane-border);
+  box-shadow: var(--component-shadow);
 }
 
 /* Browsers without backdrop filters (some Smart TVs) get an opaque pane with the same borders and radii. */

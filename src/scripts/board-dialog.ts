@@ -1,4 +1,5 @@
 import { focusables } from "./dom";
+import { normalizeRemoteKey } from "./remote-key";
 
 export interface BoardDialogControllerOptions {
   document: Document;
@@ -96,17 +97,18 @@ export class BoardDialogController {
   }
 
   private readonly onKey = (event: KeyboardEvent): void => {
-    if (event.key === "Escape") {
+    const key = normalizeRemoteKey(event);
+    if (key === "Escape") {
       event.preventDefault();
       this.close();
       return;
     }
-    if (event.key === "Back") {
+    if (key === "Back") {
       event.preventDefault();
       this.back();
       return;
     }
-    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+    if (key === "ArrowUp" || key === "ArrowDown") {
       const active = this.document.activeElement as HTMLElement | null;
       if (!active || active.matches(
         "input, textarea, select, [contenteditable='true'], [role='option']",
@@ -122,7 +124,7 @@ export class BoardDialogController {
       if (index < 0) return;
       event.preventDefault();
       event.stopPropagation();
-      const delta = event.key === "ArrowDown" ? 1 : -1;
+      const delta = key === "ArrowDown" ? 1 : -1;
       items[Math.max(0, Math.min(items.length - 1, index + delta))]?.focus();
       return;
     }

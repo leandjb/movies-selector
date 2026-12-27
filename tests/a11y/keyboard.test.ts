@@ -12,6 +12,18 @@ const active = (page: Page) =>
     return el && el !== document.body ? `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ""}` : null;
   });
 
+async function webOSKey(page: Page, selector: string, keyCode: number): Promise<void> {
+  await page.locator(selector).evaluate((element, code) => {
+    const event = new KeyboardEvent("keydown", {
+      key: "Unidentified",
+      bubbles: true,
+      cancelable: true,
+    });
+    Object.defineProperty(event, "keyCode", { value: code });
+    element.dispatchEvent(event);
+  }, keyCode);
+}
+
 /** Presses Tab until the focused element matches `selector`, failing if it is unreachable. */
 async function tabTo(page: Page, selector: string, max = 80): Promise<void> {
   for (let i = 0; i < max; i += 1) {
@@ -29,6 +41,34 @@ async function boardPage(storage: Record<string, string> = {}): Promise<Session>
 }
 
 describe("keyboard operation", () => {
+  it("WebOS remote adds a search result", async () => {
+    // Arrange
+    const candidate = { tmdbId: 949, mediaType: "movie" as const, title: "Heat", year: 1995, rating: 8.7 };
+    world.search.set("Heat", [candidate]);
+    world.tmdb.set("tt0113277", candidate);
+    const { page, close } = await boardPage();
+
+    // Act
+    await webOSKey(page, "#add-movies", 13);
+    await page.waitForSelector("#add-modal:not([hidden])");
+    await webOSKey(page, "#add-method-search", 13);
+    await page.fill("#title-search-input", "Heat");
+    await page.locator("#title-search-submit").focus();
+    await webOSKey(page, "#title-search-submit", 13);
+    await page.waitForSelector(".title-search__result");
+    await webOSKey(page, ".title-search__result", 13);
+    await page.waitForSelector('[data-id="tt0113277"]');
+    const state = await page.evaluate(() => ({
+      closed: document.getElementById("add-modal")?.hidden,
+      focused: document.activeElement?.getAttribute("data-id"),
+      count: document.querySelectorAll(".menu__card").length,
+    }));
+    await close();
+
+    // Assert
+    expect(state).toEqual({ closed: true, focused: "tt0113277", count: 1 });
+  });
+
   it("The first visit renders: seed metadata is still loading and a seed card fails while ready cards remain D-pad operable with Enter Details and focus return", async () => {
     // Arrange
     world.tmdb.set("tt0120915", { tmdbId: 1893, mediaType: "movie", title: "Episode I", year: 1999 });
@@ -1024,6 +1064,62 @@ describe("keyboard operation", () => {
     expect([items, focused]).toEqual([0, "button#add-movies"]);
   });
 
+  it("Adjacent controls are focused and Edge-aligned control is focused with complete, non-overlapping geometry", async () => {
+    // Arrange
+    movieFixtures(3);
+    const { page, close } = await boardPage(savedSession(3));
+
+    // Act
+    await tabTo(page, "#budget-minus");
+    await page.keyboard.press("ArrowRight");
+    const adjacent = await page.evaluate(() => {
+      const focused = document.activeElement as HTMLElement;
+      const neighbor = document.getElementById("budget-minus")!;
+      const rect = focused.getBoundingClientRect();
+      const neighborRect = neighbor.getBoundingClientRect();
+      const style = getComputedStyle(focused);
+      const width = Number.parseFloat(style.outlineWidth);
+      const offset = Number.parseFloat(style.outlineOffset);
+      return {
+        focused: focused.id,
+        gap: rect.left - neighborRect.right,
+        outward: Math.max(0, width + offset),
+        insetShadow: style.boxShadow.includes("inset"),
+      };
+    });
+
+    await tabTo(page, `[data-id="${imdbId(1)}"]`);
+    const edge = await page.evaluate((id) => {
+      const focused = document.querySelector<HTMLElement>(`[data-id="${id}"]`)!;
+      focused.focus();
+      const rect = focused.getBoundingClientRect();
+      const container = focused.closest<HTMLElement>(".menu")!.getBoundingClientRect();
+      const style = getComputedStyle(focused);
+      const width = Number.parseFloat(style.outlineWidth);
+      const offset = Number.parseFloat(style.outlineOffset);
+      const outward = Math.max(0, width + offset);
+      return {
+        topClearance: rect.top - container.top,
+        rightClearance: container.right - rect.right,
+        bottomClearance: container.bottom - rect.bottom,
+        leftClearance: rect.left - container.left,
+        outward,
+        insetShadow: style.boxShadow.includes("inset"),
+      };
+    }, imdbId(1));
+    await close();
+
+    // Assert
+    expect(adjacent.focused).toBe("budget-plus");
+    expect(adjacent.outward).toBe(0);
+    expect(adjacent.insetShadow).toBe(true);
+    expect(adjacent.gap).toBeGreaterThanOrEqual(adjacent.outward);
+    expect(edge.outward).toBe(0);
+    expect(edge.insetShadow).toBe(true);
+    expect(Math.min(edge.topClearance, edge.rightClearance, edge.bottomClearance, edge.leftClearance))
+      .toBeGreaterThanOrEqual(edge.outward);
+  });
+
   it("Card focus is visible and Destructive action is focused: every control reachable with Tab shows a visible focus indicator", async () => {
     // Arrange
     movieFixtures(2);
@@ -1050,7 +1146,7 @@ describe("keyboard operation", () => {
           }),
       );
       const leftPage = await page.evaluate(() => document.activeElement === document.body);
-      if (leftPage) break;
+      if (leftPage) continue;
       stops.push(
         await page.evaluate(() => {
           const el = document.activeElement as HTMLElement;

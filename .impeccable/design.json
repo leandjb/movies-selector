@@ -163,10 +163,30 @@
     },
     "focusRecipe": {
       "indicator": "3px solid accent",
+      "color": "complete gold",
       "separation": "2px dark contrasting layer",
       "gutter": "Reserved component gutter",
       "clipping": "Scroll and overflow containers SHALL add internal scroll or focus padding so all four sides remain visible.",
       "geometry": "Complete four sides: top, right, bottom, and left visibility at desktop and Mobile landscape viewports"
+    },
+    "interactionRecipes": {
+      "initialFocus": {
+        "firstLoad": "On first load, after board state is known, focus SHALL move without pointer input or a prerequisite Tab activation.",
+        "target": "A populated board targets the selected or first card; an empty board targets Add movies."
+      },
+      "lgWebOsRemote": {
+        "flow": "Standard and legacy LG WebOS remote events SHALL follow one deterministic Add-dialog flow.",
+        "codes": {
+          "Enter": 13,
+          "Left": 37,
+          "Up": 38,
+          "Right": 39,
+          "Down": 40,
+          "Back": 461
+        }
+      },
+      "addDialogText": "Add dialog headings and choice labels SHALL remain transparent; only the outer modal pane MAY use the opaque fallback when backdrop filters are unavailable.",
+      "detailsLayout": "A selector-independent state SHALL place the carousel and Details in separate non-overlapping right-side columns."
     },
     "shadows": [
       {
@@ -269,12 +289,14 @@
     {
       "name": "Add Dialog",
       "kind": "dialog",
-      "description": "A two-level Add movies dialog with exactly Search by title and Advanced imports on the main level, and one active route on sublevels.",
+      "description": "A two-level Add movies dialog with exactly Search by title and Advanced imports on the main level, transparent headings and choice labels, and one active route on sublevels.",
       "html": "<div class=\"ds-add-dialog\"><header><h2>Add movies</h2><button aria-label=\"Close\" type=\"button\">x</button></header><main><button>Search by title</button><button>Advanced imports</button></main></div>",
       "css": ".ds-add-dialog{width:min(40rem,100%);max-height:calc(100vh - 3rem);display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden;border-radius:12px;border:1px solid rgba(255,237,213,.22);background:rgba(28,10,2,.5)}@media(orientation:landscape) and (max-width:900px){.ds-add-dialog main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}}",
       "a11y": {
         "navigation": "Keyboard and D-pad equivalents reach choices, routes, inputs, results, Back, and Close; Enter activates; Escape closes; Back moves up one level.",
         "focus": "Complete four-side 3px gold indicator with a dark separation layer and reserved gutter; Back restores focus to the choice that opened the subflow; x Close restores focus to #add-movies.",
+        "remote": "LG WebOS remote arrows 37/38/39/40, Enter 13, and Back 461 share the standardized key flow.",
+        "surface": "Headings and choice labels remain transparent; only the outer modal pane uses the opaque fallback for unsupported backdrop filters.",
         "states": ["main", "search", "advanced", "link", "username", "gist"],
         "scroll": "Only result and list regions scroll; Close and Back remain visible."
       }
@@ -340,7 +362,7 @@
     {
       "name": "Details Side Panel",
       "kind": "dialog",
-      "description": "A text-first 34%-width full Details side panel with a fixed head, identity, geometric x Close control, and exactly two tabs plus one internally scrolling active tab body.",
+      "description": "A text-first 34%-width selector-independent right-side Details panel with separate carousel and panel columns, a fixed head, identity, geometric x Close control, and exactly two tabs plus one internally scrolling active tab body.",
       "html": "<aside class=\"details-panel\"><div class=\"details-panel__head\"><span>Details</span><button class=\"details-panel__close\" aria-label=\"Close\">x</button></div><div class=\"details-panel__identity\"><h2>Heat</h2></div><div class=\"details-panel__tabs\"><button aria-selected=\"true\">Watch</button><button>About</button></div><div class=\"details-panel__tab-panel\">Watch content</div></aside>",
       "css": ".details-panel{width:34%;height:100%;align-self:stretch;padding:1rem;display:grid;grid-template-rows:auto auto auto minmax(0,1fr);overflow:hidden;border-radius:10px;border:1px solid rgba(255,237,213,.22);background:rgba(28,10,2,.5)}.details-panel__head{grid-row:1;display:flex;justify-content:space-between;align-items:center}.details-panel__close{min-width:3.2rem;min-height:3.2rem}.details-panel__tab-panel{grid-row:4;overflow-y:auto;overscroll-behavior:contain}",
       "a11y": {

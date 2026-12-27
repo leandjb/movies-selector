@@ -261,6 +261,103 @@ describe("symmetric layout", () => {
     expect(counts[3]!.rotateHidden).toBe(false);
   });
 
+  it("The last selected card stays within the carousel beside the panel boundary", async () => {
+    // Arrange
+    movieFixtures(9);
+    const session = await openSession({ storage: savedSession(9) });
+    await session.page.setViewportSize({ width: 1920, height: 1080 });
+    await session.page.goto(sites().keyed);
+    await settle(session.page);
+
+    // Act
+    await session.page.locator('[data-id="tt0000009"]').press("Enter");
+    await session.page.waitForSelector("#details-panel:not([hidden])");
+    const geometry = await session.page.evaluate(() => {
+      const selected = document.querySelector<HTMLElement>(".menu__card--selected")!;
+      const carousel = document.getElementById("movie-carousel")!;
+      const panel = document.getElementById("details-panel")!;
+      const selectedRect = selected.getBoundingClientRect();
+      const carouselRect = carousel.getBoundingClientRect();
+      const panelRect = panel.getBoundingClientRect();
+      return {
+        workspaceState: document.getElementById("board-workspace")?.getAttribute("data-details-open"),
+        selectedLeft: selectedRect.left,
+        selectedRight: selectedRect.right,
+        carouselLeft: carouselRect.left,
+        carouselRight: carouselRect.right,
+        panelLeft: panelRect.left,
+        gap: panelRect.left - selectedRect.right,
+        selectedIndex: selected.dataset.id,
+      };
+    });
+    await session.close();
+
+    // Assert
+    expect(geometry.workspaceState).toBe("true");
+    expect(geometry.selectedIndex).toBe("tt0000009");
+    expect(geometry.selectedLeft).toBeGreaterThanOrEqual(geometry.carouselLeft - 0.5);
+    expect(geometry.selectedRight).toBeLessThanOrEqual(geometry.carouselRight + 0.5);
+    expect(geometry.gap).toBeGreaterThanOrEqual(-0.5);
+  });
+
+  it("Details opens at 16:9 Full HD and 1800p or 4K: the right panel remains separate and closes", async () => {
+    // Arrange
+    const viewports = [
+      { width: 1920, height: 1080 },
+      { width: 2880, height: 1800 },
+      { width: 3840, height: 2160 },
+    ];
+    const states = [];
+
+    for (const viewport of viewports) {
+      movieFixtures(6);
+      const session = await openSession({ storage: savedSession(6) });
+      await session.page.setViewportSize(viewport);
+      await session.page.goto(sites().keyed);
+      await settle(session.page);
+
+      // Act
+      await session.page.click("#rail-details");
+      await session.page.waitForSelector("#details-panel:not([hidden])");
+      const open = await session.page.evaluate(() => {
+        const workspace = document.getElementById("board-workspace")!;
+        const carousel = document.getElementById("movie-carousel")!;
+        const panel = document.getElementById("details-panel")!;
+        const cards = [...document.querySelectorAll<HTMLElement>(".menu__card")];
+        const panelRect = panel.getBoundingClientRect();
+        const carouselRect = carousel.getBoundingClientRect();
+        const visibleCards = cards
+          .map((card) => card.getBoundingClientRect())
+          .filter((rect) => rect.right > carouselRect.left && rect.left < carouselRect.right);
+        const lastCardRect = visibleCards.at(-1) ?? cards.at(-1)!.getBoundingClientRect();
+        return {
+          workspaceState: workspace.getAttribute("data-details-open"),
+          visibleCount: Number(getComputedStyle(carousel).getPropertyValue("--visible-count")),
+          panelLeft: panelRect.left,
+          carouselRight: carousel.getBoundingClientRect().right,
+          panelCardGap: panelRect.left - lastCardRect.right,
+        };
+      });
+      await session.page.click("#details-close");
+      await session.page.waitForSelector("#details-panel", { state: "hidden" });
+      const closed = await session.page.evaluate(() =>
+        document.getElementById("board-workspace")?.getAttribute("data-details-open"),
+      );
+
+      states.push({ viewport, open, closed });
+      await session.close();
+    }
+
+    // Assert
+    for (const state of states) {
+      expect(state.open.workspaceState).toBe("true");
+      expect(state.open.panelLeft).toBeGreaterThanOrEqual(state.open.carouselRight);
+      expect(state.open.panelCardGap).toBeGreaterThanOrEqual(-0.5);
+      expect(state.open.visibleCount).toBeGreaterThanOrEqual(2);
+      expect(state.closed).toBeNull();
+    }
+  });
+
   it("Details reflows instead of covering cards and Details reflow preserves order: a 16:9 board shows two visible cards", async () => {
     // Arrange
     const session = await openSession({ storage: savedSession(6) });
@@ -772,6 +869,37 @@ describe("fallbacks and preferences", () => {
     expect(mobileGeometry.columns).not.toBe("none");
     expect(mobileGeometry.bounded).toBe(true);
     expect(mobileGeometry.documentOverflow).toBe(0);
+  });
+
+  it("Add dialog text is translucent", async () => {
+    // Arrange
+    const session = await openSession();
+    await session.page.goto(sites().keyed);
+    await settle(session.page);
+
+    // Act
+    await session.page.click("#add-movies");
+    const fills = await session.page.evaluate(() => [
+      "#add-modal-title",
+      "#add-method-search .modal__choice__label",
+      "#add-method-advanced .modal__choice__label",
+    ].map((selector) => {
+      const element = document.querySelector<HTMLElement>(selector)!;
+      return {
+        selector,
+        background: getComputedStyle(element).backgroundColor,
+        image: getComputedStyle(element).backgroundImage,
+      };
+    }));
+    await session.close();
+
+    // Assert
+    expect(fills.map((fill) => fill.background)).toEqual([
+      "rgba(0, 0, 0, 0)",
+      "rgba(0, 0, 0, 0)",
+      "rgba(0, 0, 0, 0)",
+    ]);
+    expect(fills.map((fill) => fill.image)).toEqual(["none", "none", "none"]);
   });
 
   it("No-hover state keeps controls visible and usable", async () => {

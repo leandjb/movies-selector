@@ -124,8 +124,7 @@
 .gist__btn,
 .modal__cancel,
 .modal__confirm,
-.board__clear,
-.details__action {
+.board__clear {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -150,8 +149,7 @@
 .navbar__reveal,
 .hero__cta,
 .adder__add,
-.modal__confirm,
-.details__action--primary {
+.modal__confirm {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-ink);
@@ -189,8 +187,7 @@
 .modal__choice,
 .adder__add,
 .gist__btn,
-.modal__confirm,
-.details__action--primary {
+.modal__confirm {
   min-height: 3.5rem;
   font-size: 1rem;
 }
@@ -200,7 +197,6 @@
 }
 
 .modal__cancel,
-.details__action,
 .board__clear,
 .title-search__submit,
 .details-panel__country-option,
@@ -280,8 +276,7 @@ button:disabled {
   font-size: 1rem;
 }
 
-.board__title,
-.details__title {
+.board__title {
   margin: 0;
   font-family: var(--font-display);
   font-weight: 800;
@@ -390,11 +385,6 @@ button:disabled {
 .adder__input::placeholder {
   color: var(--text-muted);
   opacity: 1;
-}
-
-.adder__input:focus {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
 }
 
 .title-search__form {
@@ -509,10 +499,11 @@ button:disabled {
 }
 
 .menu__card--selected {
-  border-color: var(--accent);
-  box-shadow:
+  --component-shadow:
     inset 0 0 0 2px var(--accent),
     var(--pane-shadow) 0 18px 40px;
+  border-color: var(--accent);
+  box-shadow: var(--component-shadow);
 }
 
 .menu__card--selected::after {
@@ -559,7 +550,8 @@ button:disabled {
   background: var(--pane-fallback);
   /* light edge for dark posters, dark ring for light ones: the boundary reads over any artwork */
   border-color: var(--text);
-  box-shadow: 0 0 0 2px var(--pane-fallback);
+  --component-shadow: 0 0 0 2px var(--pane-fallback);
+  box-shadow: var(--component-shadow);
 }
 
 .menu__remove span,
@@ -810,6 +802,7 @@ button:disabled {
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
+  padding: 6px;
 }
 
 .modal__title {
@@ -821,6 +814,10 @@ button:disabled {
   padding: 0.15rem 0.45rem;
   border-radius: var(--radius-control);
   background: var(--pane-fallback);
+}
+
+[id="add-modal"] .modal__title {
+  background: transparent;
 }
 
 .modal__desc {
@@ -1038,64 +1035,6 @@ button:disabled {
   }
 }
 
-/* ---- details page ---- */
-
-.details__section {
-  padding: 1.4rem 1.6rem;
-  border-radius: var(--radius-card);
-}
-
-.details__backdrop {
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 7;
-  object-fit: cover;
-  border-radius: var(--radius-input);
-  border: 1px solid var(--pane-border);
-  margin-bottom: 1rem;
-}
-
-.details__poster {
-  flex: none;
-  width: 140px;
-  aspect-ratio: 2 / 3;
-  object-fit: cover;
-  border-radius: var(--radius-input);
-  border: 1px solid var(--pane-border);
-}
-
-.details__heading {
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 1.2rem;
-}
-
-.details__overview {
-  color: var(--text-muted);
-}
-
-.details__cast {
-  margin: 0.4rem 0 0;
-  padding-left: 1.1rem;
-  columns: 2;
-}
-
-.details__links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  margin-top: 1rem;
-}
-
-.details__status {
-  color: var(--text-muted);
-}
-
-.details__back {
-  justify-self: start;
-}
-
 /* ---- motion ---- */
 
 @keyframes card-in {
@@ -1186,7 +1125,4 @@ button:disabled {
     width: 100%;
   }
 
-  .details__cast {
-    columns: 1;
-  }
 }

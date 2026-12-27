@@ -40,17 +40,20 @@ describe("carousel model", () => {
     expect([middle, nextId, boundaryId, leftId, finalId]).toEqual(["b", "c", "c", "a", "a"]);
   });
 
-  it("calculates three by default, five on ultrawide, and at least two beside Details", () => {
+  it("calculates three by default, five on ultrawide, and at least two from allocated Details widths", () => {
     // Arrange
     const widths = [720, 960, 1600, 2400];
+    const tvWidths = [1920, 2880, 3840];
 
     // Act
     const normal = widths.map((width) => calculateVisibleCount({ width, gap: 16, minimumCardWidth: 280 }));
     const details = widths.map((width) => calculateVisibleCount({ width, gap: 16, minimumCardWidth: 280, detailsOpen: true }));
+    const tvDetails = tvWidths.map((width) => calculateVisibleCount({ width, gap: 16, minimumCardWidth: 280, detailsOpen: true }));
 
     // Assert
     expect(normal).toEqual([2, 3, 5, 5]);
-    expect(details).toEqual([2, 2, 3, 5]);
+    expect(details).toEqual([2, 3, 5, 5]);
+    expect(tvDetails).toEqual([5, 5, 5]);
   });
 
   it("Carousel stays still: clamps indices without reordering or wrapping", () => {

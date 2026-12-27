@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { http, HttpResponse } from "msw";
 import { openBoard, type BoardHarness } from "../support/board-harness";
-import { imdbId, imdbLink, installNetwork, world } from "../support/msw";
+import { imdbId, imdbLink, installNetwork, server, world } from "../support/msw";
 
 installNetwork();
 
@@ -15,6 +16,76 @@ async function boardOf(count: number): Promise<BoardHarness> {
 }
 
 describe("spatial board navigation", () => {
+  it("First D-pad key moves from a populated board", async () => {
+    // Arrange
+    const movies = [
+      { id: imdbId(1), title: "Movie 1", year: 2001, rating: 7, posterUrl: null, status: "ready", source: "tmdb", tmdbId: 1001, mediaType: "movie" },
+      { id: imdbId(2), title: "Movie 2", year: 2002, rating: 7, posterUrl: null, status: "ready", source: "tmdb", tmdbId: 1002, mediaType: "movie" },
+    ];
+    const page = await openBoard({
+      storage: { "shortlistBoard.v1": JSON.stringify(movies) },
+    });
+
+    // Act
+    page.press(page.document.activeElement!, "ArrowRight");
+
+    // Assert
+    expect(page.document.activeElement).toBe(page.card(imdbId(2)));
+  });
+
+  it("First D-pad key moves from an empty board", async () => {
+    // Arrange
+    const page = await openBoard();
+
+    // Act
+    page.press(page.document.activeElement!, "Enter");
+
+    // Assert
+    expect(page.$("add-modal").hidden).toBe(false);
+    expect(page.document.activeElement).toBe(page.$("add-method-search"));
+  });
+
+  it("Late metadata hydration preserves the established spatial target", async () => {
+    // Arrange
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    server.use(http.get("https://api.themoviedb.org/3/find/*", async () => {
+      await gate;
+      return HttpResponse.json({
+        movie_results: [{
+          id: 1001,
+          title: "Movie 1",
+          release_date: "2001-01-01",
+          poster_path: null,
+          vote_average: 7,
+          vote_count: 100,
+        }],
+        tv_results: [],
+      });
+    }));
+    const loadingMovie = {
+      id: imdbId(1),
+      title: null,
+      year: null,
+      rating: null,
+      posterUrl: null,
+      status: "loading",
+      source: null,
+    };
+    const page = await openBoard({
+      storage: { "shortlistBoard.v1": JSON.stringify([loadingMovie]) },
+    });
+    page.$("add-movies").focus();
+
+    // Act
+    release();
+    await page.idle();
+
+    // Assert
+    expect(page.document.activeElement).toBe(page.$("add-movies"));
+    expect(page.card(imdbId(1)).querySelector(".menu__title")?.textContent).toBe("Movie 1");
+  });
+
   it("Top bar, cards, and rail form one D-pad spatial graph", async () => {
     // Arrange
     const page = await boardOf(3);
@@ -68,6 +139,28 @@ describe("spatial board navigation", () => {
     expect(detailsOpen).toBe(false);
     expect(detailsClosed).toBe(true);
     expect(page.document.activeElement).toBe(second);
+  });
+
+  it("Details open state stays explicit and retains the last selected card", async () => {
+    // Arrange
+    const page = await boardOf(9);
+    const last = page.card(imdbId(9));
+    last.focus();
+
+    // Act
+    page.press(last, "Enter");
+    await page.idle();
+    const workspaceState = page.$("board-workspace").getAttribute("data-details-open");
+    const selectedId = page.document.querySelector(".menu__card--selected")?.getAttribute("data-id");
+    const insertionIds = page.cards().map((card) => card.dataset.id);
+    page.press(page.document, "Escape");
+    const closedState = page.$("board-workspace").getAttribute("data-details-open");
+
+    // Assert
+    expect(workspaceState).toBe("true");
+    expect(selectedId).toBe(imdbId(9));
+    expect(insertionIds).toEqual(Array.from({ length: 9 }, (_, n) => imdbId(n + 1)));
+    expect(closedState).toBeNull();
   });
 
   it("Details body navigation returns to the active tab before a second Back closes the panel", async () => {

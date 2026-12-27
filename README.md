@@ -87,6 +87,15 @@ TMDB external IMDb id before the existing duplicate, nine-card, storage, and
 hydration pipeline runs. Search is unavailable in keyless builds and never
 creates a board card without a usable IMDb identity.
 
+On first load, the board establishes focus without pointer input: the selected
+or first card on a populated board, or `Add movies` on an empty board. The Add
+flow accepts standard keys and LG WebOS remote codes for arrows (37–40), Enter
+(13), and Back (461) through the same deterministic transitions. Add dialog
+headings and choice labels remain transparent; only the outer modal pane uses an
+opaque fallback when backdrop filters are unavailable. Details uses
+selector-independent, separate right-side columns so the carousel and panel
+remain non-overlapping in supported browsers.
+
 ## Scripts
 
 | Command | What it does |

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { openBoard } from "../support/board-harness";
+import { openBoard, type BoardHarness } from "../support/board-harness";
 import { imdbId, imdbLink, installNetwork, world } from "../support/msw";
 import { heatSearchCandidate } from "../support/fixtures";
 
@@ -9,7 +9,79 @@ function documentActiveId(document: Document): string | null {
   return document.activeElement?.id ?? null;
 }
 
+function pressWebOS(page: BoardHarness, target: Element, keyCode: number): void {
+  const event = new page.window.KeyboardEvent("keydown", {
+    key: "Unidentified",
+    bubbles: true,
+    cancelable: true,
+  });
+  Object.defineProperty(event, "keyCode", { value: keyCode });
+  target.dispatchEvent(event);
+}
+
 describe("title search", () => {
+  it("WebOS Enter advances", async () => {
+    // Arrange
+    world.search.set("Heat", [heatSearchCandidate]);
+    const page = await openBoard();
+    page.click("add-movies");
+    page.click("add-method-search");
+    page.type("title-search-input", "Heat");
+    page.$("title-search-submit").focus();
+
+    // Act
+    pressWebOS(page, page.$("title-search-submit"), 13);
+    await page.idle();
+
+    // Assert
+    expect(page.document.querySelectorAll(".title-search__result")).toHaveLength(1);
+    expect(page.document.activeElement).toBe(page.document.querySelector(".title-search__result"));
+  });
+
+  it("WebOS directional keys traverse results", async () => {
+    // Arrange
+    const second = { tmdbId: 1396, mediaType: "tv" as const, title: "Breaking Bad", year: 2008, rating: 9.1 };
+    world.search.set("Choices", [heatSearchCandidate, second]);
+    const page = await openBoard();
+    page.click("add-movies");
+    page.click("add-method-search");
+    page.type("title-search-input", "Choices");
+    page.submit("title-search-form");
+    await page.idle();
+    const results = [...page.document.querySelectorAll<HTMLElement>(".title-search__result")];
+
+    // Act
+    pressWebOS(page, results[0]!, 40);
+    const afterDown = page.document.activeElement;
+    pressWebOS(page, results[1]!, 38);
+    const afterUp = page.document.activeElement;
+
+    // Assert
+    expect(afterDown).toBe(results[1]);
+    expect(afterUp).toBe(results[0]);
+  });
+
+  it("WebOS Back returns one level", async () => {
+    // Arrange
+    world.search.set("Heat", [heatSearchCandidate]);
+    const page = await openBoard();
+    page.click("add-movies");
+    page.click("add-method-search");
+    page.type("title-search-input", "Heat");
+    page.submit("title-search-form");
+    await page.idle();
+    const result = page.document.querySelector<HTMLElement>(".title-search__result")!;
+
+    // Act
+    pressWebOS(page, result, 461);
+
+    // Assert
+    expect(page.$("add-screen-search").hidden).toBe(true);
+    expect(page.$("add-method-list").hidden).toBe(false);
+    expect(page.document.activeElement).toBe(page.$("add-method-search"));
+    expect(page.cards()).toHaveLength(0);
+  });
+
   it("Search overlap with board hydration: combined peak never exceeds the global ceiling", async () => {
     // Arrange
     let active = 0;

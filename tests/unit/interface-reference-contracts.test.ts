@@ -5,6 +5,26 @@ import { describe, expect, it } from "vitest";
 import { ROOT } from "../support/files";
 
 describe("interface reference contracts", () => {
+  it("keeps the six reference surfaces active under the governing contract", () => {
+    // Arrange
+    const references = [
+      ["AGENTS.md", readFileSync(join(ROOT, "AGENTS.md"), "utf8")],
+      ["PRODUCT.md", readFileSync(join(ROOT, "PRODUCT.md"), "utf8")],
+      ["DESIGN.md", readFileSync(join(ROOT, "DESIGN.md"), "utf8")],
+      [".impeccable/design.json", readFileSync(join(ROOT, ".impeccable/design.json"), "utf8")],
+      [".impeccable/config.json", readFileSync(join(ROOT, ".impeccable/config.json"), "utf8")],
+      ["README.md", readFileSync(join(ROOT, "README.md"), "utf8")],
+    ] as const;
+
+    // Act
+    const emptyReferences = references.filter(([, content]) => content.trim().length === 0).map(([path]) => path);
+    const guide = references[0][1];
+
+    // Assert
+    expect(emptyReferences).toEqual([]);
+    expect(references.slice(1).every(([path]) => guide.includes(path))).toBe(true);
+  });
+
   it("defines the five-change reference-first sequence and governing rules", () => {
     // Arrange
     const guide = readFileSync(join(ROOT, "AGENTS.md"), "utf8");
@@ -38,27 +58,127 @@ describe("interface reference contracts", () => {
 
     // Assert
     expect(missing).toEqual([]);
+    expect(guide).toMatch(/MUST NOT[^.\n]*(human|manual)[^.\n]*verification/i);
   });
 
-  it("documents footerless, squircle, and complete-focus references", () => {
+  it("pairs first-load TV focus ownership across product and design references", () => {
+    // Arrange
+    const product = readFileSync(join(ROOT, "PRODUCT.md"), "utf8");
+    const markdown = readFileSync(join(ROOT, "DESIGN.md"), "utf8");
+    const design = readFileSync(join(ROOT, ".impeccable/design.json"), "utf8");
+
+    // Act
+    const references = [product, markdown, design].map((content) => content.toLowerCase());
+    const firstLoadTerms = references.map((content) => [
+      content.includes("first load"),
+      content.includes("selected or first card"),
+      content.includes("add movies"),
+      content.includes("without pointer"),
+    ]);
+
+    // Assert
+    expect(firstLoadTerms).toEqual([
+      [true, true, true, true],
+      [true, true, true, true],
+      [true, true, true, true],
+    ]);
+  });
+
+  it("pairs the LG WebOS remote flow across product and design references", () => {
+    // Arrange
+    const product = readFileSync(join(ROOT, "PRODUCT.md"), "utf8");
+    const markdown = readFileSync(join(ROOT, "DESIGN.md"), "utf8");
+    const design = readFileSync(join(ROOT, ".impeccable/design.json"), "utf8");
+
+    // Act
+    const references = [product, markdown, design].map((content) => content.toLowerCase());
+    const webOsCodes = references.map((content) =>
+      ["lg webos", "13", "37", "38", "39", "40", "461"].every((term) => content.includes(term)),
+    );
+
+    // Assert
+    expect(webOsCodes).toEqual([true, true, true]);
+  });
+
+  it("pairs transparent Add-dialog text with the readable and machine contracts", () => {
+    // Arrange
+    const product = readFileSync(join(ROOT, "PRODUCT.md"), "utf8");
+    const markdown = readFileSync(join(ROOT, "DESIGN.md"), "utf8");
+    const design = readFileSync(join(ROOT, ".impeccable/design.json"), "utf8");
+
+    // Act
+    const references = [product, markdown, design].map((content) => content.toLowerCase());
+    const transparentTerms = references.map(
+      (content) =>
+        content.includes("add dialog") &&
+        content.includes("headings and choice labels") &&
+        content.includes("transparent") &&
+        content.includes("outer modal"),
+    );
+
+    // Assert
+    expect(transparentTerms).toEqual([true, true, true]);
+  });
+
+  it("pairs selector-independent right-side Details geometry", () => {
+    // Arrange
+    const product = readFileSync(join(ROOT, "PRODUCT.md"), "utf8");
+    const markdown = readFileSync(join(ROOT, "DESIGN.md"), "utf8");
+    const design = readFileSync(join(ROOT, ".impeccable/design.json"), "utf8");
+
+    // Act
+    const references = [product, markdown, design].map((content) => content.toLowerCase());
+    const detailsTerms = references.map(
+      (content) =>
+        content.includes("selector-independent") &&
+        content.includes("right-side") &&
+        content.includes("details") &&
+        content.includes("columns"),
+    );
+
+    // Assert
+    expect(detailsTerms).toEqual([true, true, true]);
+  });
+
+  it("documents footerless, squircle, and complete gold focus references", () => {
     // Arrange
     const markdown = readFileSync(join(ROOT, "DESIGN.md"), "utf8");
     const product = readFileSync(join(ROOT, "PRODUCT.md"), "utf8");
     const design = readFileSync(join(ROOT, ".impeccable/design.json"), "utf8");
 
     // Act
-    const markdownMissing = ["footerless", "head metadata", "squircle", "complete", "four sides", "gutter"].filter(
+    const markdownMissing = ["footerless", "head metadata", "squircle", "complete", "gold", "four sides", "gutter"].filter(
       (term) => !markdown.toLowerCase().includes(term.toLowerCase()),
     );
-    const pairedMissing = ["footerless", "squircle", "complete", "four sides", "gutter"].filter(
+    const pairedMissing = ["footerless", "squircle", "complete", "gold", "four sides", "gutter"].filter(
       (term) => !design.toLowerCase().includes(term.toLowerCase()),
     );
 
     // Assert
     expect(markdownMissing).toEqual([]);
     expect(pairedMissing).toEqual([]);
+    expect(product.toLowerCase()).toContain("complete gold");
+    expect(markdown.toLowerCase()).toContain("3px solid accent");
+    expect(design).toContain("3px solid accent");
     expect(design).not.toContain('"name": "Compact Footer"');
     expect(product.toLowerCase()).not.toContain("compact footer");
+  });
+
+  it("keeps one inset gold focus recipe with a composed dark separator", () => {
+    // Arrange
+    const layout = readFileSync(join(ROOT, "src/styles/layout.css"), "utf8");
+    const components = readFileSync(join(ROOT, "src/styles/components.css"), "utf8");
+
+    // Act
+    const externalOffsets = `${layout}\n${components}`.match(/outline-offset:\s*(?!-)(?:\d|\.)/g) ?? [];
+    const recipe = layout.match(/html :focus-visible\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
+
+    // Assert
+    expect(externalOffsets).toEqual([]);
+    expect(recipe).toContain("outline: 3px solid var(--accent)");
+    expect(recipe).toContain("outline-offset: -5px");
+    expect(recipe).toContain("inset 0 0 0 2px var(--ground-bottom)");
+    expect(recipe).toContain("var(--component-shadow");
   });
 
   it("documents the pinned Docker browser command", () => {
