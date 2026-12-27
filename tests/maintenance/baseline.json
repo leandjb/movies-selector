@@ -1,0 +1,31 @@
+{
+  "scenarioCount": 550,
+  "generatedAt": "2026-12-27T01:04:18Z",
+  "levels": {
+    "unit": {
+      "count": 395,
+      "passedCount": 395,
+      "durationMs": 9840,
+      "passed": true
+    },
+    "integration": {
+      "count": 173,
+      "passedCount": 173,
+      "durationMs": 20303,
+      "passed": true
+    },
+    "a11y": {
+      "count": 155,
+      "passedCount": 155,
+      "durationMs": 131935,
+      "passed": true
+    }
+  },
+  "commands": {
+    "compose": 15,
+    "build": true,
+    "impeccable": true,
+    "strictOpenSpec": true,
+    "typeCheck": true
+  }
+}

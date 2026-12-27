@@ -18,6 +18,12 @@ function knownMovies(from: number, to: number) {
 const links = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => imdbLink(from + i)).join("\n");
 const ids = (page: BoardHarness) => page.cards().map((c) => c.dataset.id);
 
+function openUsername(page: BoardHarness): void {
+  page.click("add-movies");
+  page.click("add-method-advanced");
+  page.click("add-route-username");
+}
+
 describe("paste an IMDb link", () => {
   it("Valid link creates a card immediately, before details load", async () => {
     // Arrange
@@ -265,7 +271,7 @@ describe("import from a gist", () => {
     expect(page.cards()).toHaveLength(0);
   });
 
-  it("Fetch failure is reported for a missing gist, a rate limit, and a bad reference", async () => {
+  it("Fetch failure is reported for a missing gist, a rate limit, and a bad reference: A source fails", async () => {
     // Arrange
     world.gists.set(OTHER_ID, { status: 403 });
     const page = await openBoard();
@@ -284,7 +290,7 @@ describe("import from a gist", () => {
     expect(page.toasts()).toEqual([
       "That gist doesn't exist (or is private).",
       "GitHub rate limit reached — try again in a few minutes.",
-      "That doesn't look like a gist URL, ID, or username.",
+      "Paste a Gist URL or ID.",
     ]);
   });
 
@@ -314,6 +320,50 @@ describe("import from a gist", () => {
     // Assert
     expect([during, page.$<HTMLButtonElement>("gist-import").disabled]).toEqual([true, false]);
   });
+
+  it("Close invalidates active Gist work and stale content cannot mutate the board", async () => {
+    // Arrange
+    let releaseGist!: (response: Response) => void;
+    const fetchImpl = vi.fn((input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.hostname === "api.github.com") {
+        return new Promise<Response>((resolve) => { releaseGist = resolve; });
+      }
+      return Promise.resolve(new Response(JSON.stringify({}), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }));
+    });
+    const page = await openBoard({ mount: { fetch: fetchImpl as unknown as typeof fetch } });
+
+    // Act
+    page.click("add-movies");
+    page.click("add-method-advanced");
+    page.click("add-route-gist");
+    page.type("gist-input", GIST_ID);
+    page.click("gist-import");
+    page.click(page.document.querySelector<HTMLElement>("#add-modal .modal__x")!);
+    releaseGist(new Response(JSON.stringify({
+      files: {
+        "movies.txt": {
+          filename: "movies.txt",
+          type: "text/plain",
+          content: links(1, 1),
+        },
+      },
+    }), { status: 200, headers: { "content-type": "application/json" } }));
+    await page.idle();
+    const closedState = [
+      page.$("add-modal").hidden,
+      page.document.activeElement === page.$("add-movies"),
+      page.cards().length,
+      page.$("gist-status").textContent,
+      page.toasts().length,
+    ];
+
+    // Assert
+    expect(closedState).toEqual([true, true, 0, "", 0]);
+  });
 });
 
 describe("find gists by username", () => {
@@ -323,14 +373,21 @@ describe("find gists by username", () => {
     { id: OTHER_ID, description: "Saturday", updated_at: "2026-01-09T00:00:00Z", files: { "list.txt": { filename: "list.txt", type: "text/plain" } } },
   ];
 
+  function openUsername(page: BoardHarness): void {
+    page.click("add-movies");
+    page.click("add-method-advanced");
+    page.click("add-route-username");
+  }
+
   it("Username resolves to a gist list and Picklist shows importable gists only", async () => {
     // Arrange
     world.users.set("octocat", listed);
     const page = await openBoard();
 
     // Act
-    page.type("gist-input", "octocat");
-    page.click("gist-import");
+    openUsername(page);
+    page.type("gist-username-input", "octocat");
+    page.click("gist-username-import");
     await page.idle();
 
     // Assert
@@ -343,8 +400,9 @@ describe("find gists by username", () => {
     // Arrange
     world.users.set("octocat", listed);
     const page = await openBoard();
-    page.type("gist-input", "octocat");
-    page.click("gist-import");
+    openUsername(page);
+    page.type("gist-username-input", "octocat");
+    page.click("gist-username-import");
     await page.idle();
     const items = [...page.document.querySelectorAll<HTMLElement>(".gist-picklist__item")];
 
@@ -359,7 +417,8 @@ describe("find gists by username", () => {
     // Assert
     expect([first, second, backToFirst]).toEqual([items[0], items[1], items[0]]);
     expect(page.document.querySelectorAll(".gist-picklist__item")).toHaveLength(0);
-    expect(page.document.activeElement).toBe(page.$("gist-input"));
+    expect(page.document.activeElement).toBe(page.$("add-movies"));
+    expect(page.$("add-modal").hidden).toBe(true);
   });
 
   it("Chosen gist imports through the same pipeline", async () => {
@@ -368,8 +427,9 @@ describe("find gists by username", () => {
     world.users.set("octocat", listed);
     world.gists.set(GIST_ID, textGist(links(1, 2), "friday.txt"));
     const page = await openBoard();
-    page.type("gist-input", "octocat");
-    page.click("gist-import");
+    openUsername(page);
+    page.type("gist-username-input", "octocat");
+    page.click("gist-username-import");
     await page.idle();
 
     // Act
@@ -387,8 +447,9 @@ describe("find gists by username", () => {
     const page = await openBoard();
 
     // Act
-    page.type("gist-input", "ghost-user");
-    page.click("gist-import");
+    openUsername(page);
+    page.type("gist-username-input", "ghost-user");
+    page.click("gist-username-import");
     await page.idle();
 
     // Assert
@@ -401,8 +462,9 @@ describe("find gists by username", () => {
     const page = await openBoard();
 
     // Act
-    page.type("gist-input", "octocat");
-    page.click("gist-import");
+    openUsername(page);
+    page.type("gist-username-input", "octocat");
+    page.click("gist-username-import");
     await page.idle();
 
     // Assert
@@ -415,8 +477,9 @@ describe("find gists by username", () => {
     const page = await openBoard();
 
     // Act
-    page.type("gist-input", "octocat");
-    page.click("gist-import");
+    openUsername(page);
+    page.type("gist-username-input", "octocat");
+    page.click("gist-username-import");
     await page.idle();
 
     // Assert
@@ -427,16 +490,17 @@ describe("find gists by username", () => {
     // Arrange
     world.users.set("octocat", listed);
     const first = await openBoard();
-    first.type("gist-input", "octocat");
-    first.click("gist-import");
+    openUsername(first);
+    first.type("gist-username-input", "octocat");
+    first.click("gist-username-import");
     await first.idle();
 
     // Act
     const second = await openBoard({ storage: { "gistUser.v1": first.window.localStorage.getItem("gistUser.v1")! } });
 
     // Assert
-    expect(second.$<HTMLInputElement>("gist-input").value).toBe("octocat");
-    expect(second.$<HTMLInputElement>("gist-input").placeholder).toBe("Username: octocat — or paste a gist URL");
+    openUsername(second);
+    expect(second.$<HTMLInputElement>("gist-username-input").value).toBe("octocat");
   });
 
   it("New username replaces the stored one", async () => {
@@ -446,8 +510,9 @@ describe("find gists by username", () => {
     const page = await openBoard({ storage: { "gistUser.v1": "octocat" } });
 
     // Act
-    page.type("gist-input", "hubot");
-    page.click("gist-import");
+    openUsername(page);
+    page.type("gist-username-input", "hubot");
+    page.click("gist-username-import");
     await page.idle();
 
     // Assert
@@ -459,8 +524,9 @@ describe("find gists by username", () => {
     const page = await openBoard({ storage: { "gistUser.v1": "octocat" } });
 
     // Act
-    page.type("gist-input", "nobody");
-    page.click("gist-import");
+    openUsername(page);
+    page.type("gist-username-input", "nobody");
+    page.click("gist-username-import");
     await page.idle();
 
     // Assert
@@ -730,8 +796,9 @@ describe("TMDB links on every add path", () => {
     const page = await openBoard();
 
     // Act
-    page.type("gist-input", "octocat");
-    page.click("gist-import");
+    openUsername(page);
+    page.type("gist-username-input", "octocat");
+    page.click("gist-username-import");
     await page.idle();
     page.click(page.document.querySelector(".gist-picklist__item")!);
     await page.idle();

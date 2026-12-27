@@ -150,8 +150,23 @@
       },
       "body": {
         "displayName": "Fine Print",
-        "purpose": "Lede, notes, footer, toasts, Archivo."
+        "purpose": "Lede, notes, source copy, toasts, Archivo."
       }
+    },
+    "shapeRecipes": {
+      "card": "12px",
+      "panel": "10px",
+      "input": "8px",
+      "control": "6px",
+      "fallback": "The approved symmetric border-radius fallback is used when native squircle corner support is unavailable.",
+      "progressiveEnhancement": "Supported browsers MAY use native squircle corner-shape; unsupported browsers SHALL retain the symmetric border-radius fallback."
+    },
+    "focusRecipe": {
+      "indicator": "3px solid accent",
+      "separation": "2px dark contrasting layer",
+      "gutter": "Reserved component gutter",
+      "clipping": "Scroll and overflow containers SHALL add internal scroll or focus padding so all four sides remain visible.",
+      "geometry": "Complete four sides: top, right, bottom, and left visibility at desktop and Mobile landscape viewports"
     },
     "shadows": [
       {
@@ -202,6 +217,11 @@
         "name": "sm",
         "value": "640px",
         "purpose": "Board 2 to 1 column; tagline hides; board tools stack."
+      },
+      {
+        "name": "compact-landscape",
+        "value": "900px",
+        "purpose": "Hide rail labels while preserving accessible names and 48px vote targets."
       }
     ]
   },
@@ -226,9 +246,9 @@
       "name": "Vote Button",
       "kind": "button",
       "refersTo": "button-vote",
-      "description": "A 2.5rem square on a pane; disabled controls fade.",
+      "description": "A 64x56px desktop/TV target or 48x48px Mobile target on a pane; disabled controls fade.",
       "html": "<button class=\"ds-vote\" type=\"button\" aria-label=\"Add a vote\"><span aria-hidden=\"true\">+</span></button>",
-      "css": ".ds-vote{width:2.5rem;height:2.5rem;padding:0;display:grid;place-items:center;font:600 1.2rem Sora,sans-serif;color:#fff7ed;background:rgba(255, 237, 213, 0.1);border:1px solid rgba(255, 237, 213, 0.6);border-radius:6px;cursor:pointer}"
+      "css": ".ds-vote{width:64px;height:56px;padding:0;display:grid;place-items:center;font:600 1.2rem Sora,sans-serif;color:#fff7ed;background:rgba(255, 237, 213, 0.1);border:1px solid rgba(255, 237, 213, 0.6);border-radius:6px;cursor:pointer}@media(orientation:landscape) and (max-width:900px){.ds-vote{width:48px;height:48px}}"
     },
     {
       "name": "Badge",
@@ -242,23 +262,152 @@
       "name": "Movie Card",
       "kind": "card",
       "refersTo": "card-pane",
-      "description": "A liquid-glass pane with a poster well, badges, and the vote cluster.",
-      "html": "<article class=\"ds-card\"><h3>Heat</h3><p>1995</p></article>",
-      "css": ".ds-card{padding:.8rem;border-radius:12px;border:1px solid rgba(255, 237, 213, 0.22);background:linear-gradient(135deg,rgba(255, 237, 213, 0.12),transparent 40%),linear-gradient(180deg,rgba(28, 10, 2, 0.42),rgba(28, 10, 2, 0.5));backdrop-filter:blur(20px) saturate(160%) brightness(0.7);color:#fff7ed;box-shadow:inset 0 1px 0 rgba(255, 237, 213, 0.18),0 18px 40px rgba(28, 10, 2, 0.45)}"
+      "description": "A poster-first liquid-glass card with title, year, score, and selected state; PC/TV uses 2/3 while Mobile landscape uses 16/7.",
+      "html": "<article class=\"ds-card\"><div class=\"ds-poster\"></div><h3>Heat</h3><p>1995 · 8.3</p></article>",
+      "css": ".ds-card{padding:.8rem;border-radius:12px;border:1px solid rgba(255, 237, 213, 0.22);background:linear-gradient(135deg,rgba(255, 237, 213, 0.12),transparent 40%),linear-gradient(180deg,rgba(28, 10, 2, 0.42),rgba(28, 10, 2, 0.5));backdrop-filter:blur(20px) saturate(160%) brightness(0.7);color:#fff7ed;box-shadow:inset 0 1px 0 rgba(255, 237, 213, 0.18),0 18px 40px rgba(28, 10, 2, 0.45)}.ds-poster{aspect-ratio:2/3}@media(orientation:landscape) and (max-width:900px){.ds-poster{aspect-ratio:16/7}}"
+    },
+    {
+      "name": "Add Dialog",
+      "kind": "dialog",
+      "description": "A two-level Add movies dialog with exactly Search by title and Advanced imports on the main level, and one active route on sublevels.",
+      "html": "<div class=\"ds-add-dialog\"><header><h2>Add movies</h2><button aria-label=\"Close\" type=\"button\">x</button></header><main><button>Search by title</button><button>Advanced imports</button></main></div>",
+      "css": ".ds-add-dialog{width:min(40rem,100%);max-height:calc(100vh - 3rem);display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden;border-radius:12px;border:1px solid rgba(255,237,213,.22);background:rgba(28,10,2,.5)}@media(orientation:landscape) and (max-width:900px){.ds-add-dialog main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}}",
+      "a11y": {
+        "navigation": "Keyboard and D-pad equivalents reach choices, routes, inputs, results, Back, and Close; Enter activates; Escape closes; Back moves up one level.",
+        "focus": "Complete four-side 3px gold indicator with a dark separation layer and reserved gutter; Back restores focus to the choice that opened the subflow; x Close restores focus to #add-movies.",
+        "states": ["main", "search", "advanced", "link", "username", "gist"],
+        "scroll": "Only result and list regions scroll; Close and Back remain visible."
+      }
+    },
+    {
+      "name": "Board Shell",
+      "kind": "layout",
+      "description": "One shared-width sticky status bar owns brand, count, direct budget controls, vote readiness, and winner reveal; the horizontal poster-first carousel and no-wrap three-zone command rail remain below it.",
+      "html": "<section class=\"ds-board-shell\"><header class=\"ds-status\"><h1>Shortlist</h1><span>0 / 9</span><button class=\"ds-readiness\" disabled>4 votes left</button></header><div class=\"ds-carousel\"></div><nav class=\"ds-command-rail\"></nav></section>",
+      "css": ":root{--shell-width:1120px}.ds-board-shell{width:min(var(--shell-width),calc(100% - 3rem));display:grid;gap:1rem}.ds-status,.ds-command-rail{position:sticky;display:grid;grid-template-columns:1fr 2fr 1fr;align-items:center;white-space:nowrap;border-radius:10px;border:1px solid rgba(255,237,213,.22);background:rgba(28,10,2,.5)}"
+    },
+    {
+      "name": "Sticky Status Bar",
+      "kind": "navigation",
+      "description": "The one sticky status bar owns brand, count, budget control, fixed readiness status, and the reveal action.",
+      "html": "<header class=\"ds-status\"><strong>Shortlist</strong><span>0 / 9</span><button>Vote budget: 4</button><button class=\"ds-readiness\" disabled>4 votes left</button></header>",
+      "css": ".ds-status{position:sticky;top:0;display:grid;grid-template-columns:1fr 2fr 1fr;align-items:center;min-height:4rem;padding:.7rem 1rem;border-radius:10px;border:1px solid rgba(255,237,213,.22);background:rgba(28,10,2,.5)}"
+    },
+    {
+      "name": "Readiness Slot",
+      "kind": "status",
+      "description": "One fixed-width native button changes from disabled X votes left text to the enabled Show winner action; it has no switch or range semantics.",
+      "html": "<button class=\"ds-readiness\" id=\"ds-show-winner\" type=\"button\" data-state=\"incomplete\" aria-label=\"4 votes left\" disabled>4 votes left</button><span aria-live=\"polite\">4 votes left</span>",
+      "css": ".ds-readiness{width:18rem;height:56px;min-height:56px;display:grid;place-items:center;border:1px solid rgba(255,237,213,.6);border-radius:6px;background:rgba(28,10,2,.55);color:#fff7ed}",
+      "a11y": {
+        "status": "aria-live polite",
+        "navigation": "No switch semantics; Enter activates Show winner only in complete state; visible 3px accent focus",
+        "states": ["missing", "ready"]
+      }
+    },
+    {
+      "name": "Selected Action Rail",
+      "kind": "navigation",
+      "description": "Three equal-height outer zones with selected-movie actions in the center and destructive red endpoints; icons and English labels compact to icons on Mobile landscape.",
+      "html": "<nav class=\"ds-command-rail\"><button aria-label=\"Add movies\">Add movies</button><button aria-label=\"Details\">Details</button><button aria-label=\"Remove a vote\">-</button><span>0</span><button aria-label=\"Add a vote\">+</button><button aria-label=\"Remove selected movie\">Remove</button></nav>",
+      "css": ".ds-command-rail{display:grid;grid-template-columns:minmax(8rem,1fr) minmax(22rem,2fr) minmax(8rem,1fr);gap:.7rem;white-space:nowrap}@media(orientation:landscape) and (max-width:900px){.ds-command-rail__label{display:none}}"
+    },
+    {
+      "name": "Title Search",
+      "kind": "dialog",
+      "description": "The Add dialog's first full-row Search choice, 60-character query screen, live status, and D-pad result rows.",
+      "html": "<section class=\"ds-title-search\"><label>Movie or series title</label><form><input maxlength=\"60\" placeholder=\"Search a title\"><button type=\"submit\">Search</button></form><p role=\"status\">Search in progress</p><button class=\"ds-search-result\"><span>Heat</span><small>1995 · Movie · TMDB 8.7</small></button></section>",
+      "css": ".ds-title-search{display:grid;gap:.65rem}.ds-search-result{display:grid;gap:.2rem;width:100%;min-height:3.5rem;padding:.65rem .8rem;border-radius:6px;border:1px solid rgba(255,237,213,.6);background:rgba(255,237,213,.1);color:#fff7ed;text-align:left}",
+      "a11y": {
+        "status": "aria-live polite",
+        "inputDescription": "title-search-status",
+        "resultRole": "option",
+        "navigation": "Up/Down changes adjacent result focus; Down from the final result focuses Back and Up from Back focuses the final result; Enter activates; Escape/Back returns; visible 3px accent focus",
+        "states": ["loading", "results", "no-results", "failure", "duplicate", "keyless"]
+      }
+    },
+    {
+      "name": "Responsive Modal",
+      "kind": "dialog",
+      "description": "A centered 40rem PC, 45rem ultrawide, or near-viewport Mobile landscape modal with a fixed header and internally scrolling body.",
+      "html": "<div class=\"modal__dialog\"><header class=\"modal__header\"><h2>Title</h2><button class=\"modal__x\">Close</button></header><div class=\"modal__body\">Content</div></div>",
+      "css": ".modal__dialog{width:min(40rem,100%);max-height:calc(100vh - 3rem);display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}@media(min-width:1800px){.modal__dialog{width:min(45rem,100%)}}@media(orientation:landscape) and (max-width:900px){.modal__dialog{width:calc(100vw - 1.5rem);max-height:calc(100vh - 1.5rem)}}",
+      "a11y": {
+        "navigation": "Close remains visible; Tab is trapped; Escape closes; body scroll is the only scroll region",
+        "states": ["closed", "open"]
+      }
+    },
+    {
+      "name": "Details Side Panel",
+      "kind": "dialog",
+      "description": "A text-first 34%-width full Details side panel with a fixed head, identity, geometric x Close control, and exactly two tabs plus one internally scrolling active tab body.",
+      "html": "<aside class=\"details-panel\"><div class=\"details-panel__head\"><span>Details</span><button class=\"details-panel__close\" aria-label=\"Close\">x</button></div><div class=\"details-panel__identity\"><h2>Heat</h2></div><div class=\"details-panel__tabs\"><button aria-selected=\"true\">Watch</button><button>About</button></div><div class=\"details-panel__tab-panel\">Watch content</div></aside>",
+      "css": ".details-panel{width:34%;height:100%;align-self:stretch;padding:1rem;display:grid;grid-template-rows:auto auto auto minmax(0,1fr);overflow:hidden;border-radius:10px;border:1px solid rgba(255,237,213,.22);background:rgba(28,10,2,.5)}.details-panel__head{grid-row:1;display:flex;justify-content:space-between;align-items:center}.details-panel__close{min-width:3.2rem;min-height:3.2rem}.details-panel__tab-panel{grid-row:4;overflow-y:auto;overscroll-behavior:contain}",
+      "a11y": {
+        "status": "aria-live polite in the active Watch body",
+        "navigation": "Left/Right changes Watch/About tabs; Down enters the active body; Escape/Back leaves the selector before closing; the complete four-side accent indicator remains visible",
+        "states": ["watch", "about", "loading", "error"]
+      }
+    },
+    {
+      "name": "Source Action",
+      "kind": "navigation",
+      "description": "A footerless shell source action that opens TMDB and IMDb attribution and CORS transport details without adding a visible footer.",
+      "html": "<button id=\"source-action\" aria-expanded=\"false\" aria-controls=\"source-details\">Source</button><div id=\"source-details\" hidden><p>TMDB and IMDb source credits</p></div>",
+      "css": ".source-action{min-height:2.5rem;border-radius:6px;border:1px solid rgba(255,237,213,.6);background:rgba(255,237,213,.1);color:#fff7ed}",
+      "a11y": {
+        "navigation": "Enter opens; Escape/Close closes and restores focus",
+        "states": ["closed", "open"]
+      }
+    },
+    {
+      "name": "Country and Provider Chips",
+      "kind": "navigation",
+      "description": "A pane-safe country control and bounded text-only Streaming/Rent provider chips.",
+      "html": "<section class=\"watch-availability\"><button class=\"watch-availability__country-control\">CO</button><div role=\"listbox\" hidden></div><h3>Streaming</h3><a class=\"provider-chip\">Netflix</a><h3>Rent</h3><a class=\"provider-chip\">Apple TV</a></section>",
+      "css": ".watch-availability__country-control,.provider-chip{min-height:2.5rem;border-radius:6px;border:1px solid rgba(255,237,213,.6);background:rgba(28,10,2,.55);color:#fff7ed}",
+      "a11y": {
+        "status": "aria-live polite",
+        "navigation": "Up/Down changes country focus; Enter applies; Escape/Back cancels; provider chips keep visible focus",
+        "states": ["loading", "ready", "empty", "error", "keyless", "region-error"]
+      }
+    },
+    {
+      "name": "Ground Octagon Pattern",
+      "kind": "decorative",
+      "description": "One original local SVG octagon lattice, static and aria-hidden, suppressed for reduced transparency.",
+      "html": "<svg aria-hidden=\"true\" focusable=\"false\"><defs><pattern id=\"ground-octagon-pattern\" width=\"96\" height=\"96\"></pattern></defs></svg>",
+      "css": ".ground-pattern{position:fixed;inset:0;pointer-events:none;color:rgba(255,200,100,.06)}"
     }
   ],
   "narrative": {
     "northStar": "Glass Over Orange Dusk",
-    "overview": "A movie-night shortlist rendered as liquid-glass panes over an orange vertical gradient that darkens toward the bottom. Content always sits on a dark-orange pane with a specular lip; borders and radii are symmetric; the board is an equal-column grid; one gold accent marks live decisions; browsers without backdrop filters get an opaque pane with the same geometry.",
+    "overview": "A footerless movie-night shortlist rendered as liquid-glass panes over an orange vertical gradient that darkens toward the bottom. The board uses one sticky status bar with direct budget controls and automatic readiness, larger text-first controls, a full two-tab Details side panel, geometric x Close controls, bounded panel scroll, and a Source action. All application-authored copy is English plain-language copy and no-emoji by design.",
     "keyCharacteristics": [
       "Orange vertical gradient ground that never carries text.",
       "Liquid-glass panes: tint, 20px blur with saturation, light border on four sides, specular lip, neutral shadow.",
       "One gold accent with dark ink; cream text.",
-      "Symmetric borders, one radius per component kind, equal-width grid columns and gaps.",
-      "Status lives in the navbar; feedback is transient toasts.",
-      "Sora for display over Archivo body, self-hosted."
+      "Symmetric borders, one squircle-inspired radius progression with a rounded fallback, equal-width carousel cards and three-zone rail.",
+      "A footerless board shell with source, author, and copyright attribution represented in head metadata or structured data.",
+      "Complete four-side focus indicators remain visible inside every scroll and overflow surface.",
+      "One sticky status bar owns board count, direct budget controls, vote readiness, and reveal; feedback is transient toasts.",
+      "Sora for display over Archivo body, self-hosted.",
+      "Stateful strict TypeScript controllers own lifecycle and asynchronous UI state.",
+      "D-pad-safe component geometry keeps symmetric, predictable controls and visible focus.",
+      "A central resource-limit policy bounds input, storage, rendering, network work, and stale cancellation.",
+      "A security boundary rejects untrusted excess input and partial or stale responses."
     ],
     "rules": [
+      {
+        "name": "The English Copy Rule",
+        "body": "Every application-authored label, status, dialog, error, and source string uses short English plain-language copy with a direct next action.",
+        "section": "copy"
+      },
+      {
+        "name": "The No-Emoji Rule",
+        "body": "The application does not use application-authored emoji or pictographic symbols; text labels and geometry communicate meaning.",
+        "section": "copy"
+      },
       {
         "name": "The One Light Rule",
         "body": "Gold appears only where a decision is live: an active vote, the winner, focus, the CTA, the reveal, and the missing-votes pill.",
@@ -288,6 +437,41 @@
         "name": "The One-Layer Rule",
         "body": "Panes are never nested inside panes.",
         "section": "elevation"
+      },
+      {
+        "name": "The Controller Rule",
+        "body": "Stateful UI behavior uses strict TypeScript classes with injected dependencies; pure deterministic logic remains functional.",
+        "section": "architecture"
+      },
+      {
+        "name": "The D-pad Geometry Rule",
+        "body": "Every TV focus surface uses symmetric squircle-inspired geometry, fixed-size controls, complete four-side visible focus, Enter activation, Escape/Back cancellation, and focus return.",
+        "section": "interaction"
+      },
+      {
+        "name": "The Squircle Fallback Rule",
+        "body": "Supported browsers progressively enhance native squircle corners; unsupported browsers retain one symmetric rounded fallback.",
+        "section": "shape"
+      },
+      {
+        "name": "The Complete Focus Rule",
+        "body": "The solid gold indicator uses a dark contrast separator and reserved gutter; scroll padding prevents clipping on any side.",
+        "section": "interaction"
+      },
+      {
+        "name": "The Footerless Shell Rule",
+        "body": "The board renders no visible footer; attribution is represented in head metadata or structured data and exposed through a Source action.",
+        "section": "layout"
+      },
+      {
+        "name": "The Resource-limit Rule",
+        "body": "Numeric limits are centralized and guards run before parsing, splitting, network scheduling, or DOM creation.",
+        "section": "boundaries"
+      },
+      {
+        "name": "The Security Boundary",
+        "body": "Only fixed hosts are allowed, credentials stay outside fallback requests, and oversized or partial bodies cannot reach storage or rendering.",
+        "section": "security"
       }
     ],
     "dos": [

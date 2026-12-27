@@ -31,7 +31,7 @@ jobs:
   # The accessibility level needs Chromium; the Playwright image ships the browser matching the pinned playwright version.
   a11y:
     runs-on: ubuntu-latest
-    container: mcr.microsoft.com/playwright:v1.66.1-noble
+    container: mcr.microsoft.com/playwright:v1.66.0-noble
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

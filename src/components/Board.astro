@@ -1,15 +1,5 @@
 ---
-import MovieCard from "./MovieCard.astro";
+import BoardShell from "./BoardShell.astro";
 ---
 
-<section class="board" aria-labelledby="board-title">
-  <div class="board__tools glass">
-    <div class="board__headline">
-      <h2 id="board-title" class="board__title">Shortlist</h2>
-      <p class="board__note" id="board-note" aria-live="polite">Build tonight's shortlist — paste an IMDb link or import a gist.</p>
-    </div>
-    <button class="board__clear" id="clear-all" type="button" disabled>Clear all</button>
-  </div>
-  <ol id="movie-grid" class="menu" aria-label="Movie shortlist"></ol>
-  <MovieCard />
-</section>
+<BoardShell />

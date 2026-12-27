@@ -5,6 +5,9 @@
  * inline (a truncated file falls back to its `raw_url`).
  */
 
+import { BoundedBodyReader, LimitError, limits } from "./limits";
+import { RequestCoordinator } from "./request-coordinator";
+
 export type GistErrorCode = "bad-ref" | "bad-user" | "network" | "not-found" | "rate-limited" | "no-text-file" | "no-importable-gist";
 
 export class GistError extends Error {
@@ -53,35 +56,67 @@ interface GistFile {
 export const isTextFile = (f: GistFile | null | undefined): boolean =>
   f != null && (f.type === "text/plain" || /\.txt$/i.test(String(f.filename ?? "")));
 
-async function readFile(file: GistFile, doFetch: typeof fetch): Promise<{ name: string; content: string }> {
+async function readFile(
+  file: GistFile,
+  coordinator: RequestCoordinator,
+): Promise<{ name: string; content: string }> {
   const name = file.filename ?? "gist.txt";
   if (file.truncated && file.raw_url) {
     let raw: Response;
+    const rawUrl = file.raw_url;
     try {
-      raw = await doFetch(file.raw_url);
+      raw = await coordinator.submit<Response>({
+        key: `gist-file:${rawUrl}`,
+        priority: "interactive",
+        retries: 1,
+        shouldRetry: () => true,
+        execute: (signal) => coordinator.fetch(rawUrl, { signal }),
+      });
     } catch {
       throw new GistError("network", "Could not load the truncated gist file.");
     }
     if (!raw || !raw.ok) throw new GistError("network", "Could not load the truncated gist file.");
     try {
-      return { name, content: await raw.text() };
-    } catch {
+      const content = await new BoundedBodyReader(limits.MAX_GIST_TEXT_BYTES, "gist_text").readText(raw);
+      return { name, content };
+    } catch (error) {
+      if (error instanceof LimitError) throw error;
       throw new GistError("network", "Could not read the truncated gist file.");
     }
   }
   if (typeof file.content !== "string") throw new GistError("no-text-file", "The gist's text file has no content.");
+  if (new TextEncoder().encode(file.content).byteLength > limits.MAX_GIST_TEXT_BYTES) {
+    throw new LimitError("BYTE_LIMIT", limits.MAX_GIST_TEXT_BYTES, "gist_text");
+  }
   return { name, content: file.content };
 }
 
 /** The gist's first text file as `{ name, content }`; throws a coded `GistError`. */
-export async function fetchGistText(ref: string, fetchImpl?: typeof fetch): Promise<{ name: string; content: string }> {
+export async function fetchGistText(
+  ref: string,
+  fetchImpl?: typeof fetch,
+  coordinator?: RequestCoordinator,
+): Promise<{ name: string; content: string }> {
   const id = parseGistRef(ref);
   if (!id) throw new GistError("bad-ref", "Not a gist URL or id.");
-  const doFetch: typeof fetch = fetchImpl ?? ((...args) => globalThis.fetch(...args));
+  const requestCoordinator = coordinator ?? new RequestCoordinator({
+    fetch: fetchImpl,
+    gapMs: 0,
+    jitterMs: 0,
+  });
 
   let res: Response;
   try {
-    res = await doFetch(API_BASE + id, { headers: { Accept: "application/vnd.github+json" } });
+    res = await requestCoordinator.submit<Response>({
+      key: `gist:${id}`,
+      priority: "interactive",
+      retries: 1,
+      shouldRetry: () => true,
+      execute: (signal) => requestCoordinator.fetch(API_BASE + id, {
+        headers: { Accept: "application/vnd.github+json" },
+        signal,
+      }),
+    });
   } catch {
     throw new GistError("network", "Could not reach GitHub.");
   }
@@ -90,11 +125,12 @@ export async function fetchGistText(ref: string, fetchImpl?: typeof fetch): Prom
 
   let data: { files?: Record<string, GistFile> } | null;
   try {
-    data = (await res.json()) as typeof data;
-  } catch {
+    data = await new BoundedBodyReader(limits.MAX_GIST_TEXT_BYTES, "gist_json").readJson<{ files?: Record<string, GistFile> }>(res);
+  } catch (error) {
+    if (error instanceof LimitError) throw error;
     throw new GistError("network", "GitHub returned invalid JSON.");
   }
   const file = Object.values(data?.files ?? {}).find(isTextFile);
   if (!file) throw new GistError("no-text-file", "The gist has no .txt file.");
-  return readFile(file, doFetch);
+  return readFile(file, requestCoordinator);
 }

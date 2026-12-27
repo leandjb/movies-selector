@@ -1,6 +1,7 @@
 import { chromium, type Browser, type BrowserContext, type Page, type Route } from "playwright";
 import { inject } from "vitest";
-import { imdbId, respond, world } from "../support/world";
+import { imdbId, prequelFixtures, respond, world } from "../support/world";
+import { PREQUEL_SEED_MARKER } from "../../src/lib/seed";
 
 export const DESKTOP = { width: 1280, height: 800 } as const;
 export const MOBILE = { width: 390, height: 844 } as const;
@@ -25,7 +26,9 @@ export async function closeBrowser(): Promise<void> {
 export interface PageSetup {
   viewport?: ViewportName;
   storage?: Record<string, string>;
+  seed?: boolean;
   reducedMotion?: "reduce" | "no-preference";
+  hasTouch?: boolean;
   /** Network answers hold until `release()` is called for these ids (to freeze cards in the loading state). */
   hold?: string[];
 }
@@ -39,9 +42,17 @@ export interface Session {
 
 /** Opens a page with all third-party hosts answered from `world`, and `localStorage` seeded before any script runs. */
 export async function openSession(setup: PageSetup = {}): Promise<Session> {
+  const storage = { ...(setup.storage ?? {}) };
+  if (setup.seed) {
+    delete storage["shortlistBoard.v1"];
+    delete storage["shortlistSeed.v1"];
+  } else if (storage["shortlistSeed.v1"] === undefined) {
+    storage["shortlistSeed.v1"] = PREQUEL_SEED_MARKER;
+  }
   const context = await (await launch()).newContext({
     viewport: VIEWPORTS[setup.viewport ?? "desktop"],
     reducedMotion: setup.reducedMotion ?? "no-preference",
+    hasTouch: setup.hasTouch ?? false,
     serviceWorkers: "block",
   });
   let release!: () => void;
@@ -65,10 +76,10 @@ export async function openSession(setup: PageSetup = {}): Promise<Session> {
   });
 
   const page = await context.newPage();
-  if (setup.storage) {
+  if (Object.keys(storage).length > 0) {
     await page.addInitScript((entries: Record<string, string>) => {
       for (const [k, v] of Object.entries(entries)) if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
-    }, setup.storage);
+    }, storage);
   }
   return { context, page, release, close: () => context.close() };
 }
@@ -142,6 +153,13 @@ async function board(viewport: ViewportName, setup: Omit<PageSetup, "viewport"> 
 export const MATRIX: MatrixState[] = [
   { name: "empty board", open: (viewport) => board(viewport) },
   {
+    name: "seeded first visit",
+    open: (viewport) => {
+      prequelFixtures();
+      return board(viewport, { seed: true });
+    },
+  },
+  {
     name: "populated board",
     async open(viewport) {
       movieFixtures(6);
@@ -160,7 +178,7 @@ export const MATRIX: MatrixState[] = [
       ];
       const session = await openSession({ viewport, hold: [imdbId(6)], storage: savedSession(3, { votes: votesFor(2), extra }) });
       await session.page.goto(sites().keyed);
-      await session.page.waitForSelector(`[data-id="${imdbId(4)}"] .menu__title:has-text("Unavailable")`);
+      await session.page.waitForSelector(`[data-id="${imdbId(4)}"] .menu__title:has-text("Unavailable")`, { state: "attached" });
       await session.page.evaluate(() => document.fonts.ready);
       return session;
     },
@@ -170,18 +188,101 @@ export const MATRIX: MatrixState[] = [
     async open(viewport) {
       movieFixtures(4);
       const session = await board(viewport, { storage: savedSession(4, { budget: 6, votes: { [imdbId(1)]: 3, [imdbId(2)]: 2, [imdbId(3)]: 1 } }) });
-      await session.page.click("#show-winner");
+      await session.page.evaluate(() => (document.getElementById("show-winner") as HTMLButtonElement).click());
       await session.page.waitForSelector("#winner-modal:not([hidden])");
       return session;
     },
   },
   {
-    name: "open clear-all modal",
+    name: "open add modal",
     async open(viewport) {
       movieFixtures(4);
       const session = await board(viewport, { storage: savedSession(4) });
-      await session.page.click("#clear-all");
-      await session.page.waitForSelector("#clear-modal:not([hidden])");
+      await session.page.evaluate(() => (document.getElementById("add-movies") as HTMLButtonElement).click());
+      await session.page.waitForSelector("#add-modal:not([hidden])");
+      return session;
+    },
+  },
+  {
+    name: "title search results",
+    async open(viewport) {
+      const candidate = { tmdbId: 949, mediaType: "movie" as const, title: "Heat", year: 1995, rating: 8.7 };
+      world.search.set("Heat", [candidate]);
+      const session = await board(viewport);
+      await session.page.evaluate(() => (document.getElementById("add-movies") as HTMLButtonElement).click());
+      await session.page.evaluate(() => (document.getElementById("add-method-search") as HTMLButtonElement).click());
+      await session.page.fill("#title-search-input", "Heat");
+      await session.page.press("#title-search-input", "Enter");
+      await session.page.waitForSelector(".title-search__result");
+      return session;
+    },
+  },
+  {
+    name: "title search loading",
+    async open(viewport) {
+      const session = await openSession({ viewport, hold: ["search/multi"] });
+      await session.page.goto(sites().keyed);
+      await settle(session.page);
+      await session.page.evaluate(() => (document.getElementById("add-movies") as HTMLButtonElement).click());
+      await session.page.evaluate(() => (document.getElementById("add-method-search") as HTMLButtonElement).click());
+      await session.page.fill("#title-search-input", "Heat");
+      await session.page.press("#title-search-input", "Enter");
+      await session.page.waitForFunction(() => document.getElementById("title-search-status")?.textContent === "Searching…");
+      return session;
+    },
+  },
+  {
+    name: "title search error",
+    async open(viewport) {
+      world.search.set("Heat", { status: 500 });
+      const session = await board(viewport);
+      await session.page.evaluate(() => (document.getElementById("add-movies") as HTMLButtonElement).click());
+      await session.page.evaluate(() => (document.getElementById("add-method-search") as HTMLButtonElement).click());
+      await session.page.fill("#title-search-input", "Heat");
+      await session.page.press("#title-search-input", "Enter");
+      await session.page.waitForFunction(() => document.getElementById("title-search-status")?.textContent === "Search did not load. Try again.");
+      return session;
+    },
+  },
+  {
+    name: "title search duplicate",
+    async open(viewport) {
+      const candidate = { tmdbId: 949, mediaType: "movie" as const, title: "Heat", year: 1995, rating: 8.7 };
+      world.search.set("Heat", [candidate]);
+      world.tmdb.set("tt0113277", candidate);
+      const duplicate = [{
+        id: "tt0113277",
+        title: "Heat",
+        year: 1995,
+        rating: 8.7,
+        posterUrl: null,
+        status: "ready",
+        source: "tmdb",
+        tmdbId: 949,
+        mediaType: "movie",
+      }];
+      const session = await board(viewport, { storage: { "shortlistBoard.v1": JSON.stringify(duplicate) } });
+      await session.page.evaluate(() => (document.getElementById("add-movies") as HTMLButtonElement).click());
+      await session.page.evaluate(() => (document.getElementById("add-method-search") as HTMLButtonElement).click());
+      await session.page.fill("#title-search-input", "Heat");
+      await session.page.press("#title-search-input", "Enter");
+      await session.page.waitForSelector(".title-search__result");
+      await session.page.locator(".title-search__result").press("Enter");
+      await session.page.waitForFunction(() => document.getElementById("title-search-status")?.textContent === "That title is already on the board.");
+      return session;
+    },
+  },
+  {
+    name: "title search keyless",
+    async open(viewport) {
+      const session = await openSession({ viewport });
+      await session.page.goto(sites().keyless);
+      await settle(session.page);
+      await session.page.evaluate(() => (document.getElementById("add-movies") as HTMLButtonElement).click());
+      await session.page.evaluate(() => (document.getElementById("add-method-search") as HTMLButtonElement).click());
+      await session.page.fill("#title-search-input", "Heat");
+      await session.page.press("#title-search-input", "Enter");
+      await session.page.waitForFunction(() => document.getElementById("title-search-status")?.textContent?.includes("Title search is unavailable"));
       return session;
     },
   },
@@ -189,6 +290,9 @@ export const MATRIX: MatrixState[] = [
     name: "visible toast",
     async open(viewport) {
       const session = await board(viewport);
+      await session.page.evaluate(() => (document.getElementById("add-movies") as HTMLButtonElement).click());
+      await session.page.evaluate(() => (document.getElementById("add-method-advanced") as HTMLButtonElement).click());
+      await session.page.evaluate(() => (document.getElementById("add-route-link") as HTMLButtonElement).click());
       await session.page.fill("#imdb-input", "not an imdb link");
       await session.page.press("#imdb-input", "Enter");
       await session.page.waitForSelector("#toast-region .toast");
@@ -196,25 +300,26 @@ export const MATRIX: MatrixState[] = [
     },
   },
   {
-    name: "details page loaded",
+    name: "details panel loaded",
     async open(viewport) {
       movieFixtures(1);
-      const session = await openSession({ viewport });
-      await session.page.goto(`${sites().keyed}movie/?id=${imdbId(1)}`);
-      await settle(session.page);
-      await session.page.waitForSelector("#tmdb-body .details__cast");
+      const session = await board(viewport, { storage: savedSession(1) });
+      await session.page.locator(`[data-id="${imdbId(1)}"]`).press("Enter");
+      await session.page.waitForSelector("#details-panel:not([hidden])");
+      await session.page.click("#details-tab-about");
+      await session.page.waitForSelector("#details-about-content");
       return session;
     },
   },
   {
-    name: "details page failed",
+    name: "details panel failed",
     async open(viewport) {
       world.tmdb.set(imdbId(1), { status: 500 });
       world.imdb.set(imdbId(1), { status: 500 });
-      const session = await openSession({ viewport });
-      await session.page.goto(`${sites().keyed}movie/?id=${imdbId(1)}`);
-      await settle(session.page);
-      await session.page.waitForSelector("#imdb-body .details__status");
+      const session = await board(viewport, { storage: savedSession(1) });
+      await session.page.locator(`[data-id="${imdbId(1)}"]`).press("Enter");
+      await session.page.waitForSelector("#details-panel:not([hidden])");
+      await session.page.click("#details-tab-about");
       return session;
     },
   },

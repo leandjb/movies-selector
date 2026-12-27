@@ -2,6 +2,17 @@
   "detector": {
     "ignoreRules": [],
     "ignoreFiles": [],
-    "ignoreValues": []
+    "ignoreValues": [
+      {
+        "value": "rgb(0, 0, 0)",
+        "reason": "The generated skip-link inherits a browser-default black value in static HTML and is not a design-system text color drift."
+      }
+    ]
+  },
+  "patternProvenance": {
+    "source": "original",
+    "adaptation": "An original stepped octagonal lattice inspired only by the octagonal geometry concept; it is not a copy or adaptation of a sampled Wayuu textile.",
+    "asset": "src/components/GroundPattern.astro",
+    "license": "Created for this project; reference contracts are synchronized in .impeccable/design.json and DESIGN.md"
   }
 }

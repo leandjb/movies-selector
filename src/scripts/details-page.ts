@@ -6,6 +6,10 @@ import type { TmdbDetails, TmdbSummary } from "../lib/metadata/tmdb";
 import { tmdbPageUrl } from "../lib/metadata/tmdb";
 import type { Details } from "../lib/types";
 import { byId, el, safeStorage, type Win } from "./dom";
+import { WatchRegionService } from "../lib/watch-region";
+import { WatchProviderService } from "../lib/watch-provider";
+import { WatchPanelController } from "./watch-panel-controller";
+import { RequestCoordinator } from "../lib/request-coordinator";
 
 export interface DetailsPageOptions {
   window?: Win;
@@ -33,8 +37,10 @@ const heading = (title: string | null, year: number | null) => `${title ?? PLACE
 export function mountDetailsPage(options: DetailsPageOptions = {}): DetailsPageController {
   const win = options.window ?? (globalThis.window as Win);
   const doc = win.document;
-  const baseUrl = import.meta.env.BASE_URL;
   const storage = safeStorage(win);
+  const coordinator = new RequestCoordinator({
+    fetch: options.fetch,
+  });
 
   const errorEl = byId(doc, "details-error");
   const sections = byId(doc, "details-sections");
@@ -59,7 +65,11 @@ export function mountDetailsPage(options: DetailsPageOptions = {}): DetailsPageC
     showError("That link does not contain a valid IMDb title id (tt followed by 7 to 10 digits).");
     return { idle: async () => undefined };
   }
-  const resolver = createResolver({ fetch: options.fetch, tmdbKey: options.tmdbKey ?? config.tmdbKey });
+  const resolver = createResolver({
+    fetch: options.fetch,
+    tmdbKey: options.tmdbKey ?? config.tmdbKey,
+    coordinator,
+  });
   if (!isImdbId(idParam) && !resolver.tmdbEnabled) {
     showError(`${TMDB_KEYLESS_MESSAGE} Open the title by its IMDb id instead.`);
     return { idle: async () => undefined };
@@ -70,6 +80,25 @@ export function mountDetailsPage(options: DetailsPageOptions = {}): DetailsPageC
 
   /** Loads both sections for a known IMDb id and wires the add control. */
   function load(id: string): DetailsPageController {
+    const regionService = new WatchRegionService({
+      tmdbKey: resolver.tmdbEnabled ? (options.tmdbKey ?? config.tmdbKey) : "",
+      navigator: win.navigator,
+      storage,
+      coordinator,
+    });
+    const providerService = new WatchProviderService({
+      tmdbKey: resolver.tmdbEnabled ? (options.tmdbKey ?? config.tmdbKey) : "",
+      coordinator,
+    });
+    const watchPanel = new WatchPanelController({
+      window: win,
+      document: doc,
+      tmdbKey: resolver.tmdbEnabled ? (options.tmdbKey ?? config.tmdbKey) : "",
+      regionService,
+      providerService,
+      storage,
+      coordinator,
+    });
     const link = (href: string, text: string, className = "details__action"): HTMLAnchorElement => {
       const a = el(doc, "a", className, text);
       a.href = href;
@@ -139,6 +168,7 @@ export function mountDetailsPage(options: DetailsPageOptions = {}): DetailsPageC
           /* keep the facts the lookup already gave us */
         }
         renderTmdb(summary, full);
+        await watchPanel.loadTitle(summary.mediaType, summary.tmdbId);
         return summary;
       } catch {
         tmdbBody.replaceChildren(status("Not available on TMDB."));

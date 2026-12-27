@@ -67,3 +67,54 @@ Every page SHALL credit IMDb as the fallback metadata source and SHALL disclose 
 #### Scenario: Disclosure does not claim provider ownership
 - **WHEN** the automated accessibility and integration suite reads the provider credits
 - **THEN** no credit states that `cors.dev` supplies or certifies IMDb metadata
+
+### Requirement: Watch-provider data does not add a backend or IP service
+The static site SHALL obtain supported regions and watch providers through the existing TMDB browser client and SHALL NOT call an IP geolocation service or require a server route for country selection.
+
+#### Scenario: Country is selected without IP lookup
+- **WHEN** a visitor opens provider availability
+- **THEN** the site uses saved locale/TMDB-region data and issues no request to an IP geolocation host
+
+#### Scenario: Static hosting remains sufficient
+- **WHEN** the site is deployed on GitHub Pages
+- **THEN** country, provider, and Details behavior requires only the configured browser-side TMDB client and static assets
+
+### Requirement: Provider source is disclosed
+Every page or Details surface that presents watch-provider availability SHALL disclose the current provider-data source and any attribution required by that source, without claiming ownership or guaranteeing current availability.
+
+#### Scenario: Providers are shown
+- **WHEN** the Details panel renders one or more provider chips
+- **THEN** a visible data-source disclosure accompanies the Watch section
+
+#### Scenario: Provider logos are not used
+- **WHEN** the application renders provider results
+- **THEN** no provider logo asset is fetched or displayed and only required text attribution remains
+
+### Requirement: Keyless builds degrade honestly
+A build without a valid TMDB key SHALL not make provider, region, or IP requests. It SHALL preserve the Details route and available fallback content while explaining that watch availability is unavailable.
+
+#### Scenario: Keyless Watch tab
+- **WHEN** Watch is opened in a keyless build
+- **THEN** no region/provider request is issued and an availability-unavailable state is shown with a TMDB link
+
+### Requirement: Legacy Details paths redirect into the board
+The static site SHALL retain `/movie/` as a compatibility entry point. A valid IMDb or TMDB reference SHALL redirect to a board URL that requests the side panel without rendering a separate interactive Details page.
+
+#### Scenario: IMDb compatibility path
+- **WHEN** `/movie/?id=tt0113277` is requested on the deployed static site
+- **THEN** it redirects under the configured base path to the board and opens Details for that id
+
+#### Scenario: TMDB compatibility path
+- **WHEN** `/movie/?tmdb=movie-949` is requested in a keyed build
+- **THEN** the compatibility path resolves the title and opens the same board side panel
+
+#### Scenario: Keyless TMDB compatibility path
+- **WHEN** `/movie/?tmdb=movie-949` is requested in a keyless build
+- **THEN** the board shows a plain-English explanation that a TMDB title needs a key and does not send a TMDB request
+
+### Requirement: Redirect pages have no duplicate UI
+Compatibility pages SHALL contain no second navigation shell, Details form, footer, or data-fetching view. Their only visible fallback MAY be a short static link to the board when redirect scripting is unavailable.
+
+#### Scenario: Redirect markup is inspected
+- **WHEN** the built `/movie/` output is audited
+- **THEN** it contains no independent Details UI and all primary paths begin with the configured base path

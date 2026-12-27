@@ -16,36 +16,53 @@ async function boardOf(count: number, storage?: Record<string, string>): Promise
   await page.idle();
   return page;
 }
-const inc = (page: BoardHarness, n: number) => page.card(imdbId(n)).querySelector<HTMLButtonElement>(".vote__btn--inc")!;
-const dec = (page: BoardHarness, n: number) => page.card(imdbId(n)).querySelector<HTMLButtonElement>(".vote__btn--dec")!;
+const select = (page: BoardHarness, n: number) => {
+  const card = page.card(imdbId(n));
+  page.click(card);
+  return card;
+};
+const inc = (page: BoardHarness, n: number) => {
+  select(page, n);
+  return page.$<HTMLButtonElement>("rail-vote-inc");
+};
+const dec = (page: BoardHarness, n: number) => {
+  select(page, n);
+  return page.$<HTMLButtonElement>("rail-vote-dec");
+};
 const votesOf = (page: BoardHarness, n: number) => cardView(page.card(imdbId(n))).votes;
-const pill = (page: BoardHarness) => page.$("votes-pill-label").textContent;
+const readinessStatus = (page: BoardHarness) => page.$("show-winner").textContent;
 
 describe("vote budget", () => {
-  it("First visit shows an empty board with a default budget of 10", async () => {
+  it("disables Add movies at nine cards and rejects pointer activation", async () => {
     // Arrange
-    const page = await openBoard();
+    const page = await boardOf(9);
+    const add = page.$<HTMLButtonElement>("add-movies");
 
     // Act
-    const state = {
-      empty: page.document.querySelector(".menu__empty h3")?.textContent,
-      budget: page.$("budget-value").textContent,
-      note: page.$("board-note").textContent,
-      reveal: page.$<HTMLButtonElement>("show-winner").disabled,
-      clear: page.$<HTMLButtonElement>("clear-all").disabled,
-    };
+    add.click();
+    const disabled = add.disabled;
+    const modal = page.document.getElementById("add-modal") as HTMLElement | null;
 
     // Assert
-    expect(state).toEqual({
-      empty: "Your shortlist is empty",
-      budget: "10",
-      note: "Build tonight's shortlist — paste an IMDb link or import a gist.",
-      reveal: true,
-      clear: true,
-    });
+    expect(disabled).toBe(true);
+    expect(modal?.hidden).toBe(true);
   });
 
-  it("Set the vote budget with the stepper, clamped to 1 and 99", async () => {
+  it("keeps budget editing in the top rail without opening a modal", async () => {
+    // Arrange
+    const page = await openBoard({ storage: { "movieVotes.v1": JSON.stringify({ budget: 4, byId: {} }) } });
+
+    // Act
+    page.click("budget-minus");
+    const budget = page.$("budget-value").textContent;
+    const modal = page.document.getElementById("budget-modal");
+
+    // Assert
+    expect(budget).toBe("3");
+    expect(modal).toBeNull();
+  });
+
+  it("Set the vote budget with the stepper, clamped to 1 and 16", async () => {
     // Arrange
     const page = await openBoard({ storage: { "movieVotes.v1": JSON.stringify({ budget: 2, byId: {} }) } });
 
@@ -61,53 +78,53 @@ describe("vote budget", () => {
     expect(page.stored("movieVotes.v1")).toEqual({ budget: 2, byId: {} });
   });
 
-  it("Budget progress is visible and tracks the votes given", async () => {
+  it("Budget remains numeric with no progress presentation", async () => {
     // Arrange
     const page = await boardOf(2);
 
     // Act
     for (let i = 0; i < 4; i += 1) page.click(inc(page, 1));
-    const bar = page.$("budget-progress");
 
     // Assert
-    expect(bar.getAttribute("aria-valuenow")).toBe("4");
-    expect(bar.getAttribute("aria-valuemax")).toBe("10");
-    expect(page.$("budget-bar").style.width).toBe("40%");
-    expect(page.$("budget-remaining").textContent).toBe("6 votes left");
+    expect(page.document.querySelector('[role="progressbar"]')).toBeNull();
+    expect(page.document.querySelector("#budget-bar")).toBeNull();
+    expect(page.$("budget-value").textContent).toBe("4");
+    expect(readinessStatus(page)).toBe("Show winner");
   });
 
   it("Allocation is capped by the budget: plus buttons disable at zero votes left", async () => {
     // Arrange
     const page = await boardOf(2);
     page.click("budget-minus");
-    for (let i = 0; i < 8; i += 1) page.click("budget-minus");
+    for (let i = 0; i < 3; i += 1) page.click("budget-minus");
 
     // Act
     page.click(inc(page, 1));
-    const afterOne = inc(page, 1).disabled;
+    const afterOne = inc(page, 1).getAttribute("aria-disabled");
 
     // Assert
     expect(page.$("budget-value").textContent).toBe("1");
-    expect(afterOne).toBe(true);
-    expect(inc(page, 2).disabled).toBe(true);
+    expect(afterOne).toBe("true");
+    expect(inc(page, 2).getAttribute("aria-disabled")).toBe("true");
     page.click(inc(page, 2));
     expect(votesOf(page, 2)).toBe("0");
-    expect(page.$("budget-remaining").textContent).toBe("0 votes left");
+    expect(readinessStatus(page)).toBe("Show winner");
   });
 
   it("Lowering the budget trims excess votes", async () => {
     // Arrange
     const page = await boardOf(2);
+    for (let i = 0; i < 12; i += 1) page.click("budget-plus");
     for (let i = 0; i < 6; i += 1) page.click(inc(page, 1));
     for (let i = 0; i < 4; i += 1) page.click(inc(page, 2));
 
     // Act
-    for (let i = 0; i < 4; i += 1) page.click("budget-minus");
+    for (let i = 0; i < 10; i += 1) page.click("budget-minus");
 
     // Assert
     expect(page.$("budget-value").textContent).toBe("6");
     expect([votesOf(page, 1), votesOf(page, 2)]).toEqual(["3", "3"]);
-    expect(pill(page)).toBe("All votes cast");
+    expect(readinessStatus(page)).toBe("Show winner");
   });
 });
 
@@ -128,37 +145,74 @@ describe("voting on cards", () => {
     expect(dec(page, 1).disabled).toBe(false);
   });
 
-  it("the counter ring sweeps by the share of the largest allocation", async () => {
+  it("Counter shows the selected movie net score in the rail", async () => {
     // Arrange
     const page = await boardOf(2);
+    for (let i = 0; i < 12; i += 1) page.click("budget-plus");
     for (let i = 0; i < 4; i += 1) page.click(inc(page, 1));
     for (let i = 0; i < 2; i += 1) page.click(inc(page, 2));
 
     // Act
-    const arc = (n: number) => page.card(imdbId(n)).querySelector(".counter__arc")!.getAttribute("stroke-dasharray")!.split(" ").map(Number);
-    const full = arc(1);
-    const half = arc(2);
+    select(page, 1);
+    const full = page.$("rail-vote-count").textContent;
+    select(page, 2);
+    const half = page.$("rail-vote-count").textContent;
 
     // Assert
-    expect(half[0]! / full[0]!).toBeCloseTo(0.5, 1);
+    expect([full, half]).toEqual(["4", "2"]);
   });
 
-  it("Pill shows the missing count while voting, and Pill updates live on every vote change until it signals readiness", async () => {
+  it("Pill shows the missing count while voting, Pill updates live on every vote change, and Pill signals readiness at full allocation: Votes remain; All votes are allocated; A vote is returned after readiness", async () => {
     // Arrange
     const page = await boardOf(2);
-    const start = pill(page);
+    const start = readinessStatus(page);
 
     // Act
     page.click(inc(page, 1));
-    const afterOne = pill(page);
-    for (let i = 0; i < 8; i += 1) page.click(inc(page, 2));
-    const afterNine = pill(page);
-    page.click(inc(page, 1));
+    const afterOne = readinessStatus(page);
+    for (let i = 0; i < 3; i += 1) page.click(inc(page, 2));
+    const afterFull = readinessStatus(page);
 
     // Assert
-    expect([start, afterOne, afterNine]).toEqual(["10 votes missing", "9 votes missing", "1 vote missing"]);
-    expect(pill(page)).toBe("All votes cast");
-    expect(page.$("votes-pill").classList.contains("pill--ready")).toBe(true);
+    expect([start, afterOne, afterFull]).toEqual(["4 votes left", "3 votes left", "Show winner"]);
+    expect(readinessStatus(page)).toBe("Show winner");
+    expect(page.$("show-winner").getAttribute("data-state")).toBe("complete");
+    expect(page.$<HTMLButtonElement>("show-winner").hidden).toBe(false);
+    page.click(dec(page, 1));
+    expect(readinessStatus(page)).toBe("1 vote left");
+  });
+
+  it("uses one stable winner control for remaining votes and reveal", async () => {
+    // Arrange
+    const page = await boardOf(2);
+    const control = page.$<HTMLButtonElement>("show-winner");
+
+    // Act
+    const incomplete = {
+      node: page.document.querySelectorAll("#show-winner").length,
+      same: page.$("show-winner") === control,
+      text: control.textContent?.trim(),
+      disabled: control.disabled,
+    };
+    for (let i = 0; i < 4; i += 1) page.click(inc(page, 1));
+    const complete = {
+      same: page.$("show-winner") === control,
+      text: control.textContent?.trim(),
+      disabled: control.disabled,
+    };
+
+    // Assert
+    expect(incomplete).toEqual({
+      node: 1,
+      same: true,
+      text: "4 votes left",
+      disabled: true,
+    });
+    expect(complete).toEqual({
+      same: true,
+      text: "Show winner",
+      disabled: false,
+    });
   });
 
   it("Voting does not move cards and New movies append to the grid", async () => {
@@ -191,18 +245,19 @@ describe("voting on cards", () => {
     expect(page.document.activeElement).toBe(inc(page, 1));
   });
 
-  it("moves focus to the remove control when the used vote control becomes disabled", async () => {
+  it("keeps focus on the increment control when the remaining votes reach zero", async () => {
     // Arrange
     const page = await boardOf(1);
-    for (let i = 0; i < 9; i += 1) page.click(inc(page, 1));
-    inc(page, 1).focus();
+    const railInc = page.$<HTMLButtonElement>("rail-vote-inc");
+    for (let i = 0; i < 9; i += 1) page.click(railInc);
 
     // Act
-    page.click(inc(page, 1));
+    railInc.focus();
+    page.click(railInc);
 
     // Assert
-    expect(inc(page, 1).disabled).toBe(true);
-    expect(page.document.activeElement).toBe(page.card(imdbId(1)).querySelector("[data-remove]"));
+    expect(railInc.getAttribute("aria-disabled")).toBe("true");
+    expect(page.document.activeElement).toBe(railInc);
   });
 
   it("gives vote controls accessible names that include the movie title", async () => {
@@ -247,7 +302,7 @@ describe("only loaded movies are votable", () => {
 
     // Assert
     expect(votesOf(page, 1)).toBe("0");
-    expect(pill(page)).toBe("10 votes missing");
+    expect(readinessStatus(page)).toBe("4 votes left");
   });
 
   it("Failure frees the votes immediately and Freed votes update the navbar immediately", async () => {
@@ -259,11 +314,11 @@ describe("only loaded movies are votable", () => {
 
     // Act
     const page = await openBoard({ storage: { "shortlistBoard.v1": JSON.stringify(board), "movieVotes.v1": JSON.stringify(votes) } });
-    const firstPaint = pill(page);
+    const firstPaint = readinessStatus(page);
     await page.idle();
 
     // Assert
-    expect(firstPaint).toBe("4 votes missing");
+    expect(firstPaint).toBe("4 votes left");
     expect(votesOf(page, 1)).toBe("0");
     expect(page.stored<{ byId: object }>("movieVotes.v1")!.byId).toEqual({});
   });
@@ -302,8 +357,8 @@ describe("persistence", () => {
 
     // Assert
     expect([votesOf(second, 1), votesOf(second, 2)]).toEqual(["3", "1"]);
-    expect(second.$("budget-value").textContent).toBe("11");
-    expect(pill(second)).toBe("7 votes missing");
+    expect(second.$("budget-value").textContent).toBe("5");
+    expect(readinessStatus(second)).toBe("1 vote left");
   });
 
   it("Votes are per-browser: a fresh browser starts with none", async () => {
@@ -316,7 +371,7 @@ describe("persistence", () => {
 
     // Assert
     expect(other.cards()).toHaveLength(0);
-    expect(pill(other)).toBe("10 votes missing");
+    expect(readinessStatus(other)).toBe("4 votes left");
   });
 });
 
@@ -326,7 +381,8 @@ describe("removing movies", () => {
     const page = await boardOf(3);
 
     // Act
-    page.click(page.card(imdbId(2)).querySelector("[data-remove]")!);
+    select(page, 2);
+    page.click("rail-remove");
 
     // Assert
     expect(page.cards().map((c) => c.dataset.id)).toEqual([imdbId(1), imdbId(3)]);
@@ -340,17 +396,19 @@ describe("removing movies", () => {
     for (let i = 0; i < 4; i += 1) page.click(inc(page, 1));
 
     // Act
-    page.click(page.card(imdbId(1)).querySelector("[data-remove]")!);
+    select(page, 1);
+    page.click("rail-remove");
 
     // Assert
-    expect(pill(page)).toBe("10 votes missing");
+    expect(readinessStatus(page)).toBe("4 votes left");
     expect(page.stored<{ byId: object }>("movieVotes.v1")!.byId).toEqual({});
   });
 
   it("Removal persists across reload", async () => {
     // Arrange
     const first = await boardOf(2);
-    first.click(first.card(imdbId(1)).querySelector("[data-remove]")!);
+    select(first, 1);
+    first.click("rail-remove");
 
     // Act
     const second = await openBoard({ storage: { "shortlistBoard.v1": first.window.localStorage.getItem("shortlistBoard.v1")! } });
@@ -362,7 +420,8 @@ describe("removing movies", () => {
   it("Removed movie can be added again", async () => {
     // Arrange
     const page = await boardOf(1);
-    page.click(page.card(imdbId(1)).querySelector("[data-remove]")!);
+    select(page, 1);
+    page.click("rail-remove");
 
     // Act
     page.paste(imdbLink(1));
@@ -377,23 +436,29 @@ describe("removing movies", () => {
     const page = await boardOf(1);
 
     // Act
-    page.click(page.card(imdbId(1)).querySelector("[data-remove]")!);
+    select(page, 1);
+    page.click("rail-remove");
 
     // Assert
     expect(page.document.querySelector(".menu__empty")).not.toBeNull();
     expect(page.$<HTMLButtonElement>("show-winner").disabled).toBe(true);
-    expect(page.document.activeElement).toBe(page.$("imdb-input"));
+    expect(page.document.activeElement).toBe(page.$("add-movies"));
   });
 
-  it("moves focus to a neighbouring card's remove control after a removal", async () => {
+  it("The selected card is removed: Remove moves focus and open Details to the neighbouring card", async () => {
     // Arrange
     const page = await boardOf(3);
+    const first = select(page, 1);
+    page.press(first, "Enter");
+    await page.idle();
 
     // Act
-    page.click(page.card(imdbId(1)).querySelector("[data-remove]")!);
+    page.click("rail-remove");
 
     // Assert
-    expect(page.document.activeElement).toBe(page.card(imdbId(2)).querySelector("[data-remove]"));
+    expect(page.document.activeElement).toBe(page.card(imdbId(2)));
+    expect(page.$("details-panel").hidden).toBe(false);
+    expect(page.$("details-panel-title").textContent).toBe("Movie 2");
   });
 
   it("Accessible remove control: a labelled button naming the movie", async () => {
@@ -401,7 +466,8 @@ describe("removing movies", () => {
     const page = await boardOf(1);
 
     // Act
-    const button = page.card(imdbId(1)).querySelector("[data-remove]")!;
+    select(page, 1);
+    const button = page.$("rail-remove");
 
     // Assert
     expect(button.tagName).toBe("BUTTON");

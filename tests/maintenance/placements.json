@@ -1,0 +1,6 @@
+[
+  {
+    "scenario": "Locale variants are duplicates of the same movie",
+    "minimumLevel": "unit"
+  }
+]

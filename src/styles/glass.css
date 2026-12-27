@@ -62,3 +62,9 @@ body::before {
     backdrop-filter: none;
   }
 }
+
+@media (prefers-reduced-transparency: reduce) {
+  .ground-pattern {
+    display: none;
+  }
+}

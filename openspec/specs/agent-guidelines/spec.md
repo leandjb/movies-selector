@@ -62,3 +62,170 @@ The Security section MUST forbid committing API keys, tokens, or `.env` files, a
 #### Scenario: Secret rule is stated
 - **WHEN** the automated test suite reads the Security section
 - **THEN** it contains a rule forbidding committed secrets and naming environment variables as the supply mechanism
+
+### Requirement: Guide mandates strict TypeScript UI-controller architecture
+The root guide SHALL require interactive UI state to use strict TypeScript and object-oriented classes for cohesive controllers or Astro web-component behavior, while pure deterministic domain logic MAY remain functional.
+
+#### Scenario: Architecture rule is present
+- **WHEN** the automated repository guard reads `AGENTS.md`
+- **THEN** it finds a rule requiring strict TypeScript and stateful object-oriented controllers without requiring framework runtime dependencies
+
+#### Scenario: Pure domain logic remains allowed
+- **WHEN** a pure validation or domain module is implemented with functions
+- **THEN** the guide permits that structure when the module has no persistent UI lifecycle or DOM state
+
+### Requirement: Guide mandates centralized bounded-data policy
+The root guide SHALL require external inputs, remote responses, restored storage, rendered lists, and asynchronous queues to use shared validated limits before parsing or DOM creation.
+
+#### Scenario: Bounded-data rule is present
+- **WHEN** the automated repository guard reads `AGENTS.md`
+- **THEN** it finds rules covering input length, response size, restored collection size, concurrency, retry, timeout, and cancellation
+
+#### Scenario: Bounded-data behavior is tested
+- **WHEN** a change introduces or modifies a bounded input or remote response path
+- **THEN** its tasks include failing automated tests for the accepted boundary and oversized cases
+
+### Requirement: Guide keeps automated D-pad verification mandatory
+The root guide SHALL require every new TV focus surface, dialog, panel, carousel, list, and destructive action to prove keyboard and D-pad-equivalent navigation through automated tests.
+
+#### Scenario: D-pad rules are stated
+- **WHEN** the automated repository guard reads `AGENTS.md`
+- **THEN** it finds the terms `D-pad`, `Enter`, `Escape`, focus return, and visible focus
+
+#### Scenario: Manual navigation is not an acceptance step
+- **WHEN** a change adds spatial navigation
+- **THEN** the guide and tasks require browser or jsdom automation rather than a human verification step
+
+### Requirement: Guide mandates final obsolete-test cleanup
+The root guide SHALL require a final cleanup pass after coordinated behavior changes to remove tests that are duplicated or obsolete only when the normative requirement that they prove has moved or been removed.
+
+#### Scenario: Cleanup rule is stated
+- **WHEN** the automated repository guard reads the Test-Driven Development section
+- **THEN** it finds a rule requiring evidence-based removal of obsolete tests after predecessor changes
+
+#### Scenario: Cleanup cannot remove the only proof
+- **WHEN** no retained automated test proves a still-active requirement
+- **THEN** the cleanup fails and a replacement test MUST be retained or added
+
+### Requirement: Guide mandates AAA phase preservation during cleanup
+The root guide SHALL require every retained, consolidated, or rewritten Vitest test to keep explicit Arrange, Act, Assert comments and automated verification of that structure.
+
+#### Scenario: Cleanup guard is stated
+- **WHEN** the Test-Driven Development rules are checked
+- **THEN** they mention Arrange, Act, Assert and prohibit test cleanup without automated full-suite proof
+
+### Requirement: Reference contracts lead dependent changes
+`AGENTS.md`, `PRODUCT.md`, `DESIGN.md`, `.impeccable/design.json`, `.impeccable/config.json`, and `README.md` SHALL be updated to the approved behavior before dependent implementation changes are applied. A later change MUST NOT silently define a product or visual contract that conflicts with these sources.
+
+#### Scenario: Reference change is the first implementation prerequisite
+- **WHEN** the planned UI and behavior work is split into multiple dependent changes
+- **THEN** the reference-contract change is complete before any dependent implementation change starts
+
+#### Scenario: A conflict is detected
+- **WHEN** a proposed implementation contract disagrees with a reference source
+- **THEN** the implementation is blocked until the proposal or reference source is reconciled through OpenSpec
+
+### Requirement: Reference sources stay synchronized
+The referenced product, design, detector, and contributor documents SHALL describe the same active route model, interaction hierarchy, test policy, language policy, and cleanup order. Automated guards SHALL detect missing source coverage and invalid reference paths.
+
+#### Scenario: Product and design sources agree
+- **WHEN** repository guards inspect the approved references
+- **THEN** every planned route, panel, country, first-visit, typography, and cleanup rule has a consistent representation in the applicable sources
+
+#### Scenario: A required reference is missing
+- **WHEN** a reference file or tracked reference path is absent
+- **THEN** the automated repository guard fails and names the missing path
+
+### Requirement: Change artifacts use English RFC 2119 language
+OpenSpec proposals, specs, designs, tasks, and implementation-facing documentation SHALL be written in English. Normative behavior SHALL use RFC 2119 and RFC 8174 keywords in uppercase when the meaning is intended to be normative.
+
+#### Scenario: Artifacts use normative English
+- **WHEN** automated repository guards inspect planning artifacts
+- **THEN** the artifacts are English and normative requirements use uppercase RFC 2119 keywords consistently
+
+#### Scenario: A non-normative suggestion is documented
+- **WHEN** a choice is optional rather than required
+- **THEN** the artifact uses `MAY` or unambiguously marks the choice as optional instead of implying a requirement
+
+### Requirement: Obsolete tests are cleaned only after replacement evidence
+Obsolete or redundant tests SHALL be removed only in the final cleanup change, after replacement behavior has automated coverage and the full unit, integration, and accessibility suites pass. Removal MUST be justified by a requirement-to-test inventory and MUST NOT increase per-level duplication.
+
+#### Scenario: Final cleanup is ready
+- **WHEN** all preceding behavior changes have automated replacement coverage
+- **THEN** the cleanup change MAY remove only superseded tests identified by the inventory
+
+#### Scenario: Cleanup would reduce active coverage
+- **WHEN** an obsolete-test candidate has no replacement for an active scenario
+- **THEN** the candidate MUST remain and the cleanup task fails
+
+### Requirement: Test cleanup uses a requirement-to-test inventory
+Before any test removal, automation SHALL map active OpenSpec requirements and scenarios to unit, integration, and accessibility test locations. A candidate SHALL be removable only when its active scenario is absent, superseded, or covered by an explicit replacement.
+
+#### Scenario: Inventory is complete
+- **WHEN** the cleanup inventory runs after all behavior changes
+- **THEN** every active scenario has at least one automated test location or the inventory fails
+
+#### Scenario: A candidate lacks replacement coverage
+- **WHEN** an obsolete-test candidate has no active replacement
+- **THEN** the candidate remains and the cleanup task fails
+
+### Requirement: Cleanup preserves coverage while reducing duplication
+The final cleanup SHALL remove or merge redundant coverage without removing active scenarios. Pure logic and parser behavior SHALL remain at the lowest sufficient test level, while browser-only rendering, focus, contrast, and motion SHALL remain in the accessibility level.
+
+#### Scenario: Coverage is superseded
+- **WHEN** an old route or shell assertion duplicates a new panel or shell scenario
+- **THEN** the old assertion MAY be removed after the inventory names its replacement
+
+#### Scenario: A test belongs at a lower level
+- **WHEN** a browser test duplicates deterministic module behavior already covered at unit or integration level
+- **THEN** the browser case is consolidated or removed without dropping the browser-specific assertion
+
+### Requirement: Per-level suite stays bounded
+The cleanup SHALL record test counts and command duration for unit, integration, and accessibility before and after removal. It MUST NOT move unrelated slow scenarios into the browser level or leave duplicate fixtures that increase repeated setup work.
+
+#### Scenario: Cleanup is measured
+- **WHEN** the cleanup report compares before and after suite runs
+- **THEN** active scenario coverage is unchanged or increased and per-level count/duration evidence is emitted
+
+#### Scenario: A suite grows without new behavior
+- **WHEN** a cleanup edit increases a test level's count or repeated fixture setup without new active scenarios
+- **THEN** the cleanup gate fails until the work is deduplicated
+
+### Requirement: Cleanup is the final verified change
+Obsolete-test removal SHALL occur only after all preceding behavior changes pass their unit, integration, accessibility, build, detector, and strict OpenSpec checks. Cleanup completion MUST be proven again by the full suites after removal.
+
+#### Scenario: Cleanup starts too early
+- **WHEN** a predecessor behavior change is incomplete or failing
+- **THEN** cleanup SHALL NOT remove tests
+
+#### Scenario: Cleanup finishes
+- **WHEN** final inventory and post-removal full-suite commands pass
+- **THEN** obsolete tests are removed without manual verification or active-scenario loss
+
+### Requirement: Guide enforces the reference-first interface sequence
+`AGENTS.md` SHALL define `update-interface-reference-contracts` as the first implementation prerequisite and SHALL list `polish-minimal-board-shell`, `simplify-add-dialog-controls`, `refine-details-panel-surface`, and `prune-obsolete-ui-and-tests` in that dependency order.
+
+#### Scenario: The change order is documented
+- **WHEN** an automated repository guard reads the reference sequence
+- **THEN** it finds all five change names in the declared order
+
+### Requirement: Guide requires Impeccable-first UI work
+`AGENTS.md` SHALL require the reference contracts and Impeccable component recipes to be updated before UI implementation, and SHALL require the impeccable detector to pass before a UI task is complete.
+
+#### Scenario: A UI task lacks reference reconciliation
+- **WHEN** a planned UI task changes a component recipe without updating the paired design references
+- **THEN** the repository guard fails with the missing reference file
+
+### Requirement: Guide isolates browser verification in the Playwright container
+`AGENTS.md` SHALL require Playwright browser suites and end-to-end tests to run in `mcr.microsoft.com/playwright:v1.66.0-noble`, and SHALL NOT require host or WSL browser installation.
+
+#### Scenario: Browser command is documented
+- **WHEN** the guide is checked for browser-test instructions
+- **THEN** it points to the pinned Docker or Compose browser service and omits `playwright install` on the host
+
+### Requirement: Guide preserves final cleanup coverage
+The final cleanup change SHALL remove obsolete components and tests only after a requirement-to-test inventory proves replacement coverage, and SHALL NOT reduce active behavior coverage.
+
+#### Scenario: Obsolete tests are inventoried
+- **WHEN** the cleanup planning task identifies a test for removal
+- **THEN** the task records the replacement scenario and proves the full suite remains green before removal

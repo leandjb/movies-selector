@@ -1,4 +1,6 @@
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   brokenReferences,
@@ -8,6 +10,8 @@ import {
   missingHeadings,
   readGuide,
 } from "../support/agents-guide";
+import { ROOT } from "../support/files";
+import { aaaViolations } from "../support/test-maintenance";
 
 describe("AGENTS.md", () => {
   it("Guide exists at the root and is non-empty", () => {
@@ -58,7 +62,7 @@ describe("AGENTS.md", () => {
       expect(paths.length).toBeGreaterThan(0);
     });
 
-    it("Every referenced path exists in the repository", () => {
+    it("Every referenced path exists in the repository: A required reference is missing", () => {
       // Arrange
       const guide = readGuide();
 
@@ -69,7 +73,7 @@ describe("AGENTS.md", () => {
       expect(broken).toEqual([]);
     });
 
-    it("Broken reference fails the suite and names the broken path", () => {
+    it("Broken reference fails the suite and names the broken path: A conflict is detected", () => {
       // Arrange
       const guide = readGuide().replace("## Reference Files\n", "## Reference Files\n\n- `docs/does-not-exist.md` — a path that is not there");
 
@@ -82,7 +86,103 @@ describe("AGENTS.md", () => {
   });
 
   describe("section content", () => {
-    it("Normative rules are stated: RFC 2119, RFC 8174 and the core keywords", () => {
+    it("Reference-first interface order is documented: Reference change is the first implementation prerequisite", () => {
+      // Arrange
+      const guide = readGuide();
+
+      // Act
+      const missing = [
+        "update-interface-reference-contracts",
+        "polish-minimal-board-shell",
+        "simplify-add-dialog-controls",
+        "refine-details-panel-surface",
+        "prune-obsolete-ui-and-tests",
+      ].filter((term) => !guide.includes(term));
+
+      // Assert
+      expect(missing).toEqual([]);
+    });
+
+    it("English plain-language and no-emoji contributor rules are documented: A visitor reads an action; Authored controls render; Meaning remains available", () => {
+      // Arrange
+      const guide = readGuide();
+
+      // Act
+      const missing = ["English-only", "plain-language", "no application-authored emoji"].filter(
+        (term) => !guide.toLowerCase().includes(term.toLowerCase()),
+      );
+
+      // Assert
+      expect(missing).toEqual([]);
+    });
+
+    it("AAA guard rejects a Vitest test body with missing Arrange Act Assert comments", () => {
+      // Arrange
+      const root = mkdtempSync(join(tmpdir(), "aaa-guard-"));
+      mkdirSync(join(root, "tests"));
+      const file = join(root, "tests", "missing.test.ts");
+      writeFileSync(file, 'import { expect, it } from "vitest";\nit("missing phases", () => { expect(true).toBe(true); });');
+
+      // Act
+      const violations = aaaViolations(root);
+
+      rmSync(root, { recursive: true, force: true });
+
+      // Assert
+      expect(violations).toEqual(["tests/missing.test.ts:2: missing phases"]);
+    });
+
+    it("Every Vitest test body keeps Arrange Act Assert comments in order", () => {
+      // Arrange
+      const root = ROOT;
+
+      // Act
+      const violations = aaaViolations(root);
+
+      // Assert
+      expect(violations).toEqual([]);
+    });
+
+    it("Architecture rule is present and pure domain logic remains allowed", () => {
+      // Arrange
+      const guide = readGuide();
+
+      // Act
+      const architecture = guide.includes("strict TypeScript") &&
+        /object-oriented|OOP|classes|controllers/i.test(guide) &&
+        /pure deterministic domain logic|pure domain/i.test(guide);
+
+      // Assert
+      expect(architecture).toBe(true);
+    });
+
+    it("Bounded-data rule is present and bounded-data behavior is tested", () => {
+      // Arrange
+      const guide = readGuide();
+
+      // Act
+      const boundedData = ["input", "response", "restored", "concurrency", "retry", "timeout", "cancellation"].every((term) =>
+        guide.toLowerCase().includes(term),
+      );
+
+      // Assert
+      expect(boundedData).toBe(true);
+    });
+
+    it("D-pad rules are stated and manual navigation is not an acceptance step", () => {
+      // Arrange
+      const guide = readGuide();
+
+      // Act
+      const dpadRules = ["D-pad", "Enter", "Escape", "focus return", "visible focus", "browser or jsdom automation"].every((term) =>
+        guide.toLowerCase().includes(term.toLowerCase()),
+      );
+
+      // Assert
+      expect(dpadRules).toBe(true);
+    });
+
+    it("Normative rules are stated: RFC 2119, RFC 8174 and the core keywords; Artifacts use normative English; A non-normative suggestion is documented", () => {
       // Arrange
       const section = getSection(readGuide(), "Normative Language");
 
@@ -104,6 +204,21 @@ describe("AGENTS.md", () => {
       // Assert
       expect(missing).toEqual([]);
       expect(forbidsManual).toBe(true);
+    });
+
+    it("Final obsolete-test cleanup requires evidence and full-suite proof: Final cleanup is ready; Cleanup would reduce active coverage", () => {
+      // Arrange
+      const section = getSection(readGuide(), "Test-Driven Development");
+
+      // Act
+      const cleanupRules = {
+        finalCleanup: section.toLowerCase().includes("final cleanup"),
+        evidence: section.toLowerCase().includes("evidence"),
+        fullSuite: section.toLowerCase().includes("full-suite"),
+      };
+
+      // Assert
+      expect(cleanupRules).toEqual({ finalCleanup: true, evidence: true, fullSuite: true });
     });
 
     it("Design sources are named", () => {

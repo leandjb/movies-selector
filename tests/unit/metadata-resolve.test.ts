@@ -39,6 +39,23 @@ afterEach(() => {
 });
 
 describe("resolution chain", () => {
+  it("Oversized metadata body is rejected and bounded fallback remains available", async () => {
+    // Arrange
+    const { impl, calls } = fakeFetch((u) =>
+      isTmdb(u)
+        ? json(FIND_HIT, { headers: { "content-length": "524289" } })
+        : json(SUGGESTION),
+    );
+    const resolver = createResolver({ fetch: impl, tmdbKey: "K" });
+
+    // Act
+    const details = await resolver.resolve("tt0113277");
+
+    // Assert
+    expect(details).toMatchObject({ source: "imdb", title: "Heat" });
+    expect(calls.map((c) => c.url.hostname)).toEqual(["api.themoviedb.org", "proxy.cors.dev"]);
+  });
+
   it("TMDB match hydrates the card in one request and TMDB remains the direct first source: no IMDb request is made", async () => {
     // Arrange
     const { impl, calls } = fakeFetch(() => json(FIND_HIT));

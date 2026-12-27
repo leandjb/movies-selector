@@ -17,13 +17,13 @@ describe("a11y harness", () => {
     // Act
     const response = await session.page.goto(sites().keyed);
     const title = await session.page.title();
-    const heading = await session.page.locator("h1").textContent();
+    const boardName = await session.page.locator("#board-shell").getAttribute("aria-label");
     await session.close();
 
     // Assert
     expect(response?.status()).toBe(200);
     expect(title).toBe("Movie Shortlist — Vote for tonight");
-    expect(heading).toBe("Tonight's Movie Shortlist");
+    expect(boardName).toBe("Movie shortlist");
   });
 
   it("Details page resolves under the base: the details route answers 200 on the keyless build", async () => {
@@ -82,9 +82,12 @@ describe("build-time key handling", () => {
 
     // Act
     await session.page.goto(sites().keyed);
+    await session.page.click("#add-movies");
+    await session.page.click("#add-method-advanced");
+    await session.page.click("#add-route-link");
     await session.page.fill("#imdb-input", "https://www.imdb.com/title/tt0113277/");
     await session.page.press("#imdb-input", "Enter");
-    await session.page.waitForTimeout(300);
+    await session.page.waitForTimeout(3000);
     const title = await session.page.locator('[data-id="tt0113277"] .menu__title').textContent();
     const requests = {
       transport: world.to("proxy.cors.dev").length,
@@ -105,9 +108,14 @@ describe("build-time key handling", () => {
 
     // Act
     await session.page.goto(sites().keyed);
+    await session.page.click("#add-movies");
+    await session.page.click("#add-method-advanced");
+    await session.page.click("#add-route-link");
     await session.page.fill("#imdb-input", "https://www.imdb.com/title/tt0113277/");
     await session.page.press("#imdb-input", "Enter");
-    await session.page.waitForTimeout(300);
+    await session.page.waitForFunction(() =>
+      document.querySelector('[data-id="tt0113277"] .menu__title')?.textContent === "Unavailable",
+    );
     const title = await session.page.locator('[data-id="tt0113277"] .menu__title').textContent();
     const requests = {
       transport: world.to("proxy.cors.dev").length,
@@ -116,7 +124,9 @@ describe("build-time key handling", () => {
     await session.close();
 
     // Assert
-    expect(title).toBe("Unavailable");
-    expect(requests).toEqual({ transport: 1, direct: 0 });
+    expect({ title, requests }).toEqual({
+      title: "Unavailable",
+      requests: { transport: 1, direct: 0 },
+    });
   });
 });

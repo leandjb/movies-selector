@@ -114,14 +114,14 @@ components:
 
 A movie-night shortlist rendered as liquid-glass panes floating over an orange sky that darkens toward dusk. The page ground is a vertical gradient from saturated orange at the top to dark orange at the bottom, with soft orange glows that the panes visibly blur. Every piece of content (navbar, hero panels, control panels, movie cards, modals, toasts, details sections) sits on a dark-orange glass pane with a light specular lip, so the ground carries the mood and the panes carry the text. The winner's pane takes the accent when it is deliberately revealed.
 
-Density is calm and modern: large panes, even radii, hairline borders, soft neutral depth. Motion is a quiet rise: panes settle into place, the missing-votes pill breathes, toasts slide in from the corner. Legibility is the discipline: every pane that holds text keeps at least 4.5:1 contrast over the brightest part of the gradient, posters sit in clear (unblurred) wells, and a browser without backdrop filters gets an opaque pane with the same borders and radii.
+Density is calm and modern: large panes, even radii, hairline borders, soft neutral depth. Motion is a quiet rise: panes settle into place, readiness changes quietly, toasts slide in from the corner. Legibility is the discipline: every pane that holds text keeps at least 4.5:1 contrast over the brightest part of the gradient, posters sit in clear (unblurred) wells, and a browser without backdrop filters gets an opaque pane with the same borders and radii.
 
 **Key Characteristics:**
 - Orange vertical gradient ground: `ground-top` at the top, `ground-mid` in the middle, `ground-bottom` at the bottom. It never carries text directly.
 - Liquid-glass panes: a translucent dark-orange tint, a 20px blur with raised saturation and a brightness of 0.7, a light diagonal sheen, a 1px light border on all four sides, a specular lip, and a neutral shadow.
 - One accent: gold (`accent`) with its dark ink. Everything else is cream text and dark-orange glass.
-- Symmetric by construction: equal borders on every side, one radius per component kind on every corner, equal-width grid columns with equal gaps.
-- Status lives up top: the navbar carries the board count, the missing-votes pill, and the reveal.
+- Symmetric by construction: equal borders on every side, one squircle-inspired radius progression per component kind on every corner, equal-width horizontal cards with equal gaps and a three-zone bottom rail.
+- Status lives up top: the navbar carries the board count, direct budget controls, the remaining-votes state, and the reveal.
 - Sora for display over Archivo body, both self-hosted.
 
 ## Colors
@@ -146,7 +146,7 @@ Cream and gold on dark-orange glass over an orange-to-ember gradient.
 - **Danger** (#ffb4a2) for error borders; **Danger Fill** (#fecaca) on **Danger Ink** (#450a0a) for the destructive confirm button.
 
 ### Named Rules
-**The One Light Rule.** Gold appears only where a decision is live: an active vote, the winner, focus, the CTA, the reveal, and the missing-votes pill.
+**The One Light Rule.** Gold appears only where a decision is live: an active vote, the winner, focus, the CTA, the reveal, and readiness.
 **The No-Halo Rule.** No chromatic `text-shadow` or blurred colored `box-shadow`. Elevation is a neutral dark shadow; focus is a solid, unblurred outline.
 **The Frosted-Enough Rule.** Every pane holding text keeps at least 4.5:1 contrast over the brightest backdrop; `tests/unit/tokens-contrast.test.ts` and the accessibility suite prove it.
 **The No-Text-On-Ground Rule.** Text is never placed directly on the gradient; it always sits on a pane.
@@ -160,14 +160,26 @@ Cream and gold on dark-orange glass over an orange-to-ember gradient.
 - **Display** (Sora, 800, clamp(2.2rem to 3.5rem), 1.04, -0.02em): the hero title.
 - **Title** (Sora, 800, clamp(1.5rem to 2rem), 1.2, -0.01em): board title, details title, and card titles.
 - **Label** (Sora, 600 to 700, 0.8rem, +0.05em caps): kickers, buttons, badges, chips, the status pill.
-- **Body** (Archivo, 400, 1rem, 1.55): lede, notes, footer, toast copy.
+- **Body** (Archivo, 400, 1rem, 1.55): lede, notes, source copy, toast copy.
 
 ### Named Rules
 **The Two-Face Rule.** Sora announces, Archivo explains. Never swap their jobs, and never add a third face.
 
 ## Layout
 
-One 1120px container with a 1.5rem gutter. The navbar is a sticky pane with brand and count chip on the left and the votes pill and reveal on the right. The hero is a grid of two equal columns (pitch panel and a stacked control column) that becomes one column under 1020px. The board is a grid of equal-width columns with equal row and column gaps that steps 3, 2, 1 at 1020px and 640px. Rows of controls are flex rows. The details page stacks a TMDB section and an IMDb section in two equal columns that collapse under 1020px.
+One 1120px shared shell width with 1.5rem outer gutters. The top sticky status bar and bottom command rail use the same width, gutters, and centered `1fr / 2fr / 1fr` track geometry. Rail regions never wrap or add a second row. The board uses one sticky status bar for the brand, count, direct budget controls, readiness, and reveal action; it does not add a separate navbar-led status system or a budget modal. The automatically changing readiness slot communicates the allocated vote share and all missing or ready states. The board is a full-width landscape shell with a horizontal three-card carousel by default and larger text-first controls in an equal three-zone sticky command rail. At Mobile landscape, labels collapse before region structure does while accessible names and tooltips remain. The carousel adapts up to five cards on ultrawide screens and keeps at least two beside Details. Unsupported portrait viewports show a rotate-to-landscape state. Add, winner, and other dialogs use a vertical list or horizontal action row.
+
+### Approved Board Composition
+
+- **Sticky status bar:** the one top status surface combines the brand, count, direct budget controls, readiness slot, missing-vote state, and reveal action.
+- **Readiness slider:** it changes continuously as the vote budget becomes ready, without decorative glyphs or separate status art.
+- **Larger text-first controls:** actions use clear English labels and enough fixed-size hit area for TV and touch input; Mobile landscape hides only visible labels.
+- **Close control:** panels, dialogs, and destructive confirmations place a consistent top-right Close control that returns focus and supports Escape/Back.
+- **Bounded panel scroll:** the full Details side panel keeps its own bounded scroll area and never covers or nests over cards.
+- **Footerless shell:** no visible footer is rendered. Source, author, and copyright attribution remain in head metadata (`<head>` or structured data).
+- **Source action:** the board provides one clear Source action that opens source credits and external transport details without adding a footer pane.
+- **English copy:** application-authored labels, states, errors, and recovery actions are short, plain, and familiar.
+- **No-emoji:** the interface uses text and geometry only; application-authored UI copy SHALL NOT use emoji or pictographic symbols.
 
 ## Elevation & Depth
 
@@ -179,7 +191,7 @@ Panes float on a neutral shadow (`0 18px 40px` at `pane-shadow`) with an inset s
 
 ## Shapes
 
-One radius per component kind, equal on every corner: cards and modals 12px (`card`), panels and the navbar 10px (`panel`), inputs, wells, and toasts 8px (`input`), chips, badges, and buttons 6px (`control`). Borders are 1px on all four sides. The status-pill dot and the counter ring are round by geometry.
+The shared squircle-inspired shape SHALL progressively enhance native `corner-shape: squircle` support and SHALL use a symmetric border-radius fallback in unsupported browsers, including Smart TV browsers. Every component family uses the one documented radius progression: cards and modals 12px (`card`), panels and the navbar 10px (`panel`), inputs, wells, and toasts 8px (`input`), chips, badges, and buttons 6px (`control`). Borders are 1px on all four sides. Native enhancement SHALL not change hit testing, content flow, or focus geometry. The status-pill dot and counter ring remain round by geometry.
 
 ## Components
 
@@ -187,17 +199,33 @@ One radius per component kind, equal on every corner: cards and modals 12px (`ca
 - **Primary** (CTA, reveal, add link): `accent` fill, `accent-ink` Sora caps, 6px radius. Hover raises 2px.
 - **Secondary** (import, cancel, clear all, back): `control-fill` with a `control-border`, cream label.
 - **Destructive confirm:** `danger-fill` with `danger-ink`.
-- **Vote (+/-):** a 2.5rem square with a `control-border`. Disabled controls drop to 50% opacity.
-- **Focus:** a solid 3px `accent` outline with a 3px offset.
+- **Vote (+/-):** 64x56px on desktop and TV, 48x48px on Mobile landscape, with a `control-border`. Disabled controls drop to 50% opacity.
+- **Focus:** one complete 3px `accent` indicator with a dark contrasting 2px separator and a reserved component gutter. The top, right, bottom, and left edges remain visible inside scroll, overflow, modal, dialog, and side-panel containers. Scroll padding SHALL prevent clipping rather than shrinking or offsetting the global indicator.
 
 ### Chips and badges
-Year, score (`accent` star), IMDb, TMDB, and Details badges are 6px rects on a `well` with a `control-border`. Links open external pages in a new tab with `rel="noopener noreferrer"`; Details opens in the same tab.
+Year, score, IMDb, TMDB, and Details badges are 6px text-first rects on a `well` with a `control-border`. Links open external pages in a new tab with `rel="noopener noreferrer"`; Details opens in the board panel.
 
 ### Cards
-Glass panes with a 12px radius and 0.8rem padding. A rank chip and a remove control sit over the poster on opaque `pane-fallback` chips (never glass, so panes do not nest). The poster lives in a clear 8px well.
+Glass panes with a 12px radius and 0.8rem padding. Cards are poster-first and show only poster, title, year, score, and a non-color selected state. PC and TV posters use `2 / 3`; Mobile landscape uses a `16 / 7` crop. Repeated vote counters, IMDb/TMDB links, Details links, and remove controls do not live on cards; the selected-card command rail owns those actions.
 
-### The Navbar Status Pill
-A 6px chip with a dot that breathes while votes are owed; at full allocation it fills with `accent`.
+### Board Shell and Command Rail
+The shell has a sticky top status pane and a sticky bottom three-zone rail. Both use the same centered `1fr / 2fr / 1fr` tracks and no horizontal overflow. The left zone owns Add; the center owns Details, decrement, count, increment, and Remove for the selected movie; the right zone owns red Clear all. Wide actions show geometric icons and English labels. Mobile landscape shows the same accessible names and native tooltips with only the visible label hidden. Remove and Clear all are immediate destructive actions.
+
+### Footerless Metadata and Source Action
+The board SHALL render no `footer` element and SHALL NOT retain a compact attribution rail. Source, author, and copyright attribution SHALL be represented in `<head>` metadata or structured data. A geometric Source action SHALL open source credits and external transport details, return focus on Escape or Close, and never add a second visible content pane.
+
+### Add Dialog and Title Search
+The Add dialog uses two visually distinct levels: the main level offers exactly `Search by title` and `Advanced imports`, while Advanced imports offers `Paste an IMDb or TMDB link`, `Import from GitHub username`, and `Import from a Gist URL or ID`. Only one level is visible at a time. Dialogs target 40rem on PC, at most 45rem on ultrawide, and near-viewport width on Mobile landscape. The fixed header keeps Close visible while only the body scrolls. PC and TV choices use a centered vertical stack; Mobile landscape uses compact columns for the main and Advanced choices without wrapping labels.
+
+Back moves up one level and restores focus to the choice that opened the next screen. Escape and Close cancel pending work, close the dialog, and restore focus to `#add-movies`. Search opens a 60-character query screen with the gold Search action, live status copy, and a bounded full-row result list. The result rows reuse control-fill, control-border, cream text, and muted cream meta text; they never introduce a second surface type or new color. Loading, empty, failure, duplicate, full-board, and resolving states remain in the dialog and leave the board unchanged until explicit selection.
+
+Automated evidence covers text-input arrow ownership, Up/Down result navigation, Enter activation, Back/Escape behavior, live result-count status, stale-search and Gist cancellation, bounded scroll, and Add-trigger focus return. Down from the final result focuses the visible Back action, and Up from Back focuses the final result; Up from the first result stays within the result list. Playwright state coverage includes loading, results, no results, failure, duplicate, keyless builds, desktop, ultrawide, and Mobile landscape, with axe-core and contrast checks kept at zero violations.
+
+### Decorative Ground Pattern
+The ground includes one original, local octagon-inspired lattice built in `GroundPattern.astro`. It uses thick 18-unit stepped strokes at 4%-8% of the cream color, is static and non-interactive, and is removed under reduced transparency. The motif is not derived from a sampled Wayuu artifact or external asset; it is an original adaptation of stepped octagonal geometry for this product.
+
+### The Status Pill
+One fixed-size native `#show-winner` button owns the fixed readiness slot. It is disabled and shows passive `X votes left` text while votes remain, then keeps the same identity and geometry while enabled with the gold `Show winner` action at full allocation. A separate visually hidden live status announces state changes. The control has no switch or range semantics and no application-authored decorative glyph.
 
 ### The Counter
 A 3.2rem ring: `track` for the track, `accent` for the arc, whose sweep equals the movie's share of the top allocation.
@@ -207,6 +235,24 @@ Glass panes bottom-right over an `aria-live` region, 8px radius, at most three v
 
 ### Details sections
 Two glass panes (TMDB and IMDb) with a backdrop, poster, facts, overview, cast, and links.
+
+### Details Side Panel
+The contextual board Details surface occupies a dedicated right-side pane, never covering or nesting over cards. It uses the existing `panel` radius, dark glass fill, symmetric 1px border, and stretches to the rendered card row, with a default width of approximately 34% of the supported board workspace. The outer box keeps the head, top-right geometric `x` Close control, identity, and exactly two equal Watch/About tabs fixed. About owns overview, facts, cast, IMDb, TMDB, and source links. Only the active tab body scrolls internally with overscroll containment. Watch uses one country control and two text-only provider categories, with provider names in control-fill chips and no nested glass or logos.
+
+### Details focus navigation
+Details uses three explicit focus levels: tab, active body, and active-body control. Down from a tab enters the active body; Down from Watch or About enters its first visible enabled control. Up at the top of the active body, or Left/Right from the body, returns to the active tab. About keeps Up/Down as internal static scrolling. Watch and About traverse visible controls with Up/Down, keep the active control visible, and leave to the active tab with Left/Right or Back/Escape. An open country popover owns the first Back or Escape and returns to the country control. The next Back or Escape from a body or control returns to the tab; only a Back or Escape at the tab level closes Details and returns to the latest selected card. These transitions consume their event and never move the board behind the panel.
+
+### Country and Provider Chips
+The country control uses a dark opaque well and a bounded listbox with at most 10 visible rows. It displays `Name (ISO)` and keeps one persistent selector controller for pointer, touch, keyboard, and D-pad activation. Up/Down, Enter, Escape/Back, and letter search preserve a stable selected region. Provider work uses a title-level normalized snapshot and a stale-response guard before country derivation. Provider chips use 6px radii, cream text, control borders, and 2.5rem minimum height, wrapping long names without hiding their full accessible label. Loading, retry, keyless, category-empty, and country-specific error copy stays in a polite live region.
+
+## State, Controllers, and Interaction Contracts
+
+- Stateful UI behavior SHALL use strict TypeScript classes with constructor-injected document/window, storage, limit, and asynchronous dependencies. Pure deterministic parsing and tally logic SHOULD remain functional.
+- The reusable foundations SHALL include bounded response reading, cancellation scopes, storage normalization, and dialog lifecycle/focus control. Public input SHALL be guarded before splitting, regular-expression processing, JSON/text decoding, network scheduling, or DOM creation.
+- The central resource-limit policy SHALL bound board and vote collections, direct input, Gist text and summaries, search and rendered results, metadata responses, concurrency, retry, timeout, and stale cancellation. Numeric limits SHALL not be duplicated across controllers.
+- The strict-TypeScript request coordinator SHALL be the only owner of the global network concurrency window. Metadata, search, Details, regions, providers, and imports SHALL submit to it with interactive or background priority and a stale invalidation token.
+- D-pad-safe component geometry SHALL use symmetric borders and radii, equal-width rows and gaps, fixed-size controls, and enough wrapping room for long names. Every TV focus surface SHALL keep visible focus, predictable arrow/Enter behavior, Escape/Back cancellation, and focus return after closure.
+- The security boundary SHALL reject or truncate untrusted input, allow only fixed metadata and CORS hosts, omit credentials from fallback requests, avoid secrets in browser source, and prevent partial bodies or stale results from reaching storage or rendering.
 
 ## Do's and Don'ts
 

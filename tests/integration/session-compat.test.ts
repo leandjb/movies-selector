@@ -24,6 +24,34 @@ function offline() {
 }
 
 describe("sessions saved by the previous version", () => {
+  it("Budget above the new maximum is migrated, trimmed deterministically, and announced once", async () => {
+    // Arrange
+    const board = [
+      { id: "tt0000001", title: "One", year: 2001, rating: null, posterUrl: null, status: "ready" },
+      { id: "tt0000002", title: "Two", year: 2002, rating: null, posterUrl: null, status: "ready" },
+    ];
+    const storage = {
+      "shortlistBoard.v1": JSON.stringify(board),
+      "movieVotes.v1": JSON.stringify({ budget: 17, byId: { tt0000001: 10, tt0000002: 8 } }),
+    };
+
+    // Act
+    const page = await openBoard({ storage });
+    await page.idle();
+    const firstPaint = {
+      budget: page.$("budget-value").textContent,
+      votes: [cardView(page.card("tt0000001")).votes, cardView(page.card("tt0000002")).votes],
+      saved: page.stored<{ budget: number; byId: Record<string, number> }>("movieVotes.v1"),
+      notices: page.toasts(),
+    };
+
+    // Assert
+    expect(firstPaint.budget).toBe("16");
+    expect(firstPaint.votes).toEqual(["8", "8"]);
+    expect(firstPaint.saved).toEqual({ budget: 16, byId: { tt0000001: 8, tt0000002: 8 } });
+    expect(firstPaint.notices.filter((message) => message.includes("Vote budget migrated"))).toHaveLength(1);
+  });
+
   it("Board saved by the previous version is restored in order with its stored details", async () => {
     // Arrange
     offline();
@@ -52,13 +80,13 @@ describe("sessions saved by the previous version", () => {
     const firstPaint = {
       budget: page.$("budget-value").textContent,
       votes: [SHAWSHANK, GODFATHER].map((id) => cardView(page.card(id)).votes),
-      pill: page.$("votes-pill-label").textContent,
+      readiness: page.$("show-winner").textContent,
       chip: page.$("board-count-chip").textContent,
     };
     await page.idle();
 
     // Assert
-    expect(firstPaint).toEqual({ budget: "6", votes: ["3", "2"], pill: "1 vote missing", chip: "4 / 9" });
+    expect(firstPaint).toEqual({ budget: "6", votes: ["3", "2"], readiness: "1 vote left", chip: "4 / 9" });
   });
 
   it("Legacy votes are discarded before first paint when they sit on a failed movie", async () => {
@@ -94,7 +122,6 @@ describe("sessions saved by the previous version", () => {
     expect(page.cards().map((c) => c.dataset.id)).toEqual(orderBefore);
     expect(cardView(page.card(SHAWSHANK))).toMatchObject({
       score: "TMDB score 8.7",
-      tmdb: "https://www.themoviedb.org/movie/278",
       votes: "3",
     });
     expect(page.stored<Array<{ id: string; source?: string; status: string }>>("shortlistBoard.v1")?.find((m) => m.id === SHAWSHANK)).toMatchObject({
@@ -113,7 +140,7 @@ describe("sessions saved by the previous version", () => {
 
     // Assert
     expect(cardView(page.card(GODFATHER))).toMatchObject({ title: "The Godfather", votes: "2", score: null, tmdb: null });
-    expect(page.$("votes-pill-label").textContent).toBe("1 vote missing");
+    expect(page.$("show-winner").textContent).toBe("1 vote left");
     const saved = page.stored<Array<{ id: string; status: string; source?: string }>>("shortlistBoard.v1")!;
     expect(saved.find((m) => m.id === GODFATHER)).toMatchObject({ status: "ready", source: "imdb" });
   });
@@ -175,7 +202,7 @@ describe("sessions saved by the previous version", () => {
     await page.idle();
 
     // Assert
-    expect(page.$<HTMLInputElement>("gist-input").value).toBe("leandjb");
+    expect(page.$<HTMLInputElement>("gist-username-input").value).toBe("leandjb");
   });
 
   it("Malformed entries are discarded and the rest of the board survives", async () => {
@@ -187,10 +214,10 @@ describe("sessions saved by the previous version", () => {
 
     // Assert
     expect(page.cards().map((c) => c.dataset.id)).toEqual(["tt0050083", "tt0108052"]);
-    expect(page.$("budget-value").textContent).toBe("10");
+    expect(page.$("budget-value").textContent).toBe("4");
   });
 
-  it("Invalid stored budget falls back to the default of 10 and keeps valid allocations", async () => {
+  it("Invalid stored budget falls back to the default of 4 and keeps valid allocations", async () => {
     // Arrange
     const storage = { "shortlistBoard.v1": legacyFixture("board-malformed.json"), "movieVotes.v1": legacyFixture("votes-invalid-budget.json") };
 
@@ -198,9 +225,9 @@ describe("sessions saved by the previous version", () => {
     const page = await openBoard({ storage });
 
     // Assert
-    expect(page.$("budget-value").textContent).toBe("10");
+    expect(page.$("budget-value").textContent).toBe("4");
     expect(cardView(page.card("tt0108052")).votes).toBe("3");
-    expect(page.$("votes-pill-label").textContent).toBe("7 votes missing");
+    expect(page.$("show-winner").textContent).toBe("1 vote left");
   });
 
   it("starts empty when the stored values are corrupt", async () => {
@@ -212,6 +239,6 @@ describe("sessions saved by the previous version", () => {
 
     // Assert
     expect(page.cards()).toHaveLength(0);
-    expect(page.$("budget-value").textContent).toBe("10");
+    expect(page.$("budget-value").textContent).toBe("4");
   });
 });

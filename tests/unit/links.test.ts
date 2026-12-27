@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { extractImdbIds, imdbTitleUrl, isImdbId, parseTitleRefs, parseTmdbParam } from "../../src/lib/links";
+import { assertDirectInput, buildLegacyRedirect, extractImdbIds, imdbTitleUrl, isImdbId, parseTitleRefs, parseTmdbParam } from "../../src/lib/links";
+import { LimitError } from "../../src/lib/limits";
 
 describe("IMDb link parsing", () => {
   it("extracts the id from a canonical title link", () => {
@@ -127,6 +128,33 @@ describe("IMDb link parsing", () => {
 });
 
 describe("TMDB link parsing", () => {
+  it("bounds direct input and parsed title references before mapping", () => {
+    // Arrange
+    const oversized = "imdb.com/title/tt0000001\n".repeat(205);
+    const tooManyRefs = Array.from({ length: 101 }, (_, i) =>
+      `https://www.themoviedb.org/movie/${1000 + i}`,
+    ).join("\n");
+
+    // Act
+    const actions = [
+      () => assertDirectInput(oversized),
+      () => parseTitleRefs(tooManyRefs),
+    ];
+    const oversizedResult = (() => {
+      try {
+        actions[0]!();
+        return "accepted";
+      } catch (error) {
+        return error;
+      }
+    })();
+    const refs = actions[1]!();
+
+    // Assert
+    expect(oversizedResult).toBeInstanceOf(LimitError);
+    expect(refs).toHaveLength(100);
+  });
+
   it("Canonical and slugged links are recognized", () => {
     // Arrange
     const text = "https://www.themoviedb.org/movie/278\nhttps://www.themoviedb.org/tv/1396-breaking-bad";
@@ -219,5 +247,28 @@ describe("TMDB link parsing", () => {
       { kind: "tmdb", type: "tv", id: 1396 },
     ]);
     expect(rejected.every((r) => r === null)).toBe(true);
+  });
+});
+
+describe("legacy Details redirect", () => {
+  it("validates IMDb and TMDB refs and keeps redirects under the configured base", () => {
+    // Arrange
+    const validId = "tt0113277";
+    const validTmdb = "movie-949";
+    const invalid = ["tt12", "abc", "tt0113277x", "movie-", "person-1"];
+
+    // Act
+    const redirects = {
+      id: buildLegacyRedirect("/movies-selector/", validId, null, true),
+      tmdb: buildLegacyRedirect("/movies-selector/", null, validTmdb, true),
+      invalid: invalid.map((value) => isImdbId(value) ? buildLegacyRedirect("/movies-selector/", value, null, true) : buildLegacyRedirect("/movies-selector/", null, value, true)),
+      keyless: buildLegacyRedirect("/movies-selector/", null, validTmdb, false),
+    };
+
+    // Assert
+    expect(redirects.id).toBe("/movies-selector/?id=tt0113277&details=1");
+    expect(redirects.tmdb).toBe("/movies-selector/?tmdb=movie-949&details=1");
+    expect(redirects.invalid.every((url) => url === null)).toBe(true);
+    expect(redirects.keyless).toBe("/movies-selector/?tmdb=movie-949&details=1&error=tmdb-key");
   });
 });

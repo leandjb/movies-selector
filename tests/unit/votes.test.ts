@@ -25,15 +25,15 @@ const movie = (id: string, status: Movie["status"] = "ready"): Movie => ({
 const state = (budget: number, byId: Record<string, number> = {}): VoteState => ({ budget, byId });
 
 describe("budget", () => {
-  it("Set the vote budget: clamps to the 1-99 range and rounds", () => {
+  it("Set the vote budget: clamps to the 1-16 range and rounds", () => {
     // Arrange
-    const inputs = [-5, 0, 1, 7.4, 99, 250];
+    const inputs = [-5, 0, 1, 7.4, 16, 250];
 
     // Act
     const clamped = inputs.map(clampBudget);
 
     // Assert
-    expect(clamped).toEqual([1, 1, 1, 7, 99, 99]);
+    expect(clamped).toEqual([1, 1, 1, 7, 16, 16]);
   });
 
   it("Lowering the budget trims excess votes from the largest allocation first", () => {
@@ -51,7 +51,7 @@ describe("budget", () => {
 
   it("reports no change when the clamped budget is unchanged", () => {
     // Arrange
-    const votes = state(99);
+    const votes = state(16);
 
     // Act
     const changed = setBudget(votes, 500, []);

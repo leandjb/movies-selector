@@ -49,7 +49,7 @@ describe("built site under the repository base path", () => {
     expect(missing).toEqual([]);
   });
 
-  it("references its stylesheet, favicon, and logo under the base", () => {
+  it("references its stylesheet and favicon under the base", () => {
     // Arrange
     const html = readFileSync(join(root(), "index.html"), "utf8");
 
@@ -59,7 +59,6 @@ describe("built site under the repository base path", () => {
     // Assert
     expect(urls.some((u) => u.startsWith(`${BASE}_astro/`) && u.endsWith(".css"))).toBe(true);
     expect(urls).toContain(`${BASE}favicon.svg`);
-    expect(urls).toContain(`${BASE}tmdb-logo.svg`);
   });
 
   it("links the board page's Details route and brand home under the base", () => {
@@ -71,5 +70,31 @@ describe("built site under the repository base path", () => {
 
     // Assert
     expect(urls.filter((u) => u === BASE).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("movie compatibility output contains only a base-safe redirect fallback", () => {
+    // Arrange
+    const source = readFileSync(join(process.cwd(), "src/pages/movie/index.astro"), "utf8");
+    const built = readFileSync(join(root(), "movie/index.html"), "utf8");
+
+    // Act
+    const found = {
+      sourceRedirect: source.includes("window.location.replace") || source.includes("location.replace"),
+      sourceNoDetails: !source.includes("DetailsTmdb") &&
+        !source.includes("DetailsImdb") &&
+        !source.includes("WatchAvailability"),
+      builtNoDetailsUi: !built.includes("details-sections") &&
+        !built.includes("details-add") &&
+        !built.includes("Details views"),
+      fallbackUnderBase: built.includes(`${BASE}?`) || built.includes(`href="${BASE}"`) || built.includes(`href="${BASE}`),
+    };
+
+    // Assert
+    expect(found).toEqual({
+      sourceRedirect: true,
+      sourceNoDetails: true,
+      builtNoDetailsUi: true,
+      fallbackUnderBase: true,
+    });
   });
 });

@@ -1,0 +1,22 @@
+<section class="watch-availability" id="watch-availability" aria-label="Watch availability">
+  <div class="watch-availability__country">
+    <span class="watch-availability__label">Country</span>
+    <button class="watch-availability__country-control" id="country-control" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Colombia (CO)">Colombia (CO)</button>
+  </div>
+  <div class="watch-availability__selector" id="country-selector" hidden>
+    <ul class="watch-availability__list" id="country-list" role="listbox" aria-label="Supported countries"></ul>
+  </div>
+  <p class="watch-availability__status" id="watch-status" role="status" aria-live="polite">Loading watch availability…</p>
+  <button class="watch-availability__retry" id="watch-retry" type="button" hidden>Retry</button>
+  <section class="watch-availability__category" aria-labelledby="watch-streaming-heading">
+    <h3 class="watch-availability__heading" id="watch-streaming-heading">Streaming</h3>
+    <div class="watch-availability__chips" id="watch-streaming"></div>
+  </section>
+  <section class="watch-availability__category" aria-labelledby="watch-rent-heading">
+    <h3 class="watch-availability__heading" id="watch-rent-heading">Rent</h3>
+    <div class="watch-availability__chips" id="watch-rent"></div>
+  </section>
+  <p class="watch-availability__attribution">
+    Provider data and links are provided by TMDB. Availability can change; no provider logos are shown.
+  </p>
+</section>

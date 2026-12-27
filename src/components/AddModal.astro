@@ -1,0 +1,73 @@
+---
+import AddLinkForm from "./AddLinkForm.astro";
+import GistImport from "./GistImport.astro";
+---
+
+<div class="modal" id="add-modal" hidden>
+  <div class="modal__scrim" data-close></div>
+  <div class="modal__dialog glass" role="dialog" aria-modal="true" aria-labelledby="add-modal-title">
+    <header class="modal__header">
+      <h2 class="modal__title" id="add-modal-title">Add movies</h2>
+      <button class="modal__x" type="button" data-close aria-label="Close add movies">
+        <span aria-hidden="true">x</span>
+      </button>
+    </header>
+    <div class="modal__body modal__screens">
+      <section class="add-modal__list" id="add-method-list" aria-label="Add methods">
+      <button class="modal__choice" id="add-method-search" type="button"><span class="modal__choice__label">Search by title</span></button>
+      <button class="modal__choice" id="add-method-advanced" type="button"><span class="modal__choice__label">Advanced imports</span></button>
+      </section>
+      <section class="add-modal__screen" id="add-screen-advanced" hidden>
+        <div class="add-modal__routes" aria-label="Advanced import routes">
+          <button class="modal__choice" id="add-route-link" type="button">Paste an IMDb or TMDB link</button>
+          <button class="modal__choice" id="add-route-username" type="button">Import from GitHub username</button>
+          <button class="modal__choice" id="add-route-gist" type="button">Import from a Gist URL or ID</button>
+        </div>
+      </section>
+      <section class="add-modal__screen" id="add-screen-search" hidden>
+        <form class="title-search__form" id="title-search-form">
+          <label class="adder__label" for="title-search-input">Title</label>
+          <div class="title-search__entry">
+            <input
+              class="adder__input"
+              id="title-search-input"
+              type="search"
+              maxlength="60"
+              aria-describedby="title-search-status"
+              placeholder="Search a title"
+              autocomplete="off"
+            />
+            <button class="title-search__submit" id="title-search-submit" type="submit">Search</button>
+          </div>
+        </form>
+        <p class="title-search__status" id="title-search-status" role="status" aria-live="polite"></p>
+        <div class="title-search__results" id="title-search-results" role="listbox" aria-label="Search results"></div>
+      </section>
+      <section class="add-modal__screen" id="add-screen-link" hidden>
+        <AddLinkForm />
+      </section>
+      <section class="add-modal__screen" id="add-screen-username" hidden>
+        <section class="ctl" aria-labelledby="ctl-username-title">
+          <p class="ctl__kicker" id="ctl-username-title">GitHub username</p>
+          <div class="gist">
+            <label class="adder__label" for="gist-username-input">GitHub username</label>
+            <input
+              class="adder__input gist__input"
+              id="gist-username-input"
+              type="text"
+              placeholder="GitHub username"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button class="gist__btn" id="gist-username-import" type="button">Find gists</button>
+          </div>
+          <p class="gist-username__status" id="gist-username-status" role="status" aria-live="polite"></p>
+          <div class="gist-picklist" id="gist-picklist" role="group" aria-label="Gist list"></div>
+        </section>
+      </section>
+      <section class="add-modal__screen" id="add-screen-gist" hidden>
+        <GistImport />
+      </section>
+    </div>
+  </div>
+</div>

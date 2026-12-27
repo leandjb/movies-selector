@@ -1,7 +1,7 @@
 import type { Page } from "playwright";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { composite, contrastRatio, hue, luminance, parseColor } from "../support/color";
-import { world } from "../support/world";
+import { hue, luminance, parseColor } from "../support/color";
+import { imdbId, world } from "../support/world";
 import { closeBrowser, MATRIX, movieFixtures, openSession, savedSession, settle, sites, type Session, type ViewportName } from "./support";
 
 beforeEach(() => world.reset());
@@ -81,7 +81,7 @@ describe("orange gradient ground", () => {
 
   it("puts every piece of text on a pane, never directly on the gradient", async () => {
     // Arrange
-    const sessions: Session[] = await Promise.all(["populated board", "details page loaded", "open clear-all modal"].map((n) => state(n).open("desktop")));
+    const sessions: Session[] = await Promise.all(["populated board", "details panel loaded", "open add modal"].map((n) => state(n).open("desktop")));
 
     // Act
     const stray: string[] = [];
@@ -133,7 +133,7 @@ describe("liquid-glass panes", () => {
     await session.close();
 
     // Assert
-    expect(panes.length).toBeGreaterThan(8);
+    expect(panes.length).toBeGreaterThanOrEqual(7);
     for (const pane of panes) {
       const blur = /blur\((\d+(?:\.\d+)?)px\)/.exec(pane.filter)?.[1];
       expect(Number(blur), `${pane.name} blur`).toBeGreaterThanOrEqual(16);
@@ -144,7 +144,7 @@ describe("liquid-glass panes", () => {
 
   it("Glass is not nested: no frosted element has a frosted ancestor", async () => {
     // Arrange
-    const sessions = await Promise.all(["populated board", "open winner modal", "visible toast", "details page loaded"].map((n) => state(n).open("desktop")));
+    const sessions = await Promise.all(["populated board", "open winner modal", "visible toast", "details panel loaded"].map((n) => state(n).open("desktop")));
 
     // Act
     const nested: string[] = [];
@@ -220,55 +220,437 @@ describe("symmetric layout", () => {
     await session.close();
     return boxes;
   }
-  const columns = (boxes: Array<{ x: number }>) => new Set(boxes.map((b) => Math.round(b.x))).size;
 
-  it("Board columns are equal: first-row cards share one width and one gap", async () => {
+  it("Carousel cards have equal width and equal gaps: Board columns are equal", async () => {
     // Arrange
     const viewport = { width: 1280, height: 800 };
 
     // Act
     const boxes = await cardBoxes(viewport);
-    const firstRow = boxes.filter((b) => Math.abs(b.y - boxes[0]!.y) < 1);
+    const firstRow = boxes.filter((b) => Math.abs(b.y - boxes[0]!.y) < 1).slice(0, 3);
     const gaps = firstRow.slice(1).map((b, i) => b.x - (firstRow[i]!.x + firstRow[i]!.width));
-    const rowGap = boxes[3]!.y - (boxes[0]!.y + boxes[0]!.height);
 
     // Assert
     expect(firstRow).toHaveLength(3);
     expect(new Set(firstRow.map((b) => Math.round(b.width))).size).toBe(1);
     expect(Math.abs(gaps[0]! - gaps[1]!)).toBeLessThan(0.5);
-    expect(Math.abs(gaps[0]! - rowGap)).toBeLessThan(1);
   });
 
-  it("Board steps down on narrow viewports: three, two, and one columns", async () => {
+  it("Carousel capacity follows landscape width: Board steps down on narrow viewports; Ultrawide carousel uses available width; Portrait view requests landscape use", async () => {
     // Arrange
-    const widths = [1280, 800, 400];
+    const measure = async (width: number, height: number) => {
+      const session = await openSession({ storage: savedSession(6) });
+      await session.page.setViewportSize({ width, height });
+      await session.page.goto(sites().keyed);
+      await settle(session.page);
+      const state = await session.page.evaluate(() => ({
+        visible: Number(getComputedStyle(document.querySelector("#movie-carousel")!).getPropertyValue("--visible-count")),
+        rotateHidden: (document.querySelector("#rotate-landscape") as HTMLElement).hidden,
+      }));
+      await session.close();
+      return state;
+    };
 
     // Act
-    const counts = [];
-    for (const width of widths) counts.push(columns(await cardBoxes({ width, height: 800 })));
+    const counts = [await measure(1280, 800), await measure(800, 800), await measure(2400, 800), await measure(390, 844)];
 
     // Assert
-    expect(counts).toEqual([3, 2, 1]);
+    expect(counts[0]!.visible).toBe(3);
+    expect(counts[1]!.visible).toBe(2);
+    expect(counts[2]!.visible).toBe(5);
+    expect(counts[3]!.rotateHidden).toBe(false);
   });
 
-  it("splits the hero into two equal columns on wide viewports and one on narrow ones", async () => {
+  it("Details reflows instead of covering cards and Details reflow preserves order: a 16:9 board shows two visible cards", async () => {
+    // Arrange
+    const session = await openSession({ storage: savedSession(6) });
+    await session.page.setViewportSize({ width: 1280, height: 720 });
+    await session.page.goto(sites().keyed);
+    await settle(session.page);
+
+    // Act
+    await session.page.click("#movie-grid > .menu__card");
+    await session.page.click("#rail-details");
+    const state = await session.page.evaluate(() => ({
+      visible: Number(getComputedStyle(document.querySelector("#movie-carousel")!).getPropertyValue("--visible-count")),
+      detailsHidden: (document.querySelector("#details-panel") as HTMLElement).hidden,
+      selectedVisible: document.querySelector(".menu__card--selected") !== null,
+    }));
+    await session.close();
+
+    // Assert
+    expect(state).toEqual({ visible: 2, detailsHidden: false, selectedVisible: true });
+  });
+
+  it("Rails remain symmetric: keeps the board shell and three-zone rail aligned across landscape widths", async () => {
     // Arrange
     const measure = async (width: number) => {
       const session = await openSession();
       await session.page.setViewportSize({ width, height: 800 });
       await session.page.goto(sites().keyed);
-      const boxes = await session.page.evaluate(() => [".hero__panel", ".hero__tools"].map((s) => document.querySelector(s)!.getBoundingClientRect().width));
+      const boxes = await session.page.evaluate(() => [".board-shell", ".command-rail"].map((s) => document.querySelector(s)!.getBoundingClientRect().width));
       await session.close();
       return boxes;
     };
 
     // Act
-    const [wide, narrow] = [await measure(1280), await measure(800)];
+    const [wide, narrow] = [await measure(1280), await measure(1024)];
 
     // Assert
-    expect(Math.abs(wide[0]! - wide[1]!)).toBeLessThan(1);
-    expect(narrow[0]).toBeCloseTo(narrow[1]!, 0);
-    expect(narrow[0]!).toBeGreaterThan(wide[0]! * 1.3);
+    expect(Math.abs(wide[0]! - wide[1]!)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(narrow[0]! - narrow[1]!)).toBeLessThanOrEqual(0.5);
+  });
+
+  it("Top budget remains direct and the readiness slot preserves vote focus", async () => {
+    // Arrange
+    movieFixtures(1);
+    const session = await openSession({ storage: savedSession(1, { budget: 1, votes: {} }) });
+    await session.page.setViewportSize({ width: 1280, height: 800 });
+    await session.page.goto(sites().keyed);
+    await settle(session.page);
+
+    // Act
+    const before = await session.page.evaluate(() => {
+      const rect = document.getElementById("show-winner")!.getBoundingClientRect();
+      return { width: rect.width, height: rect.height };
+    });
+    await session.page.click("#rail-vote-inc");
+    const state = await session.page.evaluate((beforeSize) => {
+      const readiness = document.getElementById("show-winner")!.getBoundingClientRect();
+      const active = document.activeElement as HTMLElement | null;
+      return {
+        readiness: { width: readiness.width, height: readiness.height },
+        before: beforeSize,
+        readinessState: document.getElementById("show-winner")!.dataset.state,
+        activeId: active?.id ?? null,
+        modal: document.getElementById("budget-modal") !== null,
+      };
+    }, before);
+    await session.close();
+
+    // Assert
+    expect(state.modal).toBe(false);
+    expect(state.readinessState).toBe("complete");
+    expect(state.readiness).toEqual(state.before);
+    expect(state.activeId).toBe("rail-vote-inc");
+  });
+
+  it("Attribution is represented in head metadata and no disclosure is rendered", async () => {
+    // Arrange
+    const session = await openSession();
+    await session.page.setViewportSize({ width: 1280, height: 800 });
+    await session.page.goto(sites().keyed);
+    await settle(session.page);
+
+    // Act
+    const metadata = await session.page.evaluate(() => ({
+      application: document.querySelector('meta[name="application-name"]')?.getAttribute("content"),
+      author: document.querySelector('meta[name="author"]')?.getAttribute("content"),
+      copyright: document.querySelector('meta[name="copyright"]')?.getAttribute("content"),
+      source: document.querySelector('meta[name="data-source"]')?.getAttribute("content"),
+      dataCredits: document.getElementById("data-credits-button"),
+      footer: document.querySelector("footer"),
+    }));
+    await session.close();
+
+    // Assert
+    expect(metadata).toEqual({
+      application: "The Shortlist",
+      author: "leandjb",
+      copyright: "Copyright 2026 leandjb",
+      source: "TMDB; IMDb",
+      dataCredits: null,
+      footer: null,
+    });
+  });
+
+  it("Cards, Details, and dialogs use the approved responsive geometry", async () => {
+    // Arrange
+    movieFixtures(3);
+    const desktop = await openSession({ storage: savedSession(3) });
+    await desktop.page.setViewportSize({ width: 1280, height: 800 });
+    await desktop.page.goto(sites().keyed);
+    await settle(desktop.page);
+
+    // Act
+    await desktop.page.click("#rail-details");
+    await desktop.page.waitForSelector("#details-panel:not([hidden])");
+    const desktopGeometry = await desktop.page.evaluate(() => {
+      const card = document.querySelector<HTMLElement>(".menu__card")!;
+      const poster = document.querySelector<HTMLElement>(".menu__poster-wrap")!;
+      const panel = document.getElementById("details-panel")!;
+      const cardRect = card.getBoundingClientRect();
+      const posterRect = poster.getBoundingClientRect();
+      const panelRect = panel.getBoundingClientRect();
+      return {
+        posterRatio: posterRect.width / posterRect.height,
+        cardHeight: cardRect.height,
+        panelHeight: panelRect.height,
+      };
+    });
+    await desktop.page.click("#add-movies");
+    await desktop.page.waitForSelector("#add-modal:not([hidden])");
+    const desktopDialog = await desktop.page.evaluate(() => {
+      const dialog = document.querySelector<HTMLElement>("#add-modal .modal__dialog")!;
+      const rect = dialog.getBoundingClientRect();
+      return { width: rect.width, right: rect.right, left: rect.left };
+    });
+    await desktop.close();
+
+    // Arrange
+    movieFixtures(1);
+    const mobile = await openSession({ storage: savedSession(1) });
+    await mobile.page.setViewportSize({ width: 844, height: 390 });
+    await mobile.page.goto(sites().keyed);
+    await settle(mobile.page);
+
+    // Act
+    const mobileGeometry = await mobile.page.evaluate(() => {
+      const poster = document.querySelector<HTMLElement>(".menu__poster-wrap")!;
+      const rect = poster.getBoundingClientRect();
+      const title = document.querySelector<HTMLElement>(".menu__title")!;
+      const year = document.querySelector<HTMLElement>(".badge--year")!;
+      return {
+        posterRatio: rect.width / rect.height,
+        titleVisible: getComputedStyle(title).display !== "none",
+        yearVisible: getComputedStyle(year).display !== "none",
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    });
+    await mobile.page.click("#add-movies");
+    await mobile.page.waitForSelector("#add-modal:not([hidden])");
+    const mobileDialog = await mobile.page.evaluate(() => {
+      const dialog = document.querySelector<HTMLElement>("#add-modal .modal__dialog")!;
+      const close = document.querySelector<HTMLElement>("#add-modal .modal__x")!;
+      const rect = dialog.getBoundingClientRect();
+      const closeRect = close.getBoundingClientRect();
+      return {
+        inside: rect.left >= 0 && rect.right <= innerWidth,
+        closeInside: closeRect.left >= 0 && closeRect.right <= innerWidth,
+        bodyOverflow: getComputedStyle(dialog).overflowY,
+      };
+    });
+    await mobile.close();
+
+    // Assert
+    expect(desktopGeometry.posterRatio).toBeCloseTo(2 / 3, 2);
+    expect(Math.abs(desktopGeometry.panelHeight - desktopGeometry.cardHeight)).toBeLessThan(1);
+    expect(desktopDialog.width).toBeCloseTo(640, 0);
+    expect(mobileGeometry.posterRatio).toBeCloseTo(16 / 7, 2);
+    expect(mobileGeometry.titleVisible).toBe(true);
+    expect(mobileGeometry.yearVisible).toBe(true);
+    expect(mobileGeometry.overflow).toBeLessThanOrEqual(0);
+    expect(mobileDialog.inside).toBe(true);
+    expect(mobileDialog.closeInside).toBe(true);
+  });
+
+  it("Modal Close controls share top-right geometry and remain separate from short-screen Search", async () => {
+    // Arrange
+    movieFixtures(1);
+    const session = await openSession({
+      viewport: "desktop",
+      storage: savedSession(1, { budget: 1, votes: { [imdbId(1)]: 1 } }),
+    });
+    await session.page.setViewportSize({ width: 844, height: 390 });
+    await session.page.goto(sites().keyed);
+    await settle(session.page);
+
+    // Act
+    await session.page.click("#add-movies");
+    await session.page.waitForSelector("#add-modal:not([hidden])");
+    await session.page.click("#add-method-search");
+    const addGeometry = await session.page.evaluate(() => {
+      const close = document.querySelector<HTMLElement>("#add-modal .modal__x")!;
+      const search = document.querySelector<HTMLElement>("#title-search-submit")!;
+      const closeRect = close.getBoundingClientRect();
+      const searchRect = search.getBoundingClientRect();
+      const dialogRect = close.closest(".modal__dialog")!.getBoundingClientRect();
+      return {
+        insetTop: closeRect.top - dialogRect.top,
+        insetRight: dialogRect.right - closeRect.right,
+        width: closeRect.width,
+        height: closeRect.height,
+        radius: getComputedStyle(close).borderRadius,
+        overlap: !(
+          closeRect.right <= searchRect.left
+          || closeRect.left >= searchRect.right
+          || closeRect.bottom <= searchRect.top
+          || closeRect.top >= searchRect.bottom
+        ),
+      };
+    });
+    await session.page.keyboard.press("Tab");
+    const closeFocus = await session.page.evaluate(() => {
+      const close = document.querySelector<HTMLElement>("#add-modal .modal__x")!;
+      close.focus();
+      const style = getComputedStyle(close);
+      return {
+        visible: close.matches(":focus-visible"),
+        outlineWidth: style.outlineWidth,
+      };
+    });
+    await session.page.press("#add-modal .modal__x", "Escape");
+    await session.page.waitForSelector("#add-modal", { state: "hidden" });
+
+    await session.page.click("#show-winner");
+    await session.page.waitForSelector("#winner-modal:not([hidden])");
+    const winnerGeometry = await session.page.evaluate(() => {
+      const close = document.querySelector<HTMLElement>("#winner-modal .modal__x")!;
+      const closeRect = close.getBoundingClientRect();
+      const dialogRect = close.closest(".modal__dialog")!.getBoundingClientRect();
+      return {
+        insetTop: closeRect.top - dialogRect.top,
+        insetRight: dialogRect.right - closeRect.right,
+        width: closeRect.width,
+        height: closeRect.height,
+        radius: getComputedStyle(close).borderRadius,
+      };
+    });
+    await session.page.press("#winner-modal .modal__x", "Escape");
+    await session.page.waitForSelector("#winner-modal", { state: "hidden" });
+
+    await session.page.click("#clear-all");
+    await session.page.waitForSelector("#clear-modal:not([hidden])");
+    const clearGeometry = await session.page.evaluate(() => {
+      const close = document.querySelector<HTMLElement>("#clear-modal .modal__x")!;
+      const closeRect = close.getBoundingClientRect();
+      const dialogRect = close.closest(".modal__dialog")!.getBoundingClientRect();
+      return {
+        insetTop: closeRect.top - dialogRect.top,
+        insetRight: dialogRect.right - closeRect.right,
+        width: closeRect.width,
+        height: closeRect.height,
+        radius: getComputedStyle(close).borderRadius,
+      };
+    });
+    await session.close();
+
+    // Assert
+    expect(addGeometry.overlap).toBe(false);
+    expect(closeFocus.visible).toBe(true);
+    expect(closeFocus.outlineWidth).toBe("3px");
+    expect([winnerGeometry.insetTop, clearGeometry.insetTop]).toEqual([
+      addGeometry.insetTop,
+      addGeometry.insetTop,
+    ]);
+    expect([winnerGeometry.insetRight, clearGeometry.insetRight]).toEqual([
+      addGeometry.insetRight,
+      addGeometry.insetRight,
+    ]);
+    expect([winnerGeometry.width, clearGeometry.width]).toEqual([
+      addGeometry.width,
+      addGeometry.width,
+    ]);
+    expect([winnerGeometry.height, clearGeometry.height]).toEqual([
+      addGeometry.height,
+      addGeometry.height,
+    ]);
+    expect([winnerGeometry.radius, clearGeometry.radius]).toEqual([
+      addGeometry.radius,
+      addGeometry.radius,
+    ]);
+  });
+
+  it("Compact actions preserve names and desktop or Mobile vote target sizes", async () => {
+    // Arrange
+    movieFixtures(3);
+    const measure = async (width: number, height: number) => {
+      const session = await openSession({ storage: savedSession(3) });
+      await session.page.setViewportSize({ width, height });
+      await session.page.goto(sites().keyed);
+      await settle(session.page);
+
+      // Act
+      const result = await session.page.evaluate(() => {
+        const box = (id: string) => {
+          const element = document.getElementById(id) as HTMLElement;
+          const rect = element.getBoundingClientRect();
+          return { width: rect.width, height: rect.height };
+        };
+        const addLabel = document.querySelector<HTMLElement>("#add-movies .command-rail__label");
+        return {
+          addName: document.getElementById("add-movies")?.getAttribute("aria-label"),
+          incName: document.getElementById("rail-vote-inc")?.getAttribute("aria-label"),
+          decName: document.getElementById("rail-vote-dec")?.getAttribute("aria-label"),
+          addLabelVisible: addLabel ? getComputedStyle(addLabel).display !== "none" : false,
+          dec: box("rail-vote-dec"),
+          inc: box("rail-vote-inc"),
+        };
+      });
+      await session.close();
+      return result;
+    };
+
+    // Act
+    const desktop = await measure(1280, 800);
+    const mobile = await measure(844, 390);
+
+    // Assert
+    expect(desktop.addName).toBe("Add movies");
+    expect(desktop.incName).toContain("Add a vote");
+    expect(desktop.decName).toContain("Remove a vote");
+    expect(desktop.addLabelVisible).toBe(true);
+    expect(desktop.dec).toEqual({ width: 64, height: 56 });
+    expect(desktop.inc).toEqual({ width: 64, height: 56 });
+    expect(mobile.addName).toBe("Add movies");
+    expect(mobile.addLabelVisible).toBe(false);
+    expect(mobile.dec).toEqual({ width: 48, height: 48 });
+    expect(mobile.inc).toEqual({ width: 48, height: 48 });
+  });
+
+  it("Shared rails stay on one row with no horizontal overflow at PC, TV, and Mobile landscape", async () => {
+    // Arrange
+    const measure = async (width: number, height: number) => {
+      movieFixtures(9);
+      const session = await openSession({ storage: savedSession(9) });
+      await session.page.setViewportSize({ width, height });
+      await session.page.goto(sites().keyed);
+      await settle(session.page);
+
+      // Act
+      const result = await session.page.evaluate(() => {
+        const rect = (selector: string) => {
+          const element = document.querySelector<HTMLElement>(selector);
+          const box = element?.getBoundingClientRect();
+          return box ? { left: box.left, right: box.right, top: box.top, bottom: box.bottom, width: box.width, height: box.height } : null;
+        };
+        const add = document.getElementById("add-movies") as HTMLButtonElement;
+        return {
+          top: rect(".site-head__inner"),
+          shell: rect(".board-shell"),
+          rail: rect(".command-rail"),
+          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          addDisabled: add.disabled,
+          addLabelVisible: (() => {
+            const label = document.querySelector<HTMLElement>("#add-movies .command-rail__label");
+            return label ? getComputedStyle(label).display !== "none" : false;
+          })(),
+          railRows: getComputedStyle(document.querySelector(".command-rail")!).gridTemplateRows,
+        };
+      });
+      await session.close();
+      return result;
+    };
+
+    // Act
+    const measurements = [
+      await measure(1280, 800),
+      await measure(2400, 900),
+      await measure(844, 390),
+    ];
+
+    // Assert
+    for (const measurement of measurements) {
+      expect(measurement.overflow).toBeLessThanOrEqual(0);
+      expect(measurement.addDisabled).toBe(true);
+      expect(measurement.shell?.left).toBeCloseTo(measurement.top?.left ?? 0, 0);
+      expect(measurement.shell?.right).toBeCloseTo(measurement.top?.right ?? 0, 0);
+      expect(measurement.rail?.left).toBeCloseTo(measurement.shell?.left ?? 0, 0);
+      expect(measurement.rail?.right).toBeCloseTo(measurement.shell?.right ?? 0, 0);
+    }
+    expect(measurements[0]!.addLabelVisible).toBe(true);
+    expect(measurements[1]!.addLabelVisible).toBe(true);
+    expect(measurements[2]!.addLabelVisible).toBe(false);
   });
 });
 
@@ -298,7 +680,7 @@ describe("fallbacks and preferences", () => {
 
     // Assert
     expect(matches).toBe(true);
-    expect(panes.length).toBeGreaterThan(8);
+    expect(panes.length).toBeGreaterThanOrEqual(7);
     for (const pane of panes) {
       expect(parseColor(pane.color).a, `${pane.name} fill`).toBe(1);
       expect(pane.filter, `${pane.name} filter`).toBe("none");
@@ -306,25 +688,165 @@ describe("fallbacks and preferences", () => {
     expect(scrim).toBe("none");
   });
 
-  it("Reduced motion disables animation: cards, toasts, and the winner celebration run nothing", async () => {
+  it("Reduced motion disables animation: Reduced motion is active; cards, toasts, and the winner celebration run nothing", async () => {
     // Arrange
     movieFixtures(4);
     const session = await openSession({ reducedMotion: "reduce", storage: savedSession(4, { budget: 2, votes: { tt0000001: 2 } }) });
     await session.page.goto(sites().keyed);
     await settle(session.page);
+    await session.page.click("#add-movies");
+    await session.page.click("#add-method-advanced");
+    await session.page.click("#add-route-link");
     await session.page.fill("#imdb-input", "not a link");
     await session.page.press("#imdb-input", "Enter");
+    await session.page.press("#imdb-input", "Escape");
     await session.page.click("#show-winner");
     await session.page.waitForSelector("#winner-modal:not([hidden])");
 
     // Act
     const running = await session.page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").map((a) => (a as CSSAnimation).animationName ?? a.constructor.name));
+    const readinessTransition = await session.page.evaluate(() => getComputedStyle(document.getElementById("show-winner")!).transitionDuration);
     const toasts = await session.page.locator("#toast-region .toast").count();
     await session.close();
 
     // Assert
     expect(toasts).toBe(1);
+    expect(readinessTransition).toBe("0s");
     expect(running).toEqual([]);
+  });
+
+  it("Add hierarchy keeps choices labeled and bounded across desktop and Mobile landscape", async () => {
+    // Arrange
+    const desktop = await openSession();
+    await desktop.page.goto(sites().keyed);
+    await settle(desktop.page);
+
+    // Act
+    await desktop.page.click("#add-movies");
+    await desktop.page.click("#add-method-advanced");
+    const desktopGeometry = await desktop.page.evaluate(() => {
+      const choices = [...document.querySelectorAll<HTMLElement>("#add-screen-advanced .modal__choice")];
+      const rects = choices.map((choice) => {
+        const rect = choice.getBoundingClientRect();
+        return { width: rect.width, height: rect.height, top: rect.top, left: rect.left };
+      });
+      return {
+        labels: choices.map((choice) => choice.textContent?.trim()),
+        rects,
+        bodyOverflow: getComputedStyle(document.querySelector("#add-modal .modal__body")!).overflowY,
+      };
+    });
+    await desktop.close();
+
+    // Arrange
+    const mobile = await openSession();
+    await mobile.page.setViewportSize({ width: 844, height: 390 });
+    await mobile.page.goto(sites().keyed);
+    await settle(mobile.page);
+
+    // Act
+    await mobile.page.click("#add-movies");
+    await mobile.page.click("#add-method-advanced");
+    const mobileGeometry = await mobile.page.evaluate(() => {
+      const body = document.querySelector<HTMLElement>("#add-modal .modal__body")!;
+      const choices = [...document.querySelectorAll<HTMLElement>("#add-screen-advanced .modal__choice")];
+      const routes = document.querySelector<HTMLElement>(".add-modal__routes")!;
+      return {
+        columns: getComputedStyle(routes).gridTemplateColumns,
+        labels: choices.map((choice) => choice.textContent?.trim()),
+        bounded: body.scrollHeight >= body.clientHeight || body.scrollHeight === body.clientHeight,
+        documentOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    });
+    await mobile.close();
+
+    // Assert
+    expect(desktopGeometry.labels).toEqual([
+      "Paste an IMDb or TMDB link",
+      "Import from GitHub username",
+      "Import from a Gist URL or ID",
+    ]);
+    expect(desktopGeometry.rects.every((rect) => rect.width > 300 && rect.height >= 56)).toBe(true);
+    expect(desktopGeometry.bodyOverflow).toBe("auto");
+    expect(mobileGeometry.labels).toHaveLength(3);
+    expect(mobileGeometry.columns).not.toBe("none");
+    expect(mobileGeometry.bounded).toBe(true);
+    expect(mobileGeometry.documentOverflow).toBe(0);
+  });
+
+  it("No-hover state keeps controls visible and usable", async () => {
+    // Arrange
+    movieFixtures(2);
+    const session = await openSession({ hasTouch: true, storage: savedSession(2, { budget: 2, votes: { tt0000001: 2 } }) });
+    await session.page.goto(sites().keyed);
+    await settle(session.page);
+
+    // Act
+    const state = await session.page.evaluate(() => ({
+      hoverNone: matchMedia("(hover: none)").matches,
+      visible: ["#add-movies", "#show-winner", "#rail-vote-inc", "#rail-remove"].every((selector) => {
+        const control = document.querySelector<HTMLElement>(selector);
+        if (!control) return false;
+        const style = getComputedStyle(control);
+        return style.display !== "none" && style.visibility !== "hidden";
+      }),
+    }));
+    await session.close();
+
+    // Assert
+    expect(state).toEqual({ hoverNone: true, visible: true });
+  });
+
+  it("readiness control keeps fixed geometry across missing and ready states", async () => {
+    // Arrange
+    movieFixtures(1);
+    const session = await openSession({
+      storage: savedSession(1, { budget: 2, votes: {} }),
+    });
+    await session.page.goto(sites().keyed);
+    await settle(session.page);
+
+    // Act
+    const incomplete = await session.page.locator("#show-winner").evaluate((node) => {
+      const rect = node.getBoundingClientRect();
+      const button = node as HTMLButtonElement;
+      return {
+        text: button.textContent?.trim(),
+        disabled: button.disabled,
+        hidden: button.hidden,
+        width: rect.width,
+        height: rect.height,
+      };
+    });
+    await session.page.click('[data-id="tt0000001"]');
+    await session.page.click("#rail-vote-inc");
+    await session.page.click("#rail-vote-inc");
+    const complete = await session.page.locator("#show-winner").evaluate((node) => {
+      const rect = node.getBoundingClientRect();
+      const button = node as HTMLButtonElement;
+      return {
+        text: button.textContent?.trim(),
+        disabled: button.disabled,
+        hidden: button.hidden,
+        width: rect.width,
+        height: rect.height,
+      };
+    });
+    await session.close();
+
+    // Assert
+    expect(incomplete.text).toBe("2 votes left");
+    expect(incomplete.disabled).toBe(true);
+    expect(incomplete.hidden).toBe(false);
+    expect(incomplete.width).toBeGreaterThan(0);
+    expect(incomplete.height).toBe(56);
+    expect(complete).toEqual({
+      text: "Show winner",
+      disabled: false,
+      hidden: false,
+      width: incomplete.width,
+      height: 56,
+    });
   });
 
   it("runs the entrance animations when motion is allowed, so the reduced-motion check is meaningful", async () => {

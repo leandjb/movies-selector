@@ -1,11 +1,6 @@
-import { tmdbPageUrl } from "../lib/metadata/tmdb";
-import { imdbTitleUrl } from "../lib/links";
 import { POSTER_FALLBACK } from "../lib/poster";
 import type { Movie } from "../lib/types";
-import { isVotable } from "../lib/votes";
 import { el } from "./dom";
-
-const ORBIT = 2 * Math.PI * 15.5;
 
 export interface CardContext {
   rank: number;
@@ -17,8 +12,6 @@ export interface CardContext {
 }
 
 export const detailsUrl = (baseUrl: string, id: string): string => `${baseUrl}movie/?id=${encodeURIComponent(id)}`;
-const labelOf = (m: Movie): string => m.title || m.id;
-
 function setPoster(doc: Document, wrap: HTMLElement, movie: Movie): void {
   if (movie.status === "loading") {
     if (!wrap.querySelector(".menu__poster-skeleton")) {
@@ -58,13 +51,10 @@ export function createCard(doc: Document, movie: Movie, ctx: CardContext): HTMLE
 /** Updates a card in place from a movie and its vote context, leaving unchanged nodes untouched. */
 export function fillCard(doc: Document, li: HTMLElement, movie: Movie, ctx: CardContext): void {
   const q = <T extends HTMLElement>(sel: string) => li.querySelector<T>(sel)!;
-  const label = labelOf(movie);
   li.dataset.id = movie.id;
-
-  const remove = q<HTMLButtonElement>(".menu__remove");
-  remove.dataset.remove = movie.id;
-  remove.setAttribute("aria-label", `Remove ${label} from the shortlist`);
-  q(".menu__rank").textContent = String(ctx.rank);
+  li.dataset.votes = String(ctx.votes);
+  li.setAttribute("role", "option");
+  li.tabIndex = 0;
 
   setPoster(doc, q(".menu__poster-wrap"), movie);
   q(".menu__title").textContent =
@@ -77,30 +67,4 @@ export function fillCard(doc: Document, li: HTMLElement, movie: Movie, ctx: Card
   if (showScore) {
     score.replaceChildren(el(doc, "span", "sr-only", "TMDB score "), doc.createTextNode(movie.rating!.toFixed(1)));
   }
-
-  const imdb = q<HTMLAnchorElement>(".badge--imdb");
-  imdb.href = imdbTitleUrl(movie.id);
-  imdb.setAttribute("aria-label", `${label} on IMDb`);
-  const tmdb = q<HTMLAnchorElement>(".badge--tmdb");
-  const showTmdb = movie.source === "tmdb" && movie.tmdbId !== undefined && movie.mediaType !== undefined;
-  tmdb.hidden = !showTmdb;
-  if (showTmdb) {
-    tmdb.href = tmdbPageUrl(movie.mediaType!, movie.tmdbId!);
-    tmdb.setAttribute("aria-label", `${label} on TMDB`);
-  }
-  const details = q<HTMLAnchorElement>(".badge--details");
-  details.href = detailsUrl(ctx.baseUrl, movie.id);
-  details.setAttribute("aria-label", `Details for ${label}`);
-
-  const votable = isVotable(movie);
-  const dec = q<HTMLButtonElement>(".vote__btn--dec");
-  const inc = q<HTMLButtonElement>(".vote__btn--inc");
-  dec.dataset.vote = movie.id;
-  inc.dataset.vote = movie.id;
-  dec.setAttribute("aria-label", `Remove a vote from ${label}`);
-  inc.setAttribute("aria-label", `Add a vote to ${label}`);
-  dec.disabled = !(votable && ctx.votes > 0);
-  inc.disabled = !(votable && ctx.canAddVote);
-  q(".vote__score").textContent = String(ctx.votes);
-  q(".counter__arc").setAttribute("stroke-dasharray", `${(ctx.share * ORBIT).toFixed(1)} ${ORBIT.toFixed(1)}`);
 }

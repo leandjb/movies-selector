@@ -1,7 +1,7 @@
 import type { Page } from "playwright";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { imdbId, imdbLink, textGist, world } from "../support/world";
-import { closeBrowser, movieFixtures, openSession, settle, sites, type Session } from "./support";
+import { closeBrowser, movieFixtures, openSession, savedSession, settle, sites, type Session } from "./support";
 
 beforeEach(() => world.reset());
 afterAll(closeBrowser);
@@ -29,25 +29,839 @@ async function boardPage(storage: Record<string, string> = {}): Promise<Session>
 }
 
 describe("keyboard operation", () => {
-  it("Keyboard-only voting and reveal: add, vote, reveal, Escape, and focus returns to the reveal control", async () => {
+  it("The first visit renders: seed metadata is still loading and a seed card fails while ready cards remain D-pad operable with Enter Details and focus return", async () => {
+    // Arrange
+    world.tmdb.set("tt0120915", { tmdbId: 1893, mediaType: "movie", title: "Episode I", year: 1999 });
+    world.tmdb.set("tt0121765", { status: 500 });
+    world.imdb.set("tt0121765", { status: 500 });
+    world.tmdb.set("tt0121766", { tmdbId: 1895, mediaType: "movie", title: "Episode III", year: 2005 });
+    const session = await openSession({ seed: true, hold: ["tt0121766"] });
+    await session.page.goto(sites().keyed);
+
+    // Act
+    await session.page.waitForSelector('[data-id="tt0120915"]');
+    await session.page.waitForSelector('[data-id="tt0120915"] .menu__title:has-text("Episode I")');
+    await session.page.waitForSelector('[data-id="tt0121765"] .menu__title:has-text("Unavailable")');
+    const loadingBeforeRelease = await session.page.locator('[data-id="tt0121766"] .menu__poster-skeleton').count();
+    await session.page.locator('[data-id="tt0120915"]').press("Enter");
+    await session.page.waitForSelector("#details-panel:not([hidden])");
+    const firstTitle = await session.page.textContent("#details-panel-title");
+    await session.page.keyboard.press("Escape");
+    await session.page.waitForSelector("#details-panel", { state: "hidden" });
+    const returnedCard = await session.page.evaluate(() => document.activeElement?.getAttribute("data-id"));
+    await session.page.keyboard.press("ArrowRight");
+    const failedCard = await session.page.evaluate(() => document.activeElement?.getAttribute("data-id"));
+    session.release();
+    await session.page.waitForSelector('[data-id="tt0121766"] .menu__title:has-text("Episode III")');
+    await session.close();
+
+    // Assert
+    expect(loadingBeforeRelease).toBe(1);
+    expect(firstTitle).toBe("Episode I");
+    expect(returnedCard).toBe("tt0120915");
+    expect(failedCard).toBe("tt0121765");
+  });
+
+  it("Add main and Advanced choices move with arrows before Enter activation", async () => {
+    // Arrange
+    const session = await boardPage();
+
+    // Act
+    await tabTo(session.page, "#add-movies");
+    await session.page.keyboard.press("Enter");
+    await session.page.waitForSelector("#add-modal:not([hidden])");
+    await tabTo(session.page, "#add-method-search");
+    const mainStart = await active(session.page);
+    await session.page.keyboard.press("ArrowDown");
+    const mainDown = await active(session.page);
+    const visibleFocus = await session.page.evaluate(() =>
+      document.activeElement?.matches(":focus-visible") ?? false);
+    const screenAfterArrow = await session.page.locator("#add-modal").getAttribute("data-screen");
+    await session.page.keyboard.press("Enter");
+    const firstRoute = await active(session.page);
+    await session.page.keyboard.press("ArrowDown");
+    const secondRoute = await active(session.page);
+    await session.page.keyboard.press("ArrowDown");
+    const lastRoute = await active(session.page);
+    await session.page.keyboard.press("ArrowDown");
+    const clampedRoute = await active(session.page);
+    await session.page.evaluate(() => {
+      document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", {
+        key: "Back",
+        bubbles: true,
+        cancelable: true,
+      }));
+    });
+    const backChoice = await active(session.page);
+    await session.page.keyboard.press("Escape");
+    const returned = await active(session.page);
+    await session.close();
+
+    // Assert
+    expect(mainStart).toBe("button#add-method-search");
+    expect(mainDown).toBe("button#add-method-advanced");
+    expect(visibleFocus).toBe(true);
+    expect(screenAfterArrow).toBe("MAIN");
+    expect(firstRoute).toBe("button#add-route-link");
+    expect(secondRoute).toBe("button#add-route-username");
+    expect(lastRoute).toBe("button#add-route-gist");
+    expect(clampedRoute).toBe("button#add-route-gist");
+    expect(backChoice).toBe("button#add-method-advanced");
+    expect(returned).toBe("button#add-movies");
+  });
+
+  it("Details Enter entry can escape Watch and About lower boundaries to Source", async () => {
+    // Arrange
+    movieFixtures(1);
+    world.providers.set("movie-1001", {
+      CO: {
+        flatrate: [{ provider_id: 8, provider_name: "Netflix" }],
+        rent: [],
+      },
+    });
+    const results = [];
+
+    // Act
+    for (const viewport of [
+      { name: "desktop", width: 1280, height: 800 },
+      { name: "mobile-landscape", width: 844, height: 390 },
+    ]) {
+      const session = await openSession({ storage: savedSession(1) });
+      await session.page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await session.page.goto(sites().keyed);
+      await settle(session.page);
+      await session.page.locator('[data-id="tt0000001"]').press("Enter");
+      await session.page.waitForSelector("#details-panel:not([hidden])");
+      await session.page.waitForSelector(".provider-chip");
+      const enteredAt = await active(session.page);
+      await session.page.keyboard.press("ArrowDown");
+      await session.page.keyboard.press("ArrowDown");
+      await session.page.keyboard.press("ArrowDown");
+      await session.page.keyboard.press("ArrowDown");
+      const watchSource = await active(session.page);
+      await session.page.keyboard.press("ArrowUp");
+      const watchReturn = await active(session.page);
+      await session.page.keyboard.press("Escape");
+      await session.page.keyboard.press("ArrowRight");
+      await session.page.keyboard.press("ArrowDown");
+      const boardBefore = await session.page.evaluate(() => window.scrollY);
+      await session.page.locator("#details-about-panel").evaluate((element) => {
+        for (const control of element.querySelectorAll<HTMLElement>("button, a[href], [role='button']")) {
+          control.hidden = true;
+        }
+        element.scrollTop = element.scrollHeight;
+      });
+      await session.page.keyboard.press("ArrowDown");
+      const aboutSource = await active(session.page);
+      const visibleFocus = await session.page.evaluate(() =>
+        document.activeElement?.matches(":focus-visible") ?? false);
+      const openState = await session.page.locator("#details-panel").isVisible();
+      const boardAfter = await session.page.evaluate(() => window.scrollY);
+      await session.page.keyboard.press("Escape");
+      const tabAfterSourceEscape = await active(session.page);
+      const openAfterAscent = await session.page.locator("#details-panel").isVisible();
+      await session.page.keyboard.press("Escape");
+      const closed = await session.page.locator("#details-panel").isHidden();
+      const returned = await active(session.page);
+      results.push({
+        viewport: viewport.name,
+        enteredAt,
+        watchSource,
+        watchReturn,
+        aboutSource,
+        visibleFocus,
+        openState,
+        boardBefore,
+        boardAfter,
+        tabAfterSourceEscape,
+        openAfterAscent,
+        closed,
+        returned,
+      });
+      await session.close();
+    }
+
+    // Assert
+    for (const result of results) {
+      expect(result).toEqual({
+        viewport: result.viewport,
+        enteredAt: "button#details-tab-watch",
+        watchSource: "a#details-panel-source",
+        watchReturn: "a",
+        aboutSource: "a#details-panel-source",
+        visibleFocus: true,
+        openState: true,
+        boardBefore: result.boardBefore,
+        boardAfter: result.boardBefore,
+        tabAfterSourceEscape: "button#details-tab-about",
+        openAfterAscent: true,
+        closed: true,
+        returned: "li",
+      });
+    }
+  });
+
+  it("Details tab, scroll, country, provider, Close, and stale-selection paths are D-pad equivalent", async () => {
+    // Arrange
+    movieFixtures(2);
+    world.providers.set("movie-1001", {
+      CO: {
+        flatrate: [{ provider_id: 8, provider_name: "Netflix" }],
+        rent: [{ provider_id: 2, provider_name: "Apple TV" }],
+      },
+    });
+    const session = await boardPage(savedSession(2));
+
+    // Act
+    await session.page.locator('[data-id="tt0000001"]').press("Enter");
+    await session.page.waitForSelector("#details-panel:not([hidden])");
+    await session.page.click("#details-tab-about");
+    await session.page.locator("#details-tab-about").press("ArrowRight");
+    const linksCount = await session.page.locator("#details-tab-links, #details-links-panel").count();
+    const tabCount = await session.page.locator('[role="tab"]').count();
+    const sourceState = await session.page.evaluate(() => {
+      const source = document.getElementById("details-panel-source") as HTMLAnchorElement | null;
+      return {
+        hidden: source?.hidden,
+        target: source?.target,
+        rel: source?.rel,
+        outsideTablist: source?.closest("[role='tablist']") === null,
+      };
+    });
+    await session.page.locator("#details-tab-watch").press("ArrowLeft");
+    const aboutVisible = await session.page.locator("#details-about-panel").isVisible();
+    const geometry = await session.page.evaluate(() => {
+      const panel = document.getElementById("details-panel") as HTMLElement;
+      const head = document.querySelector(".details-panel__head") as HTMLElement;
+      const tabs = document.querySelector(".details-panel__tabs") as HTMLElement;
+      const body = document.querySelector("#details-about-panel") as HTMLElement;
+      const close = document.getElementById("details-close") as HTMLElement;
+      const source = document.getElementById("details-panel-source") as HTMLElement;
+      const before = {
+        head: head.getBoundingClientRect().top,
+        tabs: tabs.getBoundingClientRect().top,
+        close: close.getBoundingClientRect().top,
+        source: source.getBoundingClientRect().top,
+      };
+      body.scrollTop = body.scrollHeight;
+      return {
+        before,
+        after: {
+          head: head.getBoundingClientRect().top,
+          tabs: tabs.getBoundingClientRect().top,
+          close: close.getBoundingClientRect().top,
+          source: source.getBoundingClientRect().top,
+        },
+        scrollable: body.scrollHeight > body.clientHeight,
+        overflow: getComputedStyle(body).overflowY,
+        panelOverflow: getComputedStyle(panel).overflow,
+      };
+    });
+    await session.page.click("#details-tab-watch");
+    const watchGeometryBefore = await session.page.evaluate(() => {
+      const panel = document.getElementById("details-panel")!;
+      const body = document.getElementById("details-watch-panel")!;
+      return {
+        panelHeight: panel.getBoundingClientRect().height,
+        bodyHeight: body.getBoundingClientRect().height,
+      };
+    });
+    await session.page.click("#country-control");
+    const popoverGeometry = await session.page.evaluate(() => {
+      const panel = document.getElementById("details-panel")!.getBoundingClientRect();
+      const body = document.getElementById("details-watch-panel")!.getBoundingClientRect();
+      const popover = document.getElementById("country-selector")!.getBoundingClientRect();
+      return {
+        panel: { top: panel.top, right: panel.right, bottom: panel.bottom, left: panel.left },
+        body: { top: body.top, right: body.right, bottom: body.bottom, left: body.left },
+        popover: { top: popover.top, right: popover.right, bottom: popover.bottom, left: popover.left },
+        panelHeight: panel.height,
+        bodyHeight: body.height,
+      };
+    });
+    await session.page.keyboard.press("Escape");
+    const cancelFocus = await active(session.page);
+    await session.page.click("#country-control");
+    await session.page.keyboard.press("ArrowDown");
+    await session.page.keyboard.press("Enter");
+    await session.page.waitForFunction(() => document.activeElement?.id === "country-control");
+    const applyFocus = await active(session.page);
+    await session.page.locator('[data-id="tt0000002"]').click();
+    await session.page.waitForFunction(() => {
+      const title = document.getElementById("details-panel-title")?.textContent?.trim();
+      return title !== null && title !== undefined && title !== "" && title !== "Movie 1";
+    });
+    await session.page.keyboard.press("Escape");
+    await session.page.waitForSelector("#details-panel", { state: "hidden" });
+    const returned = await active(session.page);
+    await session.close();
+
+    // Assert
+    expect(linksCount).toBe(0);
+    expect(tabCount).toBe(2);
+    expect(sourceState).toEqual({
+      hidden: false,
+      target: "_blank",
+      rel: "noopener noreferrer",
+      outsideTablist: true,
+    });
+    expect(aboutVisible).toBe(true);
+    expect(geometry.before).toEqual(geometry.after);
+    expect(geometry.overflow).toBe("auto");
+    expect(geometry.panelOverflow).toBe("hidden");
+    expect(popoverGeometry.popover.left).toBeGreaterThanOrEqual(popoverGeometry.panel.left);
+    expect(popoverGeometry.popover.right).toBeLessThanOrEqual(popoverGeometry.panel.right);
+    expect(popoverGeometry.popover.top).toBeGreaterThanOrEqual(popoverGeometry.body.top);
+    expect(popoverGeometry.popover.bottom).toBeLessThanOrEqual(popoverGeometry.panel.bottom);
+    expect(popoverGeometry.panelHeight).toBe(watchGeometryBefore.panelHeight);
+    expect(popoverGeometry.bodyHeight).toBe(watchGeometryBefore.bodyHeight);
+    expect(cancelFocus).toBe("button#country-control");
+    expect(applyFocus).toBe("button#country-control");
+    expect(returned).toBe("li");
+  });
+
+  it("Details body Back consumes one level and country popover Back stays higher priority", async () => {
+    // Arrange
+    movieFixtures(1);
+    world.providers.set("movie-1001", {
+      CO: {
+        flatrate: [{ provider_id: 8, provider_name: "Netflix" }],
+        rent: [{ provider_id: 2, provider_name: "Apple TV" }],
+      },
+    });
+    const session = await boardPage(savedSession(1));
+
+    // Act
+    await session.page.locator('[data-id="tt0000001"]').press("Enter");
+    await session.page.waitForSelector("#details-panel:not([hidden])");
+    await session.page.locator("#details-tab-watch").press("ArrowDown");
+    const bodyAfterDown = await session.page.evaluate(() => document.activeElement?.id);
+    await session.page.locator("#details-watch-panel").press("ArrowLeft");
+    const tabAfterLeft = await session.page.evaluate(() => document.activeElement?.id);
+    await session.page.locator("#details-tab-watch").press("ArrowDown");
+    await session.page.locator("#details-watch-panel").press("Escape");
+    const tabAfterBack = await session.page.evaluate(() => document.activeElement?.id);
+    const openAfterBack = await session.page.locator("#details-panel").isVisible();
+    await session.page.click("#country-control");
+    await session.page.keyboard.press("Escape");
+    const countryCancelled = await session.page.evaluate(() => ({
+      panelHidden: (document.getElementById("details-panel") as HTMLElement).hidden,
+      countryExpanded: document.getElementById("country-control")?.getAttribute("aria-expanded"),
+      activeId: (document.activeElement as HTMLElement | null)?.id,
+    }));
+
+    // Assert
+    expect(bodyAfterDown).toBe("details-watch-panel");
+    expect(tabAfterLeft).toBe("details-tab-watch");
+    expect(tabAfterBack).toBe("details-tab-watch");
+    expect(openAfterBack).toBe(true);
+    expect(countryCancelled).toEqual({
+      panelHidden: false,
+      countryExpanded: "false",
+      activeId: "country-control",
+    });
+    await session.close();
+  });
+
+  it("Watch and About controls traverse in order and About keeps board scrolling unchanged", async () => {
+    // Arrange
+    movieFixtures(1);
+    world.providers.set("movie-1001", {
+      CO: {
+        flatrate: [{ provider_id: 8, provider_name: "Netflix" }],
+        rent: [{ provider_id: 2, provider_name: "Apple TV" }],
+      },
+    });
+    const session = await boardPage(savedSession(1));
+
+    // Act
+    await session.page.locator('[data-id="tt0000001"]').press("Enter");
+    await session.page.waitForSelector("#details-panel:not([hidden])");
+    await session.page.waitForSelector(".provider-chip");
+    await session.page.locator("#details-tab-watch").press("ArrowDown");
+    await session.page.locator("#details-watch-panel").press("ArrowDown");
+    const watchControl = await active(session.page);
+    await session.page.keyboard.press("ArrowDown");
+    const firstProvider = await session.page.evaluate(() => {
+      const active = document.activeElement as HTMLElement | null;
+      return { id: active?.id, text: active?.textContent?.trim(), className: active?.className };
+    });
+    await session.page.keyboard.press("ArrowDown");
+    const secondProvider = await session.page.evaluate(() => {
+      const active = document.activeElement as HTMLElement | null;
+      return { id: active?.id, text: active?.textContent?.trim(), className: active?.className };
+    });
+    await session.page.keyboard.press("Escape");
+    const tabAfterControlEscape = await active(session.page);
+    await session.page.keyboard.press("ArrowRight");
+    await session.page.keyboard.press("ArrowDown");
+    const aboutTop = await session.page.evaluate(() => {
+      const body = document.getElementById("details-about-panel") as HTMLElement;
+      const boardBefore = window.scrollY;
+      body.scrollTop = 0;
+      body.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true, cancelable: true }));
+      return { activeId: (document.activeElement as HTMLElement | null)?.id, boardAfter: window.scrollY, boardBefore };
+    });
+    await session.page.keyboard.press("ArrowRight");
+    await session.page.keyboard.press("ArrowDown");
+    await session.page.keyboard.press("ArrowDown");
+    const sourceControl = await session.page.evaluate(() => {
+      const active = document.activeElement as HTMLElement | null;
+      const source = document.getElementById("details-panel-source") as HTMLAnchorElement | null;
+      return {
+        activeId: active?.id,
+        sourceId: source?.id,
+        text: source?.textContent?.trim(),
+        outsideTablist: source?.closest("[role='tablist']") === null,
+      };
+    });
+    await session.page.keyboard.press("Escape");
+    const tabAfterSourceEscape = await active(session.page);
+    await session.page.keyboard.press("Escape");
+    await session.page.waitForSelector("#details-panel", { state: "hidden" });
+    const returnedCard = await active(session.page);
+    await session.close();
+
+    // Assert
+    expect(watchControl).toBe("button#country-control");
+    expect(firstProvider).toEqual({ id: "", text: "Netflix", className: "provider-chip" });
+    expect(secondProvider).toEqual({ id: "", text: "Apple TV", className: "provider-chip" });
+    expect(tabAfterControlEscape).toBe("button#details-tab-watch");
+    expect(aboutTop).toEqual({ activeId: "details-tab-about", boardAfter: 0, boardBefore: 0 });
+    expect(sourceControl).toEqual({
+      activeId: "country-control",
+      sourceId: "details-panel-source",
+      text: "Open on TMDB",
+      outsideTablist: true,
+    });
+    expect(tabAfterSourceEscape).toBe("button#details-tab-watch");
+    expect(returnedCard).toBe("li");
+  });
+
+  it("Country list navigation: panel tabs, country selection, provider chips, and Back are keyboard operable", async () => {
+    // Arrange
+    movieFixtures(1);
+    world.providers.set("movie-1001", {
+      CO: {
+        flatrate: [{ provider_id: 8, provider_name: "Netflix", logo_path: "/netflix.jpg" }],
+        rent: [{ provider_id: 2, provider_name: "Apple TV", logo_path: "/apple.jpg" }],
+      },
+      AR: {
+        flatrate: [{ provider_id: 8, provider_name: "Netflix" }],
+        rent: [],
+      },
+    });
+    const session = await boardPage(savedSession(1));
+
+    // Act
+    await session.page.locator('[data-id="tt0000001"]').press("Enter");
+    await session.page.waitForSelector("#details-panel:not([hidden])");
+    const tabFocus = await active(session.page);
+    await session.page.click("#details-tab-about");
+    const aboutVisible = await session.page.locator("#details-about-panel").isVisible();
+    await session.page.click("#details-tab-watch");
+    await session.page.click("#country-control");
+    const selectorState = await session.page.evaluate(() => {
+      const root = document.getElementById("country-selector") as HTMLElement | null;
+      const control = document.getElementById("country-control") as HTMLButtonElement | null;
+      return { hidden: root?.hidden ?? null, expanded: control?.getAttribute("aria-expanded") };
+    });
+    await session.page.keyboard.press("ArrowDown");
+    await session.page.keyboard.press("Enter");
+    await session.page.waitForFunction(() => document.getElementById("country-control")?.textContent !== "");
+    await session.page.keyboard.press("Escape");
+    await session.page.keyboard.press("Escape");
+    await session.page.waitForSelector("#details-panel", { state: "hidden" });
+    const returned = await active(session.page);
+    const providerImageCount = await session.page.locator(".provider-chip img").count();
+    await session.close();
+
+    // Assert
+    expect(tabFocus).toBe("button#details-tab-watch");
+    expect(aboutVisible).toBe(true);
+    expect(selectorState).toEqual({ hidden: false, expanded: "true" });
+    expect(returned).toBe("li");
+    expect(providerImageCount).toBe(0);
+  });
+
+  it("Spain and Russia country labels stay visible and D-pad confirmation returns focus", async () => {
+    // Arrange
+    movieFixtures(1);
+    world.regions.set("regions", {
+      results: [
+        { iso_3166_1: "CO", english_name: "Colombia" },
+        { iso_3166_1: "ES", english_name: "Spain" },
+        { iso_3166_1: "RU", english_name: "Russia" },
+      ],
+    });
+    world.providers.set("movie-1001", {
+      ES: {
+        flatrate: [{ provider_id: 8, provider_name: "Netflix" }],
+        rent: [],
+      },
+      RU: {
+        flatrate: [],
+        rent: [{ provider_id: 2, provider_name: "Apple TV" }],
+      },
+    });
+    const session = await boardPage(savedSession(1));
+
+    // Act
+    await session.page.locator('[data-id="tt0000001"]').press("Enter");
+    await session.page.waitForSelector("#details-panel:not([hidden])");
+    await session.page.click("#country-control");
+    await session.page.keyboard.press("ArrowDown");
+    await session.page.keyboard.press("Enter");
+    await session.page.waitForFunction(() => document.getElementById("country-control")?.textContent === "Russia (RU)");
+    await session.page.waitForFunction(() => (document.activeElement as HTMLElement | null)?.id === "country-control");
+    await session.page.waitForFunction(() => (document.getElementById("country-selector") as HTMLElement | null)?.hidden === true);
+    const russia = await session.page.evaluate(() => ({
+      control: document.getElementById("country-control")?.textContent,
+      activeId: (document.activeElement as HTMLElement | null)?.id,
+      hidden: (document.getElementById("country-selector") as HTMLElement | null)?.hidden,
+      live: document.getElementById("watch-status")?.textContent,
+    }));
+    await session.page.click("#country-control");
+    await session.page.keyboard.press("ArrowDown");
+    await session.page.keyboard.press("Enter");
+    await session.page.waitForFunction(() => document.getElementById("country-control")?.textContent === "Spain (ES)");
+    await session.page.waitForFunction(() => (document.activeElement as HTMLElement | null)?.id === "country-control");
+    await session.page.waitForFunction(() => (document.getElementById("country-selector") as HTMLElement | null)?.hidden === true);
+    const spain = await session.page.evaluate(() => ({
+      control: document.getElementById("country-control")?.textContent,
+      activeId: (document.activeElement as HTMLElement | null)?.id,
+      hidden: (document.getElementById("country-selector") as HTMLElement | null)?.hidden,
+    }));
+    await session.close();
+
+    // Assert
+    expect(russia.control).toBe("Russia (RU)");
+    expect(russia.activeId).toBe("country-control");
+    expect(russia.hidden).toBe(true);
+    expect(russia.live).toContain("Russia (RU)");
+    expect(spain.control).toBe("Spain (ES)");
+    expect(spain.activeId).toBe("country-control");
+    expect(spain.hidden).toBe(true);
+  });
+  it("Loading state is announced; Result count is announced; Search request fails; Title search shows loading, results, no-results, and failure states", async () => {
+    // Arrange
+    const candidate = { tmdbId: 949, mediaType: "movie" as const, title: "Heat", year: 1995, rating: 8.7 };
+    world.search.set("Heat", [candidate]);
+    const resultsSession = await boardPage();
+
+    // Act
+    await tabTo(resultsSession.page, "#add-movies");
+    await resultsSession.page.keyboard.press("Enter");
+    await tabTo(resultsSession.page, "#add-method-search");
+    await resultsSession.page.keyboard.press("Enter");
+    await resultsSession.page.fill("#title-search-input", "Heat");
+    await resultsSession.page.press("#title-search-input", "Enter");
+    await resultsSession.page.waitForSelector(".title-search__result");
+    const resultStatus = await resultsSession.page.textContent("#title-search-status");
+    await resultsSession.close();
+
+    world.reset();
+    const emptySession = await boardPage();
+    await tabTo(emptySession.page, "#add-movies");
+    await emptySession.page.keyboard.press("Enter");
+    await tabTo(emptySession.page, "#add-method-search");
+    await emptySession.page.keyboard.press("Enter");
+    await emptySession.page.fill("#title-search-input", "Nobody");
+    await emptySession.page.press("#title-search-input", "Enter");
+    await emptySession.page.waitForSelector("#title-search-status");
+    await emptySession.page.waitForFunction(() => document.getElementById("title-search-status")?.textContent === "No movies found. Try another name.");
+    const emptyStatus = await emptySession.page.textContent("#title-search-status");
+    await emptySession.close();
+
+    world.reset();
+    world.search.set("Heat", { status: 500 });
+    const failureSession = await boardPage();
+    await tabTo(failureSession.page, "#add-movies");
+    await failureSession.page.keyboard.press("Enter");
+    await tabTo(failureSession.page, "#add-method-search");
+    await failureSession.page.keyboard.press("Enter");
+    await failureSession.page.fill("#title-search-input", "Heat");
+    await failureSession.page.press("#title-search-input", "Enter");
+    await failureSession.page.waitForFunction(() => document.getElementById("title-search-status")?.textContent === "Search did not load. Try again.");
+    const failureStatus = await failureSession.page.textContent("#title-search-status");
+    await failureSession.close();
+
+    const loadingSession = await openSession({ hold: ["search/multi"] });
+    await loadingSession.page.goto(sites().keyed);
+    await settle(loadingSession.page);
+    await tabTo(loadingSession.page, "#add-movies");
+    await loadingSession.page.keyboard.press("Enter");
+    await tabTo(loadingSession.page, "#add-method-search");
+    await loadingSession.page.keyboard.press("Enter");
+    await loadingSession.page.fill("#title-search-input", "Heat");
+    await loadingSession.page.press("#title-search-input", "Enter");
+    await loadingSession.page.waitForFunction(() => document.getElementById("title-search-status")?.textContent === "Searching…");
+    const loadingStatus = await loadingSession.page.textContent("#title-search-status");
+    loadingSession.release();
+    await loadingSession.close();
+
+    // Assert
+    expect(resultStatus).toBe("1 result found.");
+    expect(emptyStatus).toBe("No movies found. Try another name.");
+    expect(failureStatus).toBe("Search did not load. Try again.");
+    expect(loadingStatus).toBe("Searching…");
+  });
+
+  it("Title search rows, Back, Escape, Enter, Tab, and Add close are keyboard operable", async () => {
+    // Arrange
+    const first = { tmdbId: 949, mediaType: "movie" as const, title: "Heat", year: 1995, rating: 8.7 };
+    const second = { tmdbId: 1396, mediaType: "tv" as const, title: "Breaking Bad", year: 2008, rating: 9.1 };
+    world.search.set("Heat", [first, second]);
+    world.tmdb.set("tt0113277", first);
+    const session = await boardPage();
+
+    // Act
+    await tabTo(session.page, "#add-movies");
+    await session.page.keyboard.press("Enter");
+    await tabTo(session.page, "#add-method-search");
+    await session.page.keyboard.press("Enter");
+    await session.page.fill("#title-search-input", "Heat");
+    await session.page.keyboard.press("Enter");
+    await session.page.waitForSelector(".title-search__result");
+    const results = session.page.locator(".title-search__result");
+    await results.nth(0).press("ArrowDown");
+    const downSecond = await session.page.evaluate(() => document.activeElement?.textContent?.trim());
+    await session.page.keyboard.press("Tab");
+    const tabClose = await active(session.page);
+    await session.page.locator("#title-search-submit").press("ArrowUp");
+    const upSecond = await session.page.evaluate(() => document.activeElement?.textContent?.trim());
+    await results.nth(1).press("ArrowDown");
+    const downSubmit = await active(session.page);
+    await session.page.keyboard.press("Escape");
+    const escapeTrigger = await active(session.page);
+    const visibleFocus = await session.page.evaluate(() => document.activeElement?.matches(":focus-visible") ?? false);
+    const remainingAfterEscape = await results.count();
+
+    await tabTo(session.page, "#add-movies");
+    await session.page.keyboard.press("Enter");
+    await tabTo(session.page, "#add-method-search");
+    await session.page.keyboard.press("Enter");
+    await session.page.fill("#title-search-input", "Heat");
+    await session.page.keyboard.press("Enter");
+    await session.page.waitForSelector(".title-search__result");
+    await results.nth(1).evaluate((element) => {
+      element.dispatchEvent(new KeyboardEvent("keydown", { key: "Back", bubbles: true, cancelable: true }));
+    });
+    const backChoice = await active(session.page);
+    const remainingAfterBack = await results.count();
+
+    await session.page.keyboard.press("Escape");
+    await session.page.waitForSelector("#add-modal", { state: "hidden" });
+    await tabTo(session.page, "#add-movies");
+    await session.page.keyboard.press("Enter");
+    await tabTo(session.page, "#add-method-search");
+    await session.page.keyboard.press("Enter");
+    await session.page.fill("#title-search-input", "Heat");
+    await session.page.keyboard.press("Enter");
+    await session.page.waitForSelector(".title-search__result");
+    await results.nth(0).press("Enter");
+    await session.page.waitForSelector("#add-modal", { state: "hidden" });
+    const addedCardFocus = await active(session.page);
+
+    await tabTo(session.page, "#add-movies");
+    await session.page.keyboard.press("Enter");
+    await session.page.waitForSelector("#add-modal:not([hidden])");
+    await session.page.keyboard.press("Escape");
+    await session.page.waitForSelector("#add-modal", { state: "hidden" });
+    const addTriggerFocus = await active(session.page);
+    await session.close();
+
+    // Assert
+    expect(downSecond).toContain("Breaking Bad");
+    expect(tabClose).toBe("button");
+    expect(upSecond).toContain("Breaking Bad");
+    expect(downSubmit).toBe("button#title-search-submit");
+    expect(escapeTrigger).toBe("button#add-movies");
+    expect(visibleFocus).toBe(true);
+    expect(remainingAfterEscape).toBe(0);
+    expect(backChoice).toBe("button#add-method-search");
+    expect(remainingAfterBack).toBe(0);
+    expect(addedCardFocus).toBe("li");
+    expect(addTriggerFocus).toBe("button#add-movies");
+  });
+
+  it("Search duplicate is reported; Build has no TMDB key; Title search avoids duplicate and keyless card adds", async () => {
+    // Arrange
+    const candidate = { tmdbId: 949, mediaType: "movie" as const, title: "Heat", year: 1995, rating: 8.7 };
+    world.search.set("Heat", [candidate]);
+    world.tmdb.set("tt0113277", candidate);
+    const duplicateSession = await boardPage({
+      "shortlistBoard.v1": JSON.stringify([{ id: "tt0113277", title: "Heat", year: 1995, rating: 8.7, posterUrl: null, status: "ready", source: "tmdb", tmdbId: 949, mediaType: "movie" }]),
+    });
+
+    // Act
+    await tabTo(duplicateSession.page, "#add-movies");
+    await duplicateSession.page.keyboard.press("Enter");
+    await tabTo(duplicateSession.page, "#add-method-search");
+    await duplicateSession.page.keyboard.press("Enter");
+    await duplicateSession.page.fill("#title-search-input", "Heat");
+    await duplicateSession.page.press("#title-search-input", "Enter");
+    await duplicateSession.page.waitForSelector(".title-search__result");
+    await duplicateSession.page.locator(".title-search__result").press("Enter");
+    await duplicateSession.page.waitForFunction(() => document.getElementById("title-search-status")?.textContent === "That title is already on the board.");
+    const duplicateStatus = await duplicateSession.page.textContent("#title-search-status");
+    const duplicateCards = await duplicateSession.page.locator("#movie-grid > .menu__card").count();
+    await duplicateSession.close();
+
+    world.reset();
+    const keylessSession = await openSession();
+    await keylessSession.page.goto(sites().keyless);
+    await settle(keylessSession.page);
+    await tabTo(keylessSession.page, "#add-movies");
+    await keylessSession.page.keyboard.press("Enter");
+    await tabTo(keylessSession.page, "#add-method-search");
+    await keylessSession.page.keyboard.press("Enter");
+    await keylessSession.page.fill("#title-search-input", "Heat");
+    await keylessSession.page.press("#title-search-input", "Enter");
+    await keylessSession.page.waitForFunction(() => document.getElementById("title-search-status")?.textContent?.includes("Title search is unavailable"));
+    const keylessStatus = await keylessSession.page.textContent("#title-search-status");
+    const keylessCards = await keylessSession.page.locator("#movie-grid > .menu__card").count();
+    await keylessSession.close();
+
+    // Assert
+    expect(duplicateStatus).toBe("That title is already on the board.");
+    expect(duplicateCards).toBe(1);
+    expect(keylessStatus).toBe("Title search is unavailable. Paste an IMDb link or import a gist.");
+    expect(keylessCards).toBe(0);
+  });
+
+  it("Readiness announces the last vote, keeps valid vote focus, and activates winner with Enter: The last vote is allocated by keyboard; Winner becomes reachable", async () => {
+    // Arrange
+    movieFixtures(1);
+    const { page, close } = await boardPage({
+      "shortlistBoard.v1": JSON.stringify([{ id: imdbId(1), title: "A", year: 2000, rating: 7, posterUrl: null, status: "ready", source: "tmdb", tmdbId: 1001, mediaType: "movie" }]),
+      "movieVotes.v1": JSON.stringify({ budget: 2, byId: {} }),
+    });
+    await page.locator(`[data-id="${imdbId(1)}"]`).click();
+
+    // Act
+    await tabTo(page, "#rail-vote-inc");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    const live = await page.textContent("#readiness-live");
+    const status = await page.textContent("#show-winner");
+    const winnerDisabled = await page.locator("#show-winner").evaluate((node) => (node as HTMLButtonElement).disabled);
+    const focus = await active(page);
+    await tabTo(page, "#show-winner");
+    await page.keyboard.press("Enter");
+    await page.waitForSelector("#winner-modal:not([hidden])");
+    const modalOpen = await page.locator("#winner-modal").evaluate((node) => !(node as HTMLElement).hidden);
+    await close();
+
+    // Assert
+    expect(live).toBe("Show winner is ready");
+    expect(status).toBe("Show winner");
+    expect(winnerDisabled).toBe(false);
+    expect(focus).toBe("button#rail-vote-inc");
+    expect(modalOpen).toBe(true);
+  });
+
+  it("Board shell D-pad reaches budget and winner, returns focus, and keeps four-edge rings visible", async () => {
+    // Arrange
+    movieFixtures(1);
+    const { page, close } = await boardPage({
+      "shortlistBoard.v1": JSON.stringify([{ id: imdbId(1), title: "A", year: 2000, rating: 7, posterUrl: null, status: "ready", source: "tmdb", tmdbId: 1001, mediaType: "movie" }]),
+      "movieVotes.v1": JSON.stringify({ budget: 2, byId: {} }),
+    });
+    await page.locator(`[data-id="${imdbId(1)}"]`).click();
+
+    // Act
+    await page.locator(`[data-id="${imdbId(1)}"]`).press("ArrowUp");
+    const topFromCard = await active(page);
+    await page.keyboard.press("ArrowRight");
+    const topNext = await active(page);
+    const initiallyDisabled = await page.locator("#show-winner").evaluate((node) =>
+      (node as HTMLButtonElement).disabled);
+    await page.keyboard.press("ArrowRight");
+    const disabledWinnerSkipped = await active(page);
+
+    await page.locator("#rail-vote-inc").press("Enter");
+    await page.locator("#rail-vote-inc").press("Enter");
+    const live = await page.textContent("#readiness-live");
+    const status = await page.textContent("#show-winner");
+    await page.keyboard.press("ArrowUp");
+    const cardFromRail = await active(page);
+    await page.keyboard.press("ArrowUp");
+    const budgetFromCard = await active(page);
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    const winnerFromTop = await active(page);
+    await page.keyboard.press("Enter");
+    await page.waitForSelector("#winner-modal:not([hidden])");
+    const modalOpen = await page.locator("#winner-modal").evaluate((node) => !(node as HTMLElement).hidden);
+    await page.keyboard.press("Escape");
+    await page.waitForSelector("#winner-modal", { state: "hidden" });
+    const returned = await active(page);
+    const ring = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement;
+      const style = getComputedStyle(el);
+      const rect = el.getBoundingClientRect();
+      const width = Number.parseFloat(style.outlineWidth);
+      return {
+        style: style.outlineStyle,
+        width,
+        top: rect.top - width >= 0,
+        right: rect.right + width <= innerWidth,
+        bottom: rect.bottom + width <= innerHeight,
+        left: rect.left - width >= 0,
+      };
+    });
+    await close();
+
+    // Assert
+    expect(topFromCard).toBe("button#budget-minus");
+    expect(topNext).toBe("button#budget-plus");
+    expect(initiallyDisabled).toBe(true);
+    expect(disabledWinnerSkipped).toBe("button#budget-plus");
+    expect(live).toBe("Show winner is ready");
+    expect(status).toBe("Show winner");
+    expect(cardFromRail).toBe("li");
+    expect(budgetFromCard).toBe("button#budget-minus");
+    expect(winnerFromTop).toBe("button#show-winner");
+    expect(modalOpen).toBe(true);
+    expect(returned).toBe("button#show-winner");
+    expect(ring).toEqual({ style: "solid", width: 3, top: true, right: true, bottom: true, left: true });
+  });
+
+  it("Add opens as a dialog: Keyboard-only voting and reveal add, vote, reveal, Escape, and focus returns", async () => {
     // Arrange
     movieFixtures(2);
     const { page, close } = await boardPage({ "movieVotes.v1": JSON.stringify({ budget: 2, byId: {} }) });
 
     // Act
+    await tabTo(page, "#add-movies");
+    await page.keyboard.press("Enter");
+    await tabTo(page, "#add-method-advanced");
+    await page.keyboard.press("Enter");
+    await tabTo(page, "#add-route-link");
+    await page.keyboard.press("Enter");
     await tabTo(page, "#imdb-input");
     await page.keyboard.type(imdbLink(1));
     await page.keyboard.press("Enter");
+    await tabTo(page, "#add-movies");
+    await page.keyboard.press("Enter");
+    await tabTo(page, "#add-method-advanced");
+    await page.keyboard.press("Enter");
+    await tabTo(page, "#add-route-link");
+    await page.keyboard.press("Enter");
+    await tabTo(page, "#imdb-input");
     await page.keyboard.type(imdbLink(2));
     await page.keyboard.press("Enter");
     await page.waitForSelector(`[data-id="${imdbId(2)}"] .menu__title:has-text("Movie number 2")`);
     const added = await page.locator("#movie-grid > .menu__card").count();
 
-    await tabTo(page, `[data-id="${imdbId(1)}"] .vote__btn--inc`);
+    await tabTo(page, "#rail-vote-inc");
     await page.keyboard.press("Enter");
-    await tabTo(page, `[data-id="${imdbId(2)}"] .vote__btn--inc`);
+    await tabTo(page, `[data-id="${imdbId(2)}"]`);
+    await page.keyboard.press("Enter");
+    await tabTo(page, "#rail-vote-inc");
     await page.keyboard.press("Space");
-    const pill = await page.textContent("#votes-pill-label");
+    const readiness = await page.textContent("#show-winner");
 
     await tabTo(page, "#show-winner");
     await page.keyboard.press("Enter");
@@ -60,12 +874,12 @@ describe("keyboard operation", () => {
 
     // Assert
     expect(added).toBe(2);
-    expect(pill).toBe("All votes cast");
+    expect(readiness).toBe("Show winner");
     expect(insideModal).toBe(true);
     expect(returned).toBe("button#show-winner");
   });
 
-  it("keeps Tab inside an open modal and restores focus to the trigger on Escape", async () => {
+  it("Clear all confirms before erasing and restores focus after cancel or confirm", async () => {
     // Arrange
     movieFixtures(2);
     const { page, close } = await boardPage({
@@ -76,20 +890,75 @@ describe("keyboard operation", () => {
     await tabTo(page, "#clear-all");
     await page.keyboard.press("Enter");
     await page.waitForSelector("#clear-modal:not([hidden])");
-    const visited = new Set<string | null>();
-    for (let i = 0; i < 6; i += 1) {
-      await page.keyboard.press("Tab");
-      visited.add(await active(page));
-    }
-    const stayedInside = await page.evaluate(() => document.getElementById("clear-modal")!.contains(document.activeElement));
+    const confirmFocus = await active(page);
     await page.keyboard.press("Escape");
+    await page.waitForSelector("#clear-modal", { state: "hidden" });
+    const cancelFocus = await active(page);
+    await tabTo(page, "#clear-all");
+    await page.keyboard.press("Enter");
+    await page.waitForSelector("#clear-modal:not([hidden])");
+    await page.keyboard.press("Enter");
+    await page.waitForSelector("#movie-grid .menu__empty");
     const returned = await active(page);
     await close();
 
     // Assert
-    expect(stayedInside).toBe(true);
-    expect([...visited].sort()).toEqual(["button#clear-confirm", expect.stringContaining("button")].sort());
-    expect(returned).toBe("button#clear-all");
+    expect(confirmFocus).toBe("button#clear-confirm");
+    expect(cancelFocus).toBe("button#clear-all");
+    expect(returned).toBe("button#add-movies");
+  });
+
+  it("Gist URL or ID route validates and adds without pointer input", async () => {
+    // Arrange
+    movieFixtures(1);
+    const id = "0123456789abcdef0123456789abcdef";
+    world.gists.set(id, textGist(imdbLink(1), "movies.txt"));
+    const { page, close } = await boardPage();
+
+    // Act
+    await tabTo(page, "#add-movies");
+    await page.keyboard.press("Enter");
+    await tabTo(page, "#add-method-advanced");
+    await page.keyboard.press("Enter");
+    await tabTo(page, "#add-route-gist");
+    await page.keyboard.press("Enter");
+    await tabTo(page, "#gist-input");
+    await page.keyboard.press("Control+A");
+    await page.keyboard.type("not valid!");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.getElementById("gist-status")?.textContent === "Paste a Gist URL or ID.");
+    const invalidStatus = await page.locator("#gist-status").textContent();
+
+    await tabTo(page, "#gist-input");
+    await page.keyboard.press("Control+A");
+    await page.keyboard.type(id);
+    await page.keyboard.press("Enter");
+    await page.waitForSelector(`[data-id="${imdbId(1)}"]`);
+    const validCards = await page.locator("#movie-grid .menu__card").count();
+
+    await page.locator("#add-movies").evaluate((element) => {
+      element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    });
+    await page.waitForSelector("#add-modal:not([hidden])");
+    await page.locator("#add-method-advanced").evaluate((element) => {
+      element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    });
+    await page.locator("#add-route-gist").evaluate((element) => {
+      element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    });
+    await page.locator("#gist-input").focus();
+    await page.keyboard.type(id);
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.querySelectorAll("#movie-grid .menu__card").length === 1);
+    await page.keyboard.press("Escape");
+    await page.waitForSelector("#add-modal", { state: "hidden" });
+    const addFocus = await active(page);
+    await close();
+
+    // Assert
+    expect(validCards).toBe(1);
+    expect(invalidStatus).toBe("Paste a Gist URL or ID.");
+    expect(addFocus).toBe("button#add-movies");
   });
 
   it("Picklist is D-pad operable: the first gist is focused, arrows walk the list in order, and Enter imports", async () => {
@@ -104,7 +973,13 @@ describe("keyboard operation", () => {
     const { page, close } = await boardPage();
 
     // Act
-    await tabTo(page, "#gist-input");
+    await tabTo(page, "#add-movies");
+    await page.keyboard.press("Enter");
+    await tabTo(page, "#add-method-advanced");
+    await page.keyboard.press("Enter");
+    await tabTo(page, "#add-route-username");
+    await page.keyboard.press("Enter");
+    await tabTo(page, "#gist-username-input");
     await page.keyboard.type("octocat");
     await page.keyboard.press("Enter");
     await page.waitForSelector(".gist-picklist__item");
@@ -124,11 +999,17 @@ describe("keyboard operation", () => {
     expect(cards).toBe(2);
   });
 
-  it("Escape clears the picklist and returns focus to the gist field", async () => {
+  it("Escape closes the username route and restores focus to Add", async () => {
     // Arrange
     world.users.set("octocat", [{ id: "a".repeat(32), description: "List", files: { "a.txt": { filename: "a.txt", type: "text/plain" } } }]);
     const { page, close } = await boardPage();
-    await tabTo(page, "#gist-input");
+    await tabTo(page, "#add-movies");
+    await page.keyboard.press("Enter");
+    await tabTo(page, "#add-method-advanced");
+    await page.keyboard.press("Enter");
+    await tabTo(page, "#add-route-username");
+    await page.keyboard.press("Enter");
+    await tabTo(page, "#gist-username-input");
     await page.keyboard.type("octocat");
     await page.keyboard.press("Enter");
     await page.waitForSelector(".gist-picklist__item");
@@ -140,10 +1021,10 @@ describe("keyboard operation", () => {
     await close();
 
     // Assert
-    expect([items, focused]).toEqual([0, "input#gist-input"]);
+    expect([items, focused]).toEqual([0, "button#add-movies"]);
   });
 
-  it("every control reachable with Tab shows a visible focus indicator", async () => {
+  it("Card focus is visible and Destructive action is focused: every control reachable with Tab shows a visible focus indicator", async () => {
     // Arrange
     movieFixtures(2);
     const { page, close } = await boardPage({
@@ -187,7 +1068,7 @@ describe("keyboard operation", () => {
     await close();
 
     // Assert
-    expect(new Set(stops.map((s) => s.name)).size).toBeGreaterThan(15);
+    expect(new Set(stops.map((s) => s.name)).size).toBeGreaterThanOrEqual(10);
     expect(stops.filter((s) => s.outline === "none" || s.width < 2).map((s) => s.name)).toEqual([]);
     expect(stops.filter((s) => !s.inView).map((s) => s.name)).toEqual([]);
   });

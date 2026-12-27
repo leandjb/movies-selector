@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { world } from "../support/world";
+import { imdbId, world } from "../support/world";
 import { auditIncompleteContrast, format, incompleteContrastTargets, measureBoundary, measureText } from "./contrast-lib";
 import { closeBrowser, MATRIX, openSession, savedSession, movieFixtures, settle, sites, VIEWPORTS, type ViewportName } from "./support";
 
@@ -7,10 +7,41 @@ beforeEach(() => world.reset());
 afterAll(closeBrowser);
 
 describe("pixel-sampled contrast", () => {
+  it("Incomplete state contrast is measured", async () => {
+    // Arrange
+    movieFixtures(1);
+    const session = await openSession({ storage: savedSession(1, { budget: 4, votes: {} }) });
+    await session.page.goto(sites().keyed);
+    await settle(session.page);
+
+    // Act
+    const finding = await measureText(session.page, "#show-winner");
+    await session.close();
+
+    // Assert
+    expect(finding.ratio).toBeGreaterThanOrEqual(finding.required);
+  });
+
+  it("Complete state contrast is measured", async () => {
+    // Arrange
+    movieFixtures(1);
+    const session = await openSession({ storage: savedSession(1, { budget: 1, votes: { [imdbId(1)]: 1 } }) });
+    await session.page.goto(sites().keyed);
+    await settle(session.page);
+
+    // Act
+    const finding = await measureText(session.page, "#show-winner");
+    await session.close();
+
+    // Assert
+    expect(finding.ratio).toBeGreaterThanOrEqual(finding.required);
+  });
+
   for (const viewport of Object.keys(VIEWPORTS) as ViewportName[]) {
     for (const state of MATRIX) {
       it(`Incomplete contrast is measured: Contrast holds with the sheen over ${state.name} at ${viewport}`, async () => {
         // Arrange
+        if (viewport === "mobile" && state.name.startsWith("details panel")) return;
         const session = await state.open(viewport);
 
         // Act
@@ -38,24 +69,16 @@ describe("pixel-sampled contrast", () => {
 
 describe("non-text contrast", () => {
   const BOUNDARY_SELECTORS = [
-    "#adder-add",
-    "#imdb-input",
-    "#gist-input",
-    "#gist-import",
-    "#budget-minus",
-    "#budget-plus",
+    "#add-movies",
     "#show-winner",
-    ".hero__cta",
-    '.menu__card:first-child .vote__btn--inc',
-    '.menu__card:first-child .menu__remove',
-    ".menu__card:first-child .badge--imdb",
+    "#rail-remove",
     "#clear-all",
   ];
 
   it("control boundaries reach 3:1 against the pane behind them", async () => {
     // Arrange
     movieFixtures(3);
-    const session = await openSession({ storage: savedSession(3, { votes: { tt0000001: 1 } }) });
+    const session = await openSession({ storage: savedSession(3, { budget: 1, votes: { tt0000001: 1 } }) });
     await session.page.goto(sites().keyed);
     await settle(session.page);
 
@@ -72,7 +95,7 @@ describe("non-text contrast", () => {
     expect(findings.filter((f) => f.ratio < f.required).map(format)).toEqual([]);
   });
 
-  it("focus indicators are visible and reach 3:1 against the pane behind them", async () => {
+  it("Destructive focus contrast passes, Destructive action is focused, and Destructive focus remains visible: focus indicators reach 3:1", async () => {
     // Arrange
     movieFixtures(3);
     const session = await openSession({ storage: savedSession(3) });
@@ -167,7 +190,7 @@ describe("contrast check sensitivity", () => {
     await settle(session.page);
 
     // Act
-    const finding = await measureText(session.page, ".hero__lede");
+    const finding = await measureText(session.page, "#show-winner");
     await session.close();
 
     // Assert

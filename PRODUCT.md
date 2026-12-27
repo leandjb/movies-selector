@@ -16,7 +16,7 @@ Friends and housemates picking what to watch on movie night. They land on one pa
 
 ## Product Purpose
 
-A single-page board where visitors build a 9-movie shortlist from IMDb links, vote in private with a vote budget, and reveal the winner on demand. Browsing matters as much as voting: each movie card shows the poster, title, year, score, and links, and a details page makes the case for each film.
+A single-page, one-board UI where visitors build a 9-movie shortlist from IMDb links, vote in private with a vote budget, and reveal the winner on demand. Browsing matters as much as voting: each movie card shows the poster, title, year, score, and links, and a full Details side panel makes the case for each film.
 
 ## Positioning
 
@@ -25,26 +25,37 @@ A crowd-ranked shortlist where the poster, title, year, and score make the brows
 ## Operating Context
 
 - Static pages served from GitHub Pages at `https://leandjb.github.io/movies-selector/`, with no server code. Compose provides a dev, test, and preview environment only.
-- Votes, the vote budget, the board, and the remembered gist username persist per browser in `localStorage` (`movieVotes.v1`, `shortlistBoard.v1`, `gistUser.v1`). Boards saved by earlier versions load unchanged. There are no accounts and no server round-trip.
+- Votes, the vote budget, the board, the remembered gist username, and the one-time seed marker persist per browser in `localStorage` (`movieVotes.v1`, `shortlistBoard.v1`, `gistUser.v1`, `shortlistSeed.v1`). Boards saved by earlier versions load unchanged. There are no accounts and no server round-trip.
 - Data sources: TMDB through the owner's v3 API key (public by design, injected at build time from `PUBLIC_TMDB_API_KEY`), resolved from the IMDb title id; IMDb's suggestion endpoint through `proxy.cors.dev` (title, year, poster, no score); the GitHub Gists API for imports. Keyless builds skip TMDB and use the same fixed IMDb transport. The transport omits browser credentials and the TMDB credential, accepts no visitor-selected upstream host, and cannot replace honest placeholder data when it fails.
 - Every page carries the TMDB logo and the notice "This product uses the TMDB API but is not endorsed or certified by TMDB", and credits IMDb as the fallback source while identifying `cors.dev` as the CORS transport.
 - The grid stays in insertion order; the winner is decided on reveal via vote tally.
 
 ## Capabilities and Constraints
 
-- Movie cards show: poster, title, year, TMDB score (when TMDB resolved the title), and IMDb, TMDB, and Details links.
-- A details page at `movie/?id=tt…` shows a TMDB section (backdrop, overview, genres, runtime, score, top cast, trailer link) and an IMDb section, for any IMDb title id.
-- A vote budget (1 to 99, default 10) is allocated across loaded movies; the navbar pill counts the votes still missing; the winner is revealed on demand, with ties broken by order added.
+- Movie cards show: poster, title, year, TMDB score (when TMDB resolved the title), and IMDb, TMDB, and Details links. PC and TV use a `2 / 3` poster; Mobile landscape uses a `16 / 7` crop.
+- A full Details side panel on the board SHALL use exactly two tabs: Watch and About. It shows watch availability and country/provider state in Watch and overview, facts, cast, IMDb, TMDB, and source links in About. It stretches to the rendered card row and scrolls only its active body. The legacy `movie/?id=tt…` route is a redirect-only legacy route into the board.
+- The board SHALL NOT render a visible footer. Source, author, and copyright attribution SHALL remain in `<head>` metadata or structured data, with a Source action available for source details.
+- Controls SHALL use one squircle-inspired shape recipe with an approved rounded fallback. Every interactive focus surface SHALL keep a complete indicator visible on all four sides, with a contrasting separation layer and reserved gutter.
+- A vote budget (1 to 16, default 4) is controlled directly in the top bar and allocated across loaded movies; a fixed readiness slot counts the votes still missing and becomes the reveal action at full allocation, with ties broken by order added.
 - Import by IMDb or TMDB title link (locale-prefixed links accepted; a TMDB link resolves to its IMDb id and needs the TMDB key), by gist URL or ID, or by GitHub username with a picklist.
 - The board holds at most 9 movies. Fetching is bounded: a small concurrency window, paced starts, in-flight dedup and a session cache, `Retry-After` honored on 429, and at most four requests per movie.
+- The one global request coordination policy owns metadata, title search, Details, regions, providers, imports, and direct title resolution. Interactive actions have priority with bounded background aging; stale search, movie, tab, country, and provider work is canceled or invalidated. Timeout, retry, pacing, cache, and concurrency remain under one central policy.
+- A genuine first visit starts with a seeded Star Wars prequel trilogy: Episode I, Episode II, and Episode III. An existing board or explicit Clear/Remove state is not reseeded.
 - Interactive behavior is bundled TypeScript with no framework; the only runtime network targets are TMDB, IMDb, and GitHub.
 - WCAG 2.2 AA conformance is proven automatically (axe-core plus pixel-sampled contrast over the gradient and glass).
+- Watch availability follows deterministic country priority: a valid saved ISO region, then the deterministic Colombia fallback (`CO`) for a fresh or invalid state. The application makes no browser-locale suggestion or IP/geolocation request and persists only the selected ISO code under `watchRegion.v1`; locale history, IP data, and provider payloads are never persisted.
+
+## Resource-limit policy
+
+The application SHALL enforce one central, strict-TypeScript resource-limit policy for input length, remote response bytes, restored storage, rendered lists, and asynchronous work. Direct-link input SHALL stop at 2,048 characters, Gist text SHALL stop at 64 KiB, one import SHALL process at most 100 title references, Gist discovery SHALL render at most 20 rows per page and cache at most 100 summaries, and remote metadata SHALL stay within 512 KiB.
+
+The board SHALL remain bounded to 9 cards. Restored data SHALL be normalized before parsing or DOM creation, invalid fields SHALL be discarded, and stored vote maps SHALL remain bounded by the board and the 1–16 budget. Network work SHALL use at most 3 concurrent workers, 10-second request timeouts, one retry per source, and 4 requests per movie. Repeated input SHALL cancel stale work and SHALL NOT allow stale results to update the UI.
 
 ## Brand Commitments
 
 No pre-existing brand, name, or assets. Established tone: casual, fun, social, a page for a group settling the movie-night debate.
 
-Visual direction pinned by the owner: **an orange vertical gradient that darkens toward dark orange at the bottom, with liquid-glass panes** carrying all content (symmetric borders and radii, grid and flex layouts, one gold accent). The status of the night lives in a glass navbar (board count, missing-votes pill, reveal) and feedback arrives as transient toasts. This replaces the earlier ember-glass look and is the standing look. Do not re-roll or restyle without a new explicit instruction. `DESIGN.md` documents it.
+Visual direction pinned by the owner: **an orange vertical gradient that darkens toward dark orange at the bottom, with liquid-glass panes** carrying all content (symmetric borders and radii, grid and flex layouts, one gold accent). The status of the night lives in a shared three-region glass top bar (board count, direct budget controls, remaining-votes or reveal) and the aligned bottom command rail; feedback arrives as transient toasts. This replaces the earlier ember-glass look and is the standing look. Do not re-roll or restyle without a new explicit instruction. `DESIGN.md` documents it.
 
 ## Evidence on Hand
 

@@ -1,0 +1,223 @@
+import { limits, type LimitPolicy } from "../lib/limits";
+import type { WatchRegion } from "../lib/watch-region";
+
+export interface CountrySelectorControllerOptions {
+  window: Window;
+  document: Document;
+  root: HTMLElement;
+  regions: readonly WatchRegion[];
+  selectedCode: string;
+  policy?: LimitPolicy;
+  controlId?: string;
+  onChange?: (code: string) => void;
+  onCancel?: () => void;
+}
+
+export class CountrySelectorController {
+  readonly window: Window;
+  readonly document: Document;
+  readonly root: HTMLElement;
+  private regions: WatchRegion[];
+  readonly policy: LimitPolicy;
+  private readonly onChange?: (code: string) => void;
+  private readonly onCancel?: () => void;
+  private readonly controlId: string;
+  private pendingCode: string;
+  private index: number;
+  private prefix = "";
+  private prefixTimer: number | null = null;
+  private suppressTouchClickUntil = 0;
+
+  constructor(options: CountrySelectorControllerOptions) {
+    this.window = options.window;
+    this.document = options.document;
+    this.root = options.root;
+    this.regions = [...options.regions].sort((left, right) =>
+      left.name.localeCompare(right.name, "en") || left.code.localeCompare(right.code),
+    ).slice(0, limits.MAX_COUNTRY_ROWS);
+    this.policy = options.policy ?? limits;
+    this.onChange = options.onChange;
+    this.onCancel = options.onCancel;
+    this.controlId = options.controlId ?? "country-control";
+    this.pendingCode = options.selectedCode;
+    this.index = Math.max(0, this.regions.findIndex((region) => region.code === options.selectedCode));
+
+    this.document.addEventListener("keydown", (event) => {
+      if (this.root.hidden) return;
+      this.handleKey(event);
+    });
+    this.root.addEventListener("touchstart", (event) => {
+      const target = (event.target as Element | null)?.closest<HTMLElement>("[data-code]");
+      if (!target?.dataset.code) return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.suppressTouchClickUntil = Date.now() + 750;
+      this.activate(target.dataset.code);
+    }, { passive: false });
+    this.root.addEventListener("click", (event) => {
+      if (Date.now() < this.suppressTouchClickUntil) return;
+      const target = (event.target as Element | null)?.closest<HTMLElement>("[data-code]");
+      if (!target?.dataset.code) return;
+      this.activate(target.dataset.code);
+    });
+  }
+
+  get selectedCode(): string {
+    return this.pendingCode;
+  }
+
+  get activeIndex(): number {
+    return this.index;
+  }
+
+  get isOpen(): boolean {
+    return !this.root.hidden;
+  }
+
+  open(): void {
+    if (this.regions.length === 0) {
+      this.root.hidden = true;
+      return;
+    }
+    this.pendingCode = this.pendingCode || this.regions[0]!.code;
+    const found = this.regions.findIndex((region) => region.code === this.pendingCode);
+    this.index = found >= 0 ? found : 0;
+    this.prefix = "";
+    this.root.hidden = false;
+    this.render();
+    this.document.getElementById(this.controlId)?.setAttribute("aria-expanded", "true");
+  }
+
+  close(): void {
+    this.root.hidden = true;
+    this.document.getElementById(this.controlId)?.setAttribute("aria-expanded", "false");
+    this.root.querySelector<HTMLElement>("[role=\"listbox\"]")?.replaceChildren();
+  }
+
+  cancel(): void {
+    this.close();
+    this.onCancel?.();
+    this.restoreControlFocus();
+  }
+
+  moveUp(): void {
+    if (this.regions.length === 0) return;
+    this.index = this.index <= 0 ? this.regions.length - 1 : this.index - 1;
+    this.render();
+  }
+
+  moveDown(): void {
+    if (this.regions.length === 0) return;
+    this.index = this.index >= this.regions.length - 1 ? 0 : this.index + 1;
+    this.render();
+  }
+
+  apply(): void {
+    const region = this.regions[this.index];
+    if (!region) return;
+    this.pendingCode = region.code;
+    this.close();
+    this.restoreControlFocus();
+    this.onChange?.(region.code);
+  }
+
+  setRegions(regions: readonly WatchRegion[], selectedCode: string): void {
+    this.regions.splice(
+      0,
+      this.regions.length,
+      ...[...regions].sort((left, right) =>
+        left.name.localeCompare(right.name, "en") || left.code.localeCompare(right.code),
+      ).slice(0, limits.MAX_COUNTRY_ROWS),
+    );
+    this.pendingCode = selectedCode;
+    const found = this.regions.findIndex((region) => region.code === selectedCode);
+    this.index = found >= 0 ? found : 0;
+    if (this.isOpen) this.render();
+  }
+
+  handleKey(event: KeyboardEvent): boolean {
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      this.moveUp();
+      return true;
+    }
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      this.moveDown();
+      return true;
+    }
+    if (event.key === "Enter") {
+      event.preventDefault();
+      this.apply();
+      return true;
+    }
+    if (event.key === "Escape" || event.key === "Back") {
+      event.preventDefault();
+      event.stopPropagation();
+      this.cancel();
+      return true;
+    }
+    if (/^[a-z]$/i.test(event.key)) {
+      event.preventDefault();
+      this.searchLetter(event.key);
+      return true;
+    }
+    return false;
+  }
+
+  private restoreControlFocus(): void {
+    const control = this.document.getElementById(this.controlId);
+    control?.focus();
+    this.window.setTimeout(() => control?.focus(), 0);
+  }
+
+  private searchLetter(letter: string): void {
+    this.prefix = `${this.prefix}${letter.toLowerCase()}`;
+    if (this.prefixTimer !== null) this.window.clearTimeout(this.prefixTimer);
+    this.prefixTimer = this.window.setTimeout(() => {
+      this.prefix = "";
+      this.prefixTimer = null;
+    }, 750);
+    const found = this.regions.findIndex((region) =>
+      region.name.toLowerCase().startsWith(this.prefix),
+    );
+    if (found >= 0) {
+      this.index = found;
+      this.render();
+    }
+  }
+
+  private activate(code: string): void {
+    const found = this.regions.findIndex((region) => region.code === code);
+    if (found < 0) return;
+    this.index = found;
+    this.apply();
+  }
+
+  private render(): void {
+    const list = this.root.querySelector<HTMLElement>("[role=\"listbox\"]")
+      ?? this.document.getElementById("country-list");
+    if (!list) return;
+    const visibleCount = this.policy.MAX_VISIBLE_COUNTRY_ROWS;
+    const half = Math.floor(visibleCount / 2);
+    let start = Math.max(0, this.index - half);
+    const end = Math.min(this.regions.length, start + visibleCount);
+    start = Math.max(0, end - visibleCount);
+    const visible = this.regions.slice(start, end);
+
+    list.replaceChildren();
+    for (const region of visible) {
+      const item = this.document.createElement("li");
+      item.className = "details-panel__country-option";
+      item.setAttribute("role", "option");
+      item.setAttribute("aria-selected", region.code === this.regions[this.index]?.code ? "true" : "false");
+      item.dataset.code = region.code;
+      item.textContent = `${region.name} (${region.code})`;
+      item.setAttribute("aria-label", `${region.name} (${region.code})`);
+      item.tabIndex = region.code === this.regions[this.index]?.code ? 0 : -1;
+      list.append(item);
+    }
+    const active = [...list.querySelectorAll<HTMLElement>("li")].find((item) => item.dataset.code === this.regions[this.index]?.code);
+    active?.focus();
+  }
+}

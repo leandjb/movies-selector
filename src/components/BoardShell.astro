@@ -1,0 +1,17 @@
+---
+import CommandRail from "./CommandRail.astro";
+import MovieCard from "./MovieCard.astro";
+import DetailsPanel from "./DetailsPanel.astro";
+---
+
+<section class="board-shell" id="board-shell" aria-label="Movie shortlist">
+  <div class="board-shell__workspace" id="board-workspace">
+    <div class="carousel" id="movie-carousel">
+      <div id="movie-grid" class="menu" aria-label="Movie shortlist" role="listbox"></div>
+    </div>
+    <DetailsPanel />
+  </div>
+
+  <CommandRail />
+  <MovieCard />
+</section>

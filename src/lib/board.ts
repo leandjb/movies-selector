@@ -1,8 +1,11 @@
 import { extractImdbIds } from "./links";
+import { limits } from "./limits";
 import { clearBoardStorage, loadBoard, saveBoard, type StorageLike } from "./storage";
+import { KEYS } from "./storage";
+import { seedLoadingCards } from "./seed";
 import type { Details, Movie } from "./types";
 
-export const MAX_CARDS = 9;
+export const MAX_CARDS = limits.MAX_CARDS;
 
 export interface AddSummary {
   addedIds: string[];
@@ -108,7 +111,27 @@ export function createBoard(storage: StorageLike | null) {
 
   return {
     load() {
-      movies = loadBoard(storage);
+      if (!storage) {
+        movies = [];
+        return;
+      }
+      try {
+        const rawBoard = storage.getItem(KEYS.board);
+        if (rawBoard !== null) {
+          movies = loadBoard(storage);
+          return;
+        }
+        const rawMarker = storage.getItem(KEYS.seed);
+        if (rawMarker !== null) {
+          movies = [];
+          return;
+        }
+        storage.setItem(KEYS.seed, "prequel-trilogy-v1");
+        movies = seedLoadingCards();
+        saveBoard(storage, movies);
+      } catch {
+        movies = [];
+      }
     },
     save,
     addFromText,

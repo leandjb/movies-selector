@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countChip, DEFAULT_LIMIT, missingVotes, pill, view } from "../../src/lib/topbar";
+import { countChip, DEFAULT_LIMIT, missingVotes, readiness, view } from "../../src/lib/topbar";
 
 describe("navbar status model", () => {
   it("Counter reflects the board size as a count chip", () => {
@@ -14,29 +14,63 @@ describe("navbar status model", () => {
     expect(chips).toEqual(["0 / 9", "3 / 9", "9 / 9", "0 / 9", "0 / 9"]);
   });
 
-  it("Pill shows the missing count while voting, singular and plural", () => {
+  it("No-vote state remains visible: Votes remain; readiness shows passive remaining votes with English singular and plural copy", () => {
     // Arrange
     const many = { budget: 10, allocated: 4 };
     const one = { budget: 10, allocated: 9 };
 
     // Act
-    const manyPill = pill(many);
-    const onePill = pill(one);
+    const manyReadiness = readiness(many);
+    const oneReadiness = readiness(one);
 
     // Assert
-    expect(manyPill).toEqual({ state: "missing", count: 6, label: "6 votes missing", ariaLabel: "6 votes missing" });
-    expect(onePill).toMatchObject({ state: "missing", count: 1, label: "1 vote missing" });
+    expect(manyReadiness).toEqual({
+      state: "incomplete",
+      count: 6,
+      label: "6 votes left",
+      ariaLabel: "6 votes left",
+    });
+    expect(oneReadiness).toMatchObject({ state: "incomplete", count: 1, label: "1 vote left", ariaLabel: "1 vote left" });
   });
 
-  it("Pill signals readiness at full allocation", () => {
+  it("Pill signals readiness at full allocation: All votes are allocated; Readiness completes; readiness becomes an actionable Show winner state", () => {
     // Arrange
     const input = { budget: 5, allocated: 5 };
 
     // Act
-    const result = pill(input);
+    const result = readiness(input);
 
     // Assert
-    expect(result).toEqual({ state: "ready", count: 0, label: "All votes cast", ariaLabel: "All votes cast" });
+    expect(result).toEqual({
+      state: "complete",
+      count: 0,
+      label: "Show winner",
+      ariaLabel: "Show winner",
+    });
+  });
+
+  it("Readiness returns to passive status after a vote is removed", () => {
+    // Arrange
+    const complete = readiness({ budget: 5, allocated: 5 });
+
+    // Act
+    const incomplete = readiness({ budget: 5, allocated: 4 });
+
+    // Assert
+    expect(complete.state).toBe("complete");
+    expect(incomplete).toMatchObject({ state: "incomplete", count: 1, label: "1 vote left" });
+  });
+
+  it("Readiness is a fixed two-state model", () => {
+    // Arrange
+    const incomplete = readiness({ budget: 4, allocated: 1 });
+    const complete = readiness({ budget: 4, allocated: 4 });
+
+    // Act
+    const states = [incomplete.state, complete.state];
+
+    // Assert
+    expect(states).toEqual(["incomplete", "complete"]);
   });
 
   it("never reports negative missing votes and ignores a nonsensical budget", () => {

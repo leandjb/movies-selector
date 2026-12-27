@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { cardView, openBoard } from "../support/board-harness";
 import { imdbId, imdbLink, installNetwork, server, world } from "../support/msw";
 import { http, HttpResponse } from "msw";
@@ -8,6 +8,45 @@ installNetwork();
 const heat = imdbId(113277);
 
 describe("card hydration from TMDB", () => {
+  it("Mixed board hydration jobs reach exactly the global ceiling", async () => {
+    // Arrange
+    let active = 0;
+    let peak = 0;
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      active += 1;
+      peak = Math.max(peak, active);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      active -= 1;
+      const url = new URL(String(input));
+      if (url.pathname.includes("/find/")) {
+        return new Response(JSON.stringify({
+          movie_results: [{
+            id: 949,
+            title: "Heat",
+            release_date: "1995-12-15",
+            poster_path: null,
+            vote_average: 8.3,
+            vote_count: 10,
+          }],
+          tv_results: [],
+        }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      return new Response(JSON.stringify({ d: [] }), { status: 200 });
+    });
+    const page = await openBoard({ mount: { fetch: fetchImpl as unknown as typeof fetch } });
+    const ids = [113277, 113278, 113279, 113280, 113281];
+    const text = ids.map((id) => imdbLink(id)).join("\n");
+
+    // Act
+    page.paste(text);
+    await new Promise((resolve) => page.window.setTimeout(resolve, 300));
+    const cardCount = page.cards().length;
+
+    // Assert
+    expect(cardCount).toBe(ids.length);
+    expect(peak).toBe(3);
+  });
+
   it("Card fills in after details load: portrait, title, year, and score from TMDB", async () => {
     // Arrange
     world.tmdb.set(heat, { tmdbId: 949, mediaType: "movie", title: "Heat", year: 1995, rating: 8.312 });
@@ -27,23 +66,6 @@ describe("card hydration from TMDB", () => {
     expect(world.to("proxy.cors.dev")).toHaveLength(0);
   });
 
-  it("Hydrated card shows the full badge row: year, score, IMDb, TMDB, and Details links", async () => {
-    // Arrange
-    world.tmdb.set(heat, { tmdbId: 949, mediaType: "movie", title: "Heat", year: 1995 });
-    const page = await openBoard();
-
-    // Act
-    page.paste(imdbLink(113277));
-    await page.idle();
-    const view = cardView(page.card(heat));
-
-    // Assert
-    expect(view.imdb).toBe("https://www.imdb.com/title/tt0113277/");
-    expect(view.tmdb).toBe("https://www.themoviedb.org/movie/949");
-    expect(view.details).toBe("/movies-selector/movie/?id=tt0113277");
-    expect(view.score).not.toBeNull();
-  });
-
   it("TV titles show the series name, first air year, and a TMDB tv link", async () => {
     // Arrange
     world.tmdb.set(heat, { tmdbId: 1396, mediaType: "tv", title: "Breaking Bad", year: 2008 });
@@ -54,7 +76,7 @@ describe("card hydration from TMDB", () => {
     await page.idle();
 
     // Assert
-    expect(cardView(page.card(heat))).toMatchObject({ title: "Breaking Bad", year: "2008", tmdb: "https://www.themoviedb.org/tv/1396" });
+    expect(cardView(page.card(heat))).toMatchObject({ title: "Breaking Bad", year: "2008", tmdb: null });
   });
 
   it("IMDb fallback hydrates without a score and IMDb-fallback card omits TMDB items: no score or TMDB link", async () => {
@@ -69,8 +91,8 @@ describe("card hydration from TMDB", () => {
 
     // Assert
     expect(view).toMatchObject({ title: "Heat", year: "1995", score: null, tmdb: null, poster: "https://m.media-amazon.com/heat.jpg" });
-    expect(view.imdb).toBe("https://www.imdb.com/title/tt0113277/");
-    expect(view.details).not.toBeNull();
+    expect(view.imdb).toBeNull();
+    expect(view.details).toBeNull();
     expect(world.to("api.themoviedb.org")).toHaveLength(1);
     expect(world.to("proxy.cors.dev")).toHaveLength(1);
     expect(world.to("v3.sg.media-imdb.com")).toHaveLength(0);
@@ -120,7 +142,7 @@ describe("card hydration from TMDB", () => {
     expect(page.card(heat).querySelector(".menu__poster")?.getAttribute("src")).toContain("data:image/svg+xml");
   });
 
-  it("Badge row renders even when details fail: IMDb and Details links come from the id", async () => {
+  it("Poster-first card remains usable when both metadata sources fail", async () => {
     // Arrange
     world.tmdb.set(heat, { status: 500 });
     world.imdb.set(heat, { status: 500 });
@@ -133,8 +155,8 @@ describe("card hydration from TMDB", () => {
 
     // Assert
     expect(view.year).toBe("—");
-    expect(view.imdb).toBe("https://www.imdb.com/title/tt0113277/");
-    expect(view.details).toBe("/movies-selector/movie/?id=tt0113277");
+    expect(view.imdb).toBeNull();
+    expect(view.details).toBeNull();
   });
 
   it("Card shows placeholders while loading: a skeleton, a loading title, and no vote allowed", async () => {
@@ -153,7 +175,7 @@ describe("card hydration from TMDB", () => {
     // Act
     page.paste(imdbLink(113277));
     const loading = cardView(page.card(heat));
-    const incDisabled = page.card(heat).querySelector<HTMLButtonElement>(".vote__btn--inc")!.disabled;
+    const incDisabled = page.$<HTMLButtonElement>("rail-vote-inc").disabled;
     release();
     await page.idle();
 
@@ -177,56 +199,6 @@ describe("card hydration from TMDB", () => {
     // Assert
     expect(img.getAttribute("src")).toContain("data:image/svg+xml");
     expect(img.classList.contains("menu__poster--fallback")).toBe(true);
-  });
-
-  it("IMDb link opens safely in a new tab, as does the TMDB link", async () => {
-    // Arrange
-    world.tmdb.set(heat, { tmdbId: 949, mediaType: "movie", title: "Heat", year: 1995 });
-    const page = await openBoard();
-    page.paste(imdbLink(113277));
-    await page.idle();
-
-    // Act
-    const rels = ["imdb", "tmdb"].map((kind) => {
-      const a = page.card(heat).querySelector(`.badge--${kind}`)!;
-      return [a.getAttribute("target"), a.getAttribute("rel")];
-    });
-
-    // Assert
-    expect(rels).toEqual([
-      ["_blank", "noopener noreferrer"],
-      ["_blank", "noopener noreferrer"],
-    ]);
-  });
-
-  it("TMDB link opens safely in a new tab", async () => {
-    // Arrange
-    world.tmdb.set(heat, { tmdbId: 949, mediaType: "movie", title: "Heat", year: 1995 });
-    const page = await openBoard();
-    page.paste(imdbLink(113277));
-    await page.idle();
-
-    // Act
-    const link = page.card(heat).querySelector(".badge--tmdb")!;
-
-    // Assert
-    expect(link.getAttribute("target")).toBe("_blank");
-    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
-  });
-
-  it("Details link stays in the tab: no target attribute", async () => {
-    // Arrange
-    world.tmdb.set(heat, { tmdbId: 949, mediaType: "movie", title: "Heat", year: 1995 });
-    const page = await openBoard();
-    page.paste(imdbLink(113277));
-    await page.idle();
-
-    // Act
-    const link = page.card(heat).querySelector(".badge--details")!;
-
-    // Assert
-    expect(link.hasAttribute("target")).toBe(false);
-    expect(link.getAttribute("href")).toBe("/movies-selector/movie/?id=tt0113277");
   });
 
   it("persists the hydrated card so a reload restores it with its score", async () => {

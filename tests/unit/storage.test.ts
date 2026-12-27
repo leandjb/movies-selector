@@ -11,12 +11,19 @@ import {
   saveGistUser,
   saveVotes,
 } from "../../src/lib/storage";
+import { limits } from "../../src/lib/limits";
 import { legacyFixture, MemoryStorage } from "../support/fixtures";
 
 describe("storage keys", () => {
   it("keeps the legacy key names", () => {
     // Arrange
-    const expected = { board: "shortlistBoard.v1", votes: "movieVotes.v1", gistUser: "gistUser.v1" };
+    const expected = {
+      board: "shortlistBoard.v1",
+      votes: "movieVotes.v1",
+      gistUser: "gistUser.v1",
+      watchRegion: "watchRegion.v1",
+      seed: "shortlistSeed.v1",
+    };
 
     // Act
     const keys = { ...KEYS };
@@ -113,6 +120,25 @@ describe("board parsing", () => {
     // Assert
     expect(results).toEqual([[], [], [], []]);
   });
+
+  it("caps restored boards at MAX_CARDS and rejects oversized stored strings at LimitPolicy boundaries", () => {
+    // Arrange
+    const raw = JSON.stringify([
+      ...Array.from({ length: limits.MAX_CARDS + 1 }, (_, i) => ({
+        id: `tt${String(i).padStart(7, "0")}`,
+        title: i === 0 ? "T".repeat(limits.MAX_STORED_TITLE_CHARS + 1) : `Title ${i}`,
+        posterUrl: i === 1 ? `https://example.com/${"x".repeat(limits.MAX_STORED_POSTER_URL_CHARS + 1)}` : null,
+      })),
+    ]);
+
+    // Act
+    const movies = parseBoard(raw);
+
+    // Assert
+    expect(movies).toHaveLength(limits.MAX_CARDS);
+    expect(movies[0]?.title).toBeNull();
+    expect(movies[1]?.posterUrl).toBeNull();
+  });
 });
 
 describe("vote parsing", () => {
@@ -136,18 +162,50 @@ describe("vote parsing", () => {
 
     // Assert
     expect(state.budget).toBe(DEFAULT_BUDGET);
-    expect(state.byId).toEqual({ tt0111161: 2, tt0108052: 3 });
+    expect(state.byId).toEqual({ tt0108052: 3 });
   });
 
-  it("rejects non-integer budgets", () => {
+  it("rejects non-integer budgets and budgets outside the legacy and active ranges", () => {
     // Arrange
-    const inputs = [0, 100, 2.5, "7", null].map((b) => JSON.stringify({ budget: b, byId: {} }));
+    const inputs = [0, limits.MAX_LEGACY_VOTE_BUDGET + 1, 2.5, "7", null].map((b) => JSON.stringify({ budget: b, byId: {} }));
 
     // Act
     const budgets = inputs.map((raw) => parseVotes(raw).budget);
 
     // Assert
-    expect(budgets).toEqual([10, 10, 10, 10, 10]);
+    expect(budgets).toEqual([4, 4, 4, 4, 4]);
+  });
+
+  it("migrates legacy budgets through MAX_LEGACY_VOTE_BUDGET to MAX_VOTE_BUDGET and trims excess votes", () => {
+    // Arrange
+    const legacyBudgets = [limits.MAX_VOTE_BUDGET + 1, limits.MAX_LEGACY_VOTE_BUDGET];
+
+    // Act
+    const states = legacyBudgets.map((budget) =>
+      parseVotes(JSON.stringify({ budget, byId: { a: 10, b: 8, c: -1, d: "9" } })),
+    );
+    const budgets = states.map((state) => state.budget);
+    const allocations = states.map((state) => state.byId);
+
+    // Assert
+    expect(budgets).toEqual([limits.MAX_VOTE_BUDGET, limits.MAX_VOTE_BUDGET]);
+    expect(allocations).toEqual([{ a: 8, b: 8 }, { a: 8, b: 8 }]);
+  });
+
+  it("bounds the vote map by MAX_VOTE_MAP_ENTRIES and only keeps positive integers", () => {
+    // Arrange
+    const byId = Object.fromEntries(
+      Array.from({ length: limits.MAX_VOTE_MAP_ENTRIES + 3 }, (_, i) =>
+        i === limits.MAX_VOTE_MAP_ENTRIES + 2 ? [`tt${i}`, "bad"] : [`tt${i}`, i + 1]),
+    );
+    const raw = JSON.stringify({ budget: limits.MAX_VOTE_BUDGET, byId });
+
+    // Act
+    const state = parseVotes(raw);
+
+    // Assert
+    expect(Object.keys(state.byId)).toHaveLength(limits.MAX_VOTE_MAP_ENTRIES);
+    expect(Object.values(state.byId).every((count) => Number.isInteger(count) && count > 0)).toBe(true);
   });
 
   it("keeps the budget when the allocation map is missing", () => {
@@ -169,7 +227,7 @@ describe("vote parsing", () => {
     const results = inputs.map(parseVotes);
 
     // Assert
-    expect(results).toEqual(Array(4).fill({ budget: 10, byId: {} }));
+    expect(results).toEqual(Array(4).fill({ budget: 4, byId: {} }));
   });
 });
 
@@ -244,7 +302,7 @@ describe("storage round trips", () => {
     saveGistUser(broken, "");
 
     // Assert
-    expect(results).toEqual({ board: [], votes: { budget: 10, byId: {} }, user: "" });
+    expect(results).toEqual({ board: [], votes: { budget: 4, byId: {} }, user: "" });
   });
 
   it("works without any storage object", () => {
@@ -255,6 +313,6 @@ describe("storage round trips", () => {
     const results = [loadBoard(none), loadVotes(none), loadGistUser(none)];
 
     // Assert
-    expect(results).toEqual([[], { budget: 10, byId: {} }, ""]);
+    expect(results).toEqual([[], { budget: 4, byId: {} }, ""]);
   });
 });

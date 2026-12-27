@@ -90,6 +90,7 @@ describe("CI workflow", () => {
     const image = jobs.a11y!.container;
 
     // Assert
+    expect(image).toBe("mcr.microsoft.com/playwright:v1.66.0-noble");
     expect(image).toContain(`mcr.microsoft.com/playwright:v${version}`);
     expect(stepsText(jobs.a11y!)).toContain("pnpm test:a11y");
   });

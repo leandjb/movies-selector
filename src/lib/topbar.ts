@@ -9,6 +9,13 @@ export interface PillModel {
   ariaLabel: string;
 }
 
+export interface ReadinessModel {
+  state: "incomplete" | "complete";
+  count: number;
+  label: string;
+  ariaLabel: string;
+}
+
 interface VoteInput {
   budget?: number;
   allocated?: number;
@@ -27,10 +34,27 @@ export function missingVotes(input: VoteInput = {}): number {
 }
 
 export function pill(input: VoteInput): PillModel {
+  const state = readiness(input);
+  return {
+    state: state.state === "complete" ? "ready" : "missing",
+    count: state.count,
+    label: state.label,
+    ariaLabel: state.ariaLabel,
+  };
+}
+
+export function readiness(input: VoteInput): ReadinessModel {
   const missing = missingVotes(input);
-  if (missing === 0) return { state: "ready", count: 0, label: "All votes cast", ariaLabel: "All votes cast" };
-  const label = missing === 1 ? "1 vote missing" : `${missing} votes missing`;
-  return { state: "missing", count: missing, label, ariaLabel: label };
+  if (missing === 0) {
+    return {
+      state: "complete",
+      count: 0,
+      label: "Show winner",
+      ariaLabel: "Show winner",
+    };
+  }
+  const label = missing === 1 ? "1 vote left" : `${missing} votes left`;
+  return { state: "incomplete", count: missing, label, ariaLabel: label };
 }
 
 /** The board count chip, e.g. "3 / 9". */
@@ -43,6 +67,7 @@ export function countChip(input: { count?: number; limit?: number }): string {
 export function view(input: VoteInput & { count?: number; limit?: number }) {
   return {
     pill: pill(input),
+    readiness: readiness(input),
     chip: countChip({ count: input.count, limit: input.limit }),
     revealDisabled: toCount(input.count) === 0,
   };

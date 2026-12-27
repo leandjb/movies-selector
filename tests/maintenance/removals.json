@@ -1,0 +1,223 @@
+[
+  {
+    "category": "independent-details-route",
+    "requirement": "Legacy Details routes redirect to the board panel",
+    "command": "pnpm exec vitest run --project integration tests/integration/watch-panel.test.ts",
+    "source": {
+      "file": "tests/integration/details-page.test.ts",
+      "title": "Valid id loads the page and starts loading details for that id"
+    },
+    "replacement": {
+      "file": "tests/integration/watch-panel.test.ts",
+      "title": "legacy IMDb query opens temporary Details with Add to board"
+    }
+  },
+  {
+    "category": "independent-details-content",
+    "requirement": "About omits duplicated identity and cast",
+    "command": "pnpm exec vitest run --project integration tests/integration/watch-panel.test.ts",
+    "source": {
+      "file": "tests/integration/details-page.test.ts",
+      "title": "TMDB section renders for a movie with each available field"
+    },
+    "replacement": {
+      "file": "tests/integration/watch-panel.test.ts",
+      "title": "About renders compact available Details without duplicated identity or cast"
+    }
+  },
+  {
+    "category": "old-details-back-shell",
+    "requirement": "Modal Close is named, visible, and top-right",
+    "command": "pnpm exec vitest run --project integration tests/integration/dom-contract.test.ts",
+    "source": {
+      "file": "tests/integration/details-page.test.ts",
+      "title": "Back link returns to the board at the site base"
+    },
+    "replacement": {
+      "file": "tests/integration/dom-contract.test.ts",
+      "title": "Add routes have no visible Back controls and modal surfaces share x Close controls"
+    }
+  },
+  {
+    "category": "old-two-bar-shell",
+    "requirement": "The board uses one sticky status bar",
+    "command": "pnpm exec vitest run --project integration tests/integration/dom-contract.test.ts",
+    "source": {
+      "file": "tests/integration/dom-contract.test.ts",
+      "title": "Navbar holds brand, count, pill, and reveal"
+    },
+    "replacement": {
+      "file": "tests/integration/dom-contract.test.ts",
+      "title": "Board shell uses status and command rails: Hero column stacks the three controls"
+    }
+  },
+  {
+    "category": "old-empty-first-visit-seed",
+    "requirement": "A first visit starts with the seeded trilogy",
+    "command": "pnpm exec vitest run --project integration tests/integration/seed.test.ts",
+    "source": {
+      "file": "tests/integration/voting.test.ts",
+      "title": "First visit shows an empty board with a default budget of 4"
+    },
+    "replacement": {
+      "file": "tests/integration/seed.test.ts",
+      "title": "Fresh visitor sees three cards: first visit renders three loading seed cards in episode order"
+    }
+  },
+  {
+    "category": "old-empty-first-visit-empty-state",
+    "requirement": "Clearing the seeded board preserves the empty state across reloads",
+    "command": "pnpm exec vitest run --project integration tests/integration/seed.test.ts",
+    "source": {
+      "file": "tests/integration/voting.test.ts",
+      "title": "First visit shows an empty board with a default budget of 4"
+    },
+    "replacement": {
+      "file": "tests/integration/seed.test.ts",
+      "title": "Clear all survives reload: cleared board shows the empty state and the seed marker remains"
+    }
+  },
+  {
+    "category": "old-country-locale",
+    "requirement": "Fresh browser locale is ignored for persisted country selection",
+    "command": "pnpm exec vitest run --project unit tests/unit/watch-region.test.ts",
+    "source": {
+      "file": "tests/unit/watch-region.test.ts",
+      "title": "Browser locale has no supported region: falls back to Colombia"
+    },
+    "replacement": {
+      "file": "tests/unit/watch-region.test.ts",
+      "title": "Fresh browser locale is ignored"
+    }
+  },
+  {
+    "category": "row-only-search-navigation",
+    "requirement": "Add routes preserve key-driven cancellation",
+    "command": "pnpm exec vitest run --project integration tests/integration/title-search.test.ts",
+    "source": {
+      "file": "tests/integration/title-search.test.ts",
+      "title": "Search flow uses arrow navigation, Search text owns arrow keys, and Result count is announced"
+    },
+    "replacement": {
+      "file": "tests/integration/title-search.test.ts",
+      "title": "Result boundary navigation with %i result(s) reaches Back and returns"
+    }
+  },
+  {
+    "category": "emoji-dependent-details-selectors",
+    "requirement": "Application-authored UI uses English text and no emoji",
+    "command": "pnpm exec vitest run --project unit tests/unit/design-docs.test.ts",
+    "source": {
+      "file": "tests/integration/details-page.test.ts",
+      "title": "IMDb section renders the title, year, poster, and IMDb link"
+    },
+    "replacement": {
+      "file": "tests/unit/design-docs.test.ts",
+      "title": "detects application-authored emoji in Astro, TypeScript, CSS, and design recipes"
+    }
+  },
+  {
+    "category": "footer-attribution-surface",
+    "requirement": "Board has no visible footer surface",
+    "command": "pnpm exec vitest run --project integration tests/integration/dom-contract.test.ts",
+    "source": {
+      "file": "src/components/Attribution.astro",
+      "title": "Visible attribution component"
+    },
+    "replacement": {
+      "file": "tests/integration/dom-contract.test.ts",
+      "title": "removes the footer and preserves attribution in head metadata"
+    }
+  },
+  {
+    "category": "data-credits-control",
+    "requirement": "Board shell is footerless",
+    "command": "pnpm exec vitest run --project integration tests/integration/dom-contract.test.ts",
+    "source": {
+      "file": "src/layouts/BaseLayout.astro",
+      "title": "Data credits controller and visible disclosure"
+    },
+    "replacement": {
+      "file": "tests/a11y/theme.test.ts",
+      "title": "Attribution is represented in head metadata and no disclosure is rendered"
+    }
+  },
+  {
+    "category": "budget-progress-presentation",
+    "requirement": "Budget presentation no longer uses a progress bar",
+    "command": "pnpm exec vitest run --project integration tests/integration/voting.test.ts",
+    "source": {
+      "file": "src/components/BudgetControl.astro",
+      "title": "Vote-budget progress track and fill"
+    },
+    "replacement": {
+      "file": "tests/integration/voting.test.ts",
+      "title": "Budget remains numeric with no progress presentation"
+    }
+  },
+  {
+    "category": "visible-add-back-controls",
+    "requirement": "Add subroutes have no visible Back controls",
+    "command": "pnpm exec vitest run --project integration tests/integration/dom-contract.test.ts",
+    "source": {
+      "file": "src/components/AddModal.astro",
+      "title": "Visible Back controls on Add subroutes"
+    },
+    "replacement": {
+      "file": "tests/integration/dom-contract.test.ts",
+      "title": "Add routes have no visible Back controls and modal surfaces share x Close controls"
+    }
+  },
+  {
+    "category": "links-details-tab",
+    "requirement": "Details side panel has two tabs",
+    "command": "pnpm exec vitest run --project a11y tests/a11y/keyboard.test.ts",
+    "source": {
+      "file": "src/components/DetailsPanel.astro",
+      "title": "Links tab and tabpanel"
+    },
+    "replacement": {
+      "file": "tests/a11y/keyboard.test.ts",
+      "title": "Details tab, scroll, country, provider, Close, and stale-selection paths"
+    }
+  },
+  {
+    "category": "details-panel-meta",
+    "requirement": "About omits duplicated identity and cast",
+    "command": "pnpm exec vitest run --project integration tests/integration/watch-panel.test.ts",
+    "source": {
+      "file": "src/components/DetailsPanel.astro",
+      "title": "Repeated panel year, score, and source metadata"
+    },
+    "replacement": {
+      "file": "tests/integration/watch-panel.test.ts",
+      "title": "About renders compact available Details without duplicated identity or cast"
+    }
+  },
+  {
+    "category": "details-panel-poster",
+    "requirement": "About omits duplicated identity and cast",
+    "command": "pnpm exec vitest run --project integration tests/integration/watch-panel.test.ts",
+    "source": {
+      "file": "src/components/DetailsPanel.astro",
+      "title": "About poster renderer"
+    },
+    "replacement": {
+      "file": "tests/integration/watch-panel.test.ts",
+      "title": "About renders compact available Details without duplicated identity or cast"
+    }
+  },
+  {
+    "category": "details-panel-cast",
+    "requirement": "About omits duplicated identity and cast",
+    "command": "pnpm exec vitest run --project integration tests/integration/watch-panel.test.ts",
+    "source": {
+      "file": "src/components/DetailsPanel.astro",
+      "title": "About cast renderer"
+    },
+    "replacement": {
+      "file": "tests/integration/watch-panel.test.ts",
+      "title": "About renders compact available Details without duplicated identity or cast"
+    }
+  }
+]

@@ -34,6 +34,20 @@ services:
       context: .
       target: test
 
+  # Runs Chromium-backed accessibility tests in the Playwright image; no host browser is needed.
+  browser-test:
+    image: mcr.microsoft.com/playwright:v1.66.0-noble
+    working_dir: /app
+    volumes:
+      - .:/app
+      - browser_node_modules:/app/node_modules
+    environment:
+      CI: "true"
+    command:
+      - sh
+      - -c
+      - curl -fsSL https://get.pnpm.io/install.sh | env PNPM_VERSION=12.30.1 sh - >/dev/null 2>&1 && export PNPM_HOME=/root/.local/share/pnpm && export PATH=$$PNPM_HOME/bin:$$PATH && pnpm install --frozen-lockfile && pnpm test:a11y
+
   # Serves an immutable, production-like image of the site (built without a TMDB key).
   preview:
     image: movies-selector-preview
@@ -50,3 +64,4 @@ services:
 
 volumes:
   node_modules:
+  browser_node_modules:

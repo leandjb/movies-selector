@@ -2,6 +2,8 @@ import type { JSDOM } from "jsdom";
 import IndexPage from "../../src/pages/index.astro";
 import { mountBoardPage, type BoardPageController, type BoardPageOptions } from "../../src/scripts/board-page";
 import { loadPage, renderAstro, type PageOptions } from "./render";
+import { KEYS } from "../../src/lib/storage";
+import { PREQUEL_SEED_MARKER } from "../../src/lib/seed";
 
 let cachedHtml: string | undefined;
 /** The board page markup is static, so it is rendered once per test file. */
@@ -34,12 +36,21 @@ export interface BoardHarness {
 export interface OpenBoardOptions extends PageOptions {
   /** TMDB key for this "build"; empty means a keyless build. Defaults to a fixture key. */
   tmdbKey?: string;
+  /** Opt into a genuine first visit instead of the suite's no-seed default. */
+  seed?: boolean;
   mount?: Omit<BoardPageOptions, "window" | "tmdbKey">;
 }
 
 /** Renders the board page, loads it into a fresh JSDOM, and mounts the controller with fast queue pacing. */
 export async function openBoard(options: OpenBoardOptions = {}): Promise<BoardHarness> {
-  const dom = loadPage(await boardHtml(), options);
+  const storage = { ...(options.storage ?? {}) };
+  if (options.seed) {
+    delete storage[KEYS.board];
+    delete storage[KEYS.seed];
+  } else if (storage[KEYS.seed] === undefined) {
+    storage[KEYS.seed] = PREQUEL_SEED_MARKER;
+  }
+  const dom = loadPage(await boardHtml(), { ...options, storage });
   const { window } = dom;
   const { document } = window;
   const controller = mountBoardPage({
@@ -112,7 +123,7 @@ export function cardView(card: HTMLElement) {
     tmdb: visible(".badge--tmdb") ? (card.querySelector<HTMLAnchorElement>(".badge--tmdb")?.getAttribute("href") ?? null) : null,
     details: card.querySelector<HTMLAnchorElement>(".badge--details")?.getAttribute("href") ?? null,
     poster: card.querySelector<HTMLImageElement>(".menu__poster")?.getAttribute("src") ?? null,
-    votes: text(".vote__score"),
+    votes: card.dataset.votes ?? "0",
     loading: card.querySelector(".menu__poster-skeleton") !== null,
   };
 }

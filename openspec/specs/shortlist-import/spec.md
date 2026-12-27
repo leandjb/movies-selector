@@ -102,11 +102,11 @@ Each hydrated card SHALL display a badge row with the release year, the TMDB sco
 - **THEN** the year shows a placeholder while the IMDb link and the Details link still render from the movie's id
 
 ### Requirement: Remove a single movie from the board
-Each movie card SHALL provide a remove control (an "X" button) that, when activated, removes only that movie from the board immediately, without a confirmation dialog. Removing a movie SHALL also remove any votes allocated to that movie. The removal SHALL persist across page reloads. A movie that has been removed MAY be added again by submitting its link.
+The selected-card command rail SHALL provide a visible red `Remove` control with an accessible name identifying the selected movie. Activating it SHALL immediately remove only that movie and its votes without a confirmation dialog, persist the removal, and move focus to the next relevant card or Add movies.
 
 #### Scenario: Remove control deletes only its card
-- **WHEN** the visitor activates the remove control on a card
-- **THEN** that card is removed from the board and the other cards and their votes remain unchanged
+- **WHEN** the visitor activates Remove for the selected card
+- **THEN** that card is removed and the other cards and their votes remain unchanged
 
 #### Scenario: Votes are freed
 - **WHEN** a movie with allocated votes is removed
@@ -117,16 +117,16 @@ Each movie card SHALL provide a remove control (an "X" button) that, when activa
 - **THEN** the movie and its votes remain removed
 
 #### Scenario: Removed movie can be added again
-- **WHEN** the visitor submits an IMDb link for a movie that was previously removed
-- **THEN** a new card is created for it instead of being rejected as a duplicate
+- **WHEN** the visitor submits a valid title for a movie that was previously removed
+- **THEN** a new card is created instead of being rejected as a duplicate
 
 #### Scenario: Last removal restores the empty state
 - **WHEN** the last card on the board is removed
-- **THEN** the board shows its empty state and the clear-all and show-winner controls are disabled
+- **THEN** the board shows its empty state and focus moves to Add movies
 
 #### Scenario: Accessible remove control
-- **WHEN** a card renders
-- **THEN** its remove control has an accessible name identifying that movie and is operable by keyboard, and after removal focus moves to a keyboard-reachable target
+- **WHEN** the selected-card command rail renders
+- **THEN** Remove names the selected movie and is operable by keyboard and D-pad
 
 ### Requirement: Board persists per browser
 The board (movies and their fetched details) SHALL persist across page reloads using local storage under the key `shortlistBoard.v1`, with no backend or account. On load, the page SHALL restore the persisted board, including boards saved by the previous vanilla version of the site; movies whose details never loaded MAY be retried. Unknown or malformed stored entries SHALL be discarded without breaking the rest of the board.
@@ -146,28 +146,6 @@ The board (movies and their fetched details) SHALL persist across page reloads u
 #### Scenario: Malformed entries are discarded
 - **WHEN** the stored board contains an entry without a string `id` alongside valid entries
 - **THEN** the invalid entry is dropped and every valid entry is restored
-
-### Requirement: Clear all erases the board after confirmation
-The page SHALL provide a "Clear all" control that opens a confirmation dialog before any data is destroyed. Confirming the dialog SHALL remove every movie card and the votes allocated to them. Dismissing the dialog (cancel button, Esc key, or activating the backdrop) SHALL leave the board unchanged. The dialog SHALL trap keyboard focus while open and restore focus to the "Clear all" control when closed.
-
-#### Scenario: Confirming erases everything
-- **WHEN** the visitor activates "Clear all" and confirms the dialog
-- **THEN** all movie cards and their votes are removed and the board shows its empty state
-
-#### Scenario: Canceling keeps the board
-- **WHEN** the visitor opens the confirmation dialog and dismisses it with cancel, Esc, or the backdrop
-- **THEN** every movie card and its votes remain unchanged
-
-#### Scenario: Clear all is inert on an empty board
-- **WHEN** the board has no movies
-- **THEN** the "Clear all" control is disabled
-
-### Requirement: Empty board state
-When the board has no movies, the page SHALL show an inviting empty state that directs the visitor to paste a link or import a gist. The show-winner control SHALL be disabled while the board is empty.
-
-#### Scenario: First visit shows an empty board
-- **WHEN** the page loads with no persisted movies
-- **THEN** the board shows the empty state and the show-winner control is disabled
 
 ### Requirement: Import from a GitHub gist
 The page SHALL provide a gist import field that accepts a GitHub gist URL, a bare gist ID, or a GitHub username, together with an Import button. On submit with a URL or bare ID, the page SHALL fetch the gist directly from GitHub in the browser (no proxy, no key), read the gist's text file, and submit its content through the same add pipeline as a TXT import: duplicates rejected, the board limit enforced, links added in file order, and a summary reported. On submit with a GitHub username, the page SHALL present a pickable list of that user's importable public gists, and importing the gist chosen from that list SHALL flow through the same add pipeline. Gist import SHALL merge into the current board and MUST NOT clear it. If the reference cannot be parsed, the fetch fails, the gist does not exist, the gist contains no readable text file, or GitHub rate-limits the request, the page MUST show an error message and leave the board unchanged.
@@ -239,23 +217,31 @@ The page SHALL persist the last successfully submitted gist username in that bro
 - **THEN** the stored value is replaced by the newly submitted username
 
 ### Requirement: Board controls live in the navbar and hero control column
-The page SHALL present its board controls in a glass navbar and a hero control column instead of a mid-page toolbar: the navbar SHALL hold the brand, a live board-count chip (current movies against the limit), a votes-missing pill, and the show-winner control; the hero's right-hand column SHALL stack the vote-budget control (stepper with a progress bar of votes given and votes left), the add-by-IMDb-link form, and the gist import form. No mid-page status bar SHALL remain; the clear-all control SHALL sit as a small quiet control at the edge of the board section.
+The page SHALL present global status and the Show winner control in the sticky top status bar and SHALL present Add movies, selected-card actions, and Clear all in a symmetric sticky bottom command rail. The old hero control column MUST NOT remain; import and budget interactions SHALL open focused dialogs from the appropriate command or status control.
 
 #### Scenario: Navbar holds brand, count, pill, and reveal
 - **WHEN** the page loads
-- **THEN** the navbar shows the brand, the board-count chip, the votes-missing pill, and the show-winner button
+- **THEN** the top bar shows the brand, board count, vote status/budget control, and Show winner
 
 #### Scenario: Hero column stacks the three controls
-- **WHEN** the page loads
-- **THEN** the vote budget, add-by-link form, and gist import appear stacked in the hero's control column
+- **WHEN** the board renders
+- **THEN** the old hero column is absent and the bottom rail shows Add movies, selected-card actions, and Clear all in equal-height zones
 
 #### Scenario: Budget progress is visible
-- **WHEN** votes are allocated or returned
-- **THEN** the budget control's progress bar and remaining-votes label update to reflect votes given and votes left
+- **WHEN** the visitor activates the vote-status control in the top bar
+- **THEN** the Vote Budget dialog opens and traps focus until it is dismissed
 
 #### Scenario: Clear all sits at the board edge
-- **WHEN** the board has at least one movie
-- **THEN** a small clear-all control is reachable at the board section's edge, and it keeps its confirmation-dialog behavior
+- **WHEN** the board has movies
+- **THEN** Clear all is visible as a red control in the bottom board zone
+
+#### Scenario: Add opens as a dialog
+- **WHEN** the visitor activates Add movies
+- **THEN** the Add dialog opens with title search, Gist import, and direct-link entry choices
+
+#### Scenario: Vote progress remains visible while the dialog is closed
+- **WHEN** votes are allocated or returned
+- **THEN** the top vote-status control updates its allocated and remaining count immediately
 
 ### Requirement: Broken posters fall back to a placeholder
 If a movie's poster image fails to load, the card SHALL show a placeholder poster in place of the broken image while the rest of the fetched details remain displayed.
@@ -282,3 +268,271 @@ The shared add pipeline SHALL accept IMDb title links that include a locale path
 #### Scenario: Rejection rules are unchanged
 - **WHEN** submitted text contains no IMDb title link — a bare `tt` ID, a title link on a non-IMDb domain, or unrelated text
 - **THEN** no card is created and an error message is shown
+
+### Requirement: Clear all erases the board immediately
+The visible red Clear all control SHALL remove every movie and allocated vote immediately without a confirmation dialog. The application SHALL announce the result and move focus to Add movies when the board becomes empty.
+
+#### Scenario: Clear all erases everything
+- **WHEN** the visitor activates Clear all
+- **THEN** all cards and allocated votes are removed, persistence is cleared, and the empty state is shown
+
+#### Scenario: Clear all restores valid focus
+- **WHEN** Clear all empties the board
+- **THEN** focus moves to Add movies rather than remaining on a removed action
+
+#### Scenario: Clear all is inert on an empty board
+- **WHEN** the board has no movies
+- **THEN** Clear all is disabled and cannot mutate storage
+
+### Requirement: Import inputs are bounded
+Direct-link and Gist reference inputs SHALL be rejected before parsing when they exceed the configured character limit. Gist text SHALL be rejected before line parsing when it exceeds 64 KiB, and a single submission SHALL process no more than the configured number of title references.
+
+#### Scenario: Direct link input exceeds the limit
+- **WHEN** a visitor submits more than 2,048 characters in the direct-link input
+- **THEN** no reference parser or network request runs and the board remains unchanged
+
+#### Scenario: Gist file exceeds the limit
+- **WHEN** a selected Gist text file is larger than 64 KiB
+- **THEN** no links from that file are imported and an explicit size error is shown
+
+#### Scenario: Excess references are bounded
+- **WHEN** accepted text contains more references than the configured parsing cap
+- **THEN** only the bounded extraction work is performed and skipped excess is reported without creating unbounded work
+
+### Requirement: Gist discovery is paginated and bounded
+The username Gist list SHALL render at most 20 rows per page and SHALL cache no more than the configured summary ceiling. The application MUST NOT create one DOM row for every remote result returned in a large response.
+
+#### Scenario: More than one Gist page exists
+- **WHEN** a valid username has more importable Gists than one page limit
+- **THEN** only 20 rows are rendered and D-pad or keyboard navigation can reach the next page
+
+#### Scenario: Remote list is oversized
+- **WHEN** the remote Gist list exceeds the cache summary ceiling
+- **THEN** excess summaries remain unmaterialized and the list reports bounded pagination
+
+### Requirement: Stored shortlist state is bounded before restoration
+Board restoration SHALL validate IDs and field types, cap restored entries to nine, and cap string lengths before saving, hydrating, or rendering restored movies.
+
+#### Scenario: Stored board is oversized
+- **WHEN** local storage contains more than nine board entries
+- **THEN** only the first nine valid entries are restored and no hydration request is queued for excess entries
+
+#### Scenario: Stored strings are oversized
+- **WHEN** a stored title or poster URL exceeds the configured string limit
+- **THEN** the invalid field is dropped while the otherwise valid card remains safely restorable
+
+### Requirement: Add dialog supports title search
+The Add movies dialog SHALL offer Search a movie or series as its first path, followed by Gist import and direct-link entry. Selecting Search MUST open a focused query screen and SHALL NOT change existing board or vote state until a result is resolved and added.
+
+#### Scenario: Search is the first Add option
+- **WHEN** the visitor opens Add movies
+- **THEN** title search is the first full-row D-pad and keyboard target
+
+#### Scenario: Search is canceled
+- **WHEN** the visitor closes Search or returns from results without selecting a title
+- **THEN** the board, stored cards, and vote state remain unchanged
+
+### Requirement: Search additions use existing board rules
+A title selected through search SHALL use the same duplicate detection, insertion order, nine-card cap, metadata hydration, loading state, and import summary behavior as direct IMDb/TMDB links.
+
+#### Scenario: Search adds a free-slot title
+- **WHEN** the visitor selects a valid unique result on a board below nine cards
+- **THEN** one card is added in insertion order and normal hydration begins
+
+#### Scenario: Search cannot exceed the board cap
+- **WHEN** the board already has nine movies and a search result is selected
+- **THEN** no card is added and the existing board-full outcome is shown
+
+#### Scenario: Search duplicate is reported
+- **WHEN** the selected result resolves to an existing IMDb identity
+- **THEN** a duplicate outcome is shown and the existing card remains unchanged
+
+### Requirement: Search result failures preserve a useful focus
+After a selected result cannot be added, the dialog SHALL keep focus within the search screen and SHALL return focus to the selected result after controls are re-enabled. The board and persisted shortlist SHALL remain unchanged for that failure.
+
+#### Scenario: A result cannot be added
+- **WHEN** the selected result has no addable IMDb identity, is duplicated, is blocked by a full board, is keyless, or fails to resolve
+- **THEN** a plain-English status is announced and focus returns to that result
+
+#### Scenario: Network resolution times out
+- **WHEN** result identity resolution reaches its bounded timeout
+- **THEN** the error is announced, the result is usable again, and focus remains in the result list
+
+### Requirement: Result-list boundaries lead to Back
+The title-search list SHALL connect its lower boundary to the visible Back action. Down from the last result SHALL focus Back, and Up from Back SHALL focus the last result.
+
+#### Scenario: Six results reach Back
+- **WHEN** six results are visible and the visitor presses Down from the sixth
+- **THEN** focus moves to Back
+
+#### Scenario: Eight results reach Back
+- **WHEN** the maximum eight results are visible and the visitor presses Down from the eighth
+- **THEN** focus moves to Back
+
+### Requirement: Search keeps the bounded result model
+Title search SHALL accept 2 through 60 characters, return at most eight valid candidates, and SHALL NOT paginate or create DOM rows beyond the bounded result set.
+
+#### Scenario: Search results reach the cap
+- **WHEN** TMDB returns more than eight valid candidates
+- **THEN** the UI renders eight candidates and no unbounded continuation list
+
+#### Scenario: Search is keyless
+- **WHEN** no valid TMDB key is configured
+- **THEN** no search request is sent, a plain-English unavailable state is shown, and other Add methods remain reachable
+
+### Requirement: Search errors use plain English
+Search, empty, duplicate, no-identity, full-board, and keyless messages SHALL explain the problem in short English and name a useful next step without exposing internal identifier or request terminology.
+
+#### Scenario: A title lacks an addable identity
+- **WHEN** a selected title cannot produce an addable identity
+- **THEN** the status says the title cannot be added and asks the visitor to choose another result
+
+#### Scenario: Search finds nothing
+- **WHEN** a valid query returns no candidates
+- **THEN** the status asks the visitor to try another name
+
+### Requirement: A genuine first visit starts with the prequel trilogy
+When both the board key and the seed marker are absent, the site SHALL create three loading cards in this order: Episode I `tt0120915`, Episode II `tt0121765`, and Episode III `tt0121766`. The cards SHALL render before metadata finishes.
+
+#### Scenario: Fresh visitor sees three cards
+- **WHEN** the board key and seed marker do not exist
+- **THEN** exactly three cards render in episode order and each begins hydration
+
+#### Scenario: A valid existing board is restored
+- **WHEN** the board key exists with compatible movies
+- **THEN** the site restores that board and does not insert seed cards
+
+### Requirement: The seed runs only once
+The site SHALL persist a bounded seed marker before seed hydration starts. A present board key, marker, malformed stored board, removed seed card, or explicitly cleared board SHALL prevent reseeding.
+
+#### Scenario: Clear all survives reload
+- **WHEN** the visitor clears all three seed cards and reloads
+- **THEN** the board remains empty because the seed marker survives
+
+#### Scenario: The last card is removed
+- **WHEN** the visitor removes the final card from a seeded board and reloads
+- **THEN** the board remains empty and no seed request starts
+
+#### Scenario: Stored board is malformed
+- **WHEN** a board key exists but normalizes to no usable cards
+- **THEN** the site does not treat the storage as a first visit and does not reseed
+
+### Requirement: Seed failures remain honest and independent
+Each seed card SHALL hydrate independently through TMDB and IMDb fallback. A failed source MUST affect only its card, and no title, year, score, poster, or provider SHALL be fabricated.
+
+#### Scenario: One seed card falls back to IMDb
+- **WHEN** TMDB fails for Episode II but IMDb responds
+- **THEN** Episode II becomes ready from IMDb while the other cards continue independently
+
+#### Scenario: One seed card fails completely
+- **WHEN** neither source provides usable data for one seed card
+- **THEN** that card enters the honest error state and the other cards remain usable
+
+### Requirement: Explicitly cleared board state
+When the board has no movies after a visitor has removed or cleared them, the page SHALL show an inviting empty state that directs the visitor to paste a link or import a gist. The show-winner control SHALL be disabled while the board is empty.
+
+#### Scenario: Cleared board shows the empty state
+- **WHEN** the board contains no movies after an explicit Clear all or last-card removal
+- **THEN** the page shows the empty state and the show-winner control is disabled
+
+### Requirement: Add action reflects board capacity
+The board-level `Add movies` action SHALL be enabled while fewer than nine cards exist and SHALL be disabled at exactly nine cards. The action SHALL keep the same position and dimensions while its state changes.
+
+#### Scenario: Free capacity keeps Add enabled
+- **WHEN** the board contains zero through eight cards
+- **THEN** `Add movies` is enabled and can open the Add dialog
+
+#### Scenario: Nine cards disable Add
+- **WHEN** the ninth card is successfully added
+- **THEN** `Add movies` becomes disabled
+- **AND** pointer, keyboard, or D-pad activation cannot open the Add dialog
+
+#### Scenario: Removing a card restores Add
+- **WHEN** a ninth-card board returns to eight cards
+- **THEN** `Add movies` becomes enabled without a reload
+
+### Requirement: Add dialog presents search and advanced imports
+The Add movies dialog SHALL present `Search by title` and `Advanced imports` as its only first-level choices. Existing accepted inputs and import limits SHALL remain unchanged.
+
+#### Scenario: Add dialog opens at its main level
+- **WHEN** the visitor activates `Add movies`
+- **THEN** the dialog shows Search by title and Advanced imports
+- **AND** link, username, and Gist fields are not shown until Advanced imports is activated
+
+#### Scenario: Search remains a direct path
+- **WHEN** the visitor chooses Search by title
+- **THEN** the existing title-search form opens
+- **AND** selecting a result uses the existing board add pipeline
+
+### Requirement: Advanced imports expose three bounded routes
+Advanced imports SHALL show separate entry points for an IMDb/TMDB link, a GitHub username, and a Gist URL or ID. Each route SHALL use the existing validation, request limits, duplicate detection, board capacity, and import summary behavior.
+
+#### Scenario: Direct link route
+- **WHEN** the visitor chooses the IMDb/TMDB link route
+- **THEN** a single-link form appears
+- **AND** submitting a valid unique title adds it through the current add pipeline
+
+#### Scenario: GitHub username route
+- **WHEN** the visitor submits a GitHub username
+- **THEN** an importable Gist picklist appears
+- **AND** choosing a Gist imports it through the existing bounded pipeline
+
+#### Scenario: Gist reference route
+- **WHEN** the visitor submits a Gist URL or ID
+- **THEN** that Gist is loaded and reviewed before its titles are imported
+- **AND** invalid, duplicate, and over-capacity references use existing summaries
+
+### Requirement: Dialog Back preserves the flow hierarchy
+Back SHALL move from a subflow to Advanced imports and from Advanced imports to the Add dialog's main level. Closing at any level SHALL leave the board unchanged unless an action has already completed.
+
+#### Scenario: Back exits one level
+- **WHEN** the visitor activates Back in a link, username, Gist, or search subflow
+- **THEN** the prior dialog level appears
+- **AND** the board remains unchanged
+
+#### Scenario: Close cancels an unfinished subflow
+- **WHEN** the visitor closes Add movies before an import completes
+- **THEN** the open work is canceled or invalidated
+- **AND** focus returns to the Add movies trigger
+
+### Requirement: Add subroutes have no visible Back controls
+Add main, Search, Advanced, link, username, and Gist screens SHALL NOT render visible Back buttons. Pointer and touch users SHALL use the top-right Close action to leave the dialog, then reopen it to choose another route.
+
+#### Scenario: A subroute opens
+- **WHEN** any Add route opens
+- **THEN** no visible `Back` button is present in that route
+
+### Requirement: D-pad Back preserves the Add hierarchy
+The Add dialog SHALL still handle the `Back` key or remote event. Back SHALL return to the prior screen when a hierarchy exists, cancel the obsolete screen work, and restore focus to the control that opened it.
+
+#### Scenario: Back leaves a direct-link route
+- **WHEN** a keyboard or D-pad visitor presses Back from a direct-link route
+- **THEN** the Advanced route becomes active and focus returns to the link route choice
+
+#### Scenario: Back leaves the main level
+- **WHEN** Back is activated from the main Add level
+- **THEN** the dialog closes and focus returns to Add movies
+
+### Requirement: Critical Add routes have end-to-end browser coverage
+Title search, direct link, GitHub username, and Gist URL or ID SHALL each be proven in the Dockerized Playwright environment for activation, completion, failure, cancellation, and focus return.
+
+#### Scenario: Every route is exercised
+- **WHEN** the browser suite runs
+- **THEN** each Add route completes at least one successful or recoverable flow without pointer input
+
+### Requirement: Add choice lists are spatially navigable
+The Add dialog's visible main and Advanced choice lists SHALL support Up and Down focus movement without changing focus out of the dialog. Enter SHALL activate only the focused choice, and arrow keys SHALL not wrap past the first or last visible choice.
+
+#### Scenario: Main choices move with D-pad
+- **WHEN** a visitor opens Add movies and presses Down from Search by title
+- **THEN** Advanced imports receives focus without activating it
+- **AND** pressing Enter then opens the Advanced route list
+
+#### Scenario: Main choice boundaries do not wrap
+- **WHEN** the first or last main choice is focused and the visitor presses beyond that edge
+- **THEN** focus remains on that boundary choice
+
+#### Scenario: Advanced routes move in visual order
+- **WHEN** the Advanced route list is visible and the visitor presses Down or Up
+- **THEN** focus moves between direct link, GitHub username, and Gist reference choices in rendered order
+- **AND** Enter activates only the focused route

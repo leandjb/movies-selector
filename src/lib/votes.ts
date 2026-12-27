@@ -1,4 +1,4 @@
-import { MAX_BUDGET, MIN_BUDGET } from "./storage";
+import { MAX_VOTE_BUDGET, MIN_VOTE_BUDGET } from "./limits";
 import type { Movie, VoteState } from "./types";
 
 /*
@@ -7,7 +7,7 @@ import type { Movie, VoteState } from "./types";
  */
 
 export function clampBudget(next: number): number {
-  return Math.min(MAX_BUDGET, Math.max(MIN_BUDGET, Math.round(next)));
+  return Math.min(MAX_VOTE_BUDGET, Math.max(MIN_VOTE_BUDGET, Math.round(next)));
 }
 
 export const allocatedTo = (state: VoteState, id: string): number => state.byId[id] ?? 0;

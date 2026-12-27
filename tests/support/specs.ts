@@ -64,7 +64,21 @@ function capabilities(dir: string): string[] {
   return existsSync(dir) ? readdirSync(dir).filter((n) => existsSync(join(dir, n, "spec.md"))) : [];
 }
 
-/** Every scenario name in force: main specs merged with all active change deltas. */
+function changeIsComplete(changeDir: string): boolean {
+  const tasksPath = join(changeDir, "tasks.md");
+  if (!existsSync(tasksPath)) return false;
+
+  let sawTask = false;
+  for (const line of readFileSync(tasksPath, "utf8").split(/\r?\n/)) {
+    const checkbox = /^\s*- \[([ xX])\]/.exec(line);
+    if (!checkbox) continue;
+    sawTask = true;
+    if (checkbox[1]!.toLowerCase() !== "x") return false;
+  }
+  return sawTask;
+}
+
+/** Every scenario name in force: main specs merged with completed active change deltas. */
 export function collectScenarios(root: string): string[] {
   const state = new Map<string, Requirement[]>();
   const specsDir = join(root, "openspec/specs");
@@ -76,7 +90,9 @@ export function collectScenarios(root: string): string[] {
     ? readdirSync(changesDir).filter((n) => n !== "archive" && existsSync(join(changesDir, n, "specs")))
     : [];
   for (const change of changes.sort()) {
-    const deltaDir = join(changesDir, change, "specs");
+    const changeDir = join(changesDir, change);
+    if (!changeIsComplete(changeDir)) continue;
+    const deltaDir = join(changeDir, "specs");
     for (const cap of capabilities(deltaDir)) {
       const delta = parseDelta(readFileSync(join(deltaDir, cap, "spec.md"), "utf8"));
       state.set(cap, applyDelta(state.get(cap) ?? [], delta));
@@ -92,7 +108,8 @@ export function collectTestTitles(root: string): string[] {
     const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
     const visit = (node: ts.Node): void => {
       if (ts.isCallExpression(node)) {
-        const callee = node.expression;
+        let callee = node.expression;
+        while (ts.isCallExpression(callee)) callee = callee.expression;
         const name = ts.isIdentifier(callee)
           ? callee.text
           : ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression)

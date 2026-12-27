@@ -1,4 +1,5 @@
 import type { MediaType } from "../types";
+import { LimitPolicy, limits } from "../limits";
 
 /** TMDB v3 clients: URL builders and response normalizers (no network, no DOM). */
 
@@ -30,6 +31,15 @@ export interface TmdbDetails extends TmdbSummary {
   pageUrl: string;
 }
 
+export interface TmdbTitleCandidate {
+  tmdbId: number;
+  mediaType: MediaType;
+  title: string;
+  year: number | null;
+  posterUrl: string | null;
+  rating: number | null;
+}
+
 type Json = Record<string, unknown>;
 const isRecord = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
 const str = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" ? v : null);
@@ -43,6 +53,27 @@ export const detailsUrl = (type: MediaType, tmdbId: number, key: string): string
 
 export const externalIdsUrl = (type: MediaType, tmdbId: number, key: string): string =>
   `${TMDB_API}/${type}/${tmdbId}/external_ids?api_key=${encodeURIComponent(key)}`;
+
+export const watchRegionsUrl = (key: string): string =>
+  `${TMDB_API}/watch/providers/regions?api_key=${encodeURIComponent(key)}`;
+
+export const watchProvidersUrl = (type: MediaType, tmdbId: number, key: string): string =>
+  `${TMDB_API}/${type}/${tmdbId}/watch/providers?api_key=${encodeURIComponent(key)}`;
+
+export function normalizeTitleSearchQuery(raw: unknown, policy: LimitPolicy = limits): string {
+  const value = typeof raw === "string" ? raw : "";
+  policy.assertTextLength(value, policy.MAX_SEARCH_QUERY_CHARS, "title_search_query");
+  return value.trim().replace(/\s+/g, " ");
+}
+
+export function titleSearchUrl(query: string, key: string, language?: string): string {
+  const url = new URL(`${TMDB_API}/search/multi`);
+  url.searchParams.set("api_key", key);
+  url.searchParams.set("query", query);
+  url.searchParams.set("include_adult", "false");
+  if (language?.trim()) url.searchParams.set("language", language.trim());
+  return url.toString();
+}
 
 export const posterUrl = (path: unknown, size = "w500"): string | null => {
   const p = str(path);
@@ -58,6 +89,30 @@ export function roundScore(average: unknown, count: unknown): number | null {
   const votes = num(count);
   if (avg === null || votes === null || votes <= 0) return null;
   return Math.round(avg * 10) / 10;
+}
+
+export function normalizeTitleSearchResults(payload: unknown, policy: LimitPolicy = limits): TmdbTitleCandidate[] {
+  if (!isRecord(payload) || !Array.isArray(payload.results)) return [];
+
+  const candidates: TmdbTitleCandidate[] = [];
+  for (const entry of payload.results) {
+    if (!isRecord(entry) || candidates.length >= policy.MAX_SEARCH_RESULTS) break;
+    const type = entry.media_type;
+    if (type !== "movie" && type !== "tv") continue;
+    const id = entry.id;
+    if (typeof id !== "number" || !Number.isInteger(id) || id <= 0) continue;
+    const title = str(type === "movie" ? entry.title : entry.name);
+    if (title === null) continue;
+    candidates.push({
+      tmdbId: id,
+      mediaType: type,
+      title,
+      year: yearOf(type === "movie" ? entry.release_date : entry.first_air_date),
+      posterUrl: posterUrl(entry.poster_path),
+      rating: roundScore(entry.vote_average, entry.vote_count),
+    });
+  }
+  return candidates;
 }
 
 function yearOf(date: unknown): number | null {
@@ -108,7 +163,7 @@ export function normalizeDetails(payload: unknown, type: MediaType): TmdbDetails
   const castRaw = isRecord(payload.credits) && Array.isArray(payload.credits.cast) ? payload.credits.cast : [];
   const cast: CastMember[] = castRaw
     .flatMap((c) => (isRecord(c) && str(c.name) ? [{ name: str(c.name)!, character: str(c.character) }] : []))
-    .slice(0, 10);
+    .slice(0, limits.MAX_CAST_MEMBERS);
   const videos = isRecord(payload.videos) && Array.isArray(payload.videos.results) ? payload.videos.results : [];
   const trailer = videos.find((v) => isRecord(v) && v.site === "YouTube" && v.type === "Trailer" && str(v.key));
   const trailerKey = isRecord(trailer) ? str(trailer.key) : null;

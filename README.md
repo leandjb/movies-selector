@@ -5,12 +5,17 @@ GitHub gist of links), set a vote budget, cast your votes in private, then
 reveal the winner on demand. No server, no accounts: everything stays in your
 browser.
 
+The active architecture is a one-board UI with an in-place Details side panel.
+The implementation uses a legacy-route redirect for old `/movie/` URLs rather than
+a second rendered movie page.
+
 It is an [Astro](https://astro.build) static site written in strict TypeScript,
 with an orange vertical gradient and liquid-glass panes. Movie data comes from
 **TMDB first** (title, year, poster, score, and a details page with cast and
 trailer), with **IMDb's suggestion endpoint via the fixed `proxy.cors.dev` CORS
 transport** as the fallback. Votes, the
-board, and your gist username persist in `localStorage`. The site is published
+board, your gist username, and the one-time seed marker persist in `localStorage`.
+The site is published
 to GitHub Pages at <https://leandjb.github.io/movies-selector/>.
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
@@ -26,7 +31,9 @@ pnpm install --frozen-lockfile
 cp .env.example .env          # then put your TMDB v3 API key after the = sign (optional)
 pnpm exec astro check         # type-check the site
 pnpm build                    # build the static site into dist/
-pnpm test                     # unit + integration + accessibility
+pnpm test:unit                # Node-only unit suite
+pnpm test:integration         # Node-only integration suite
+docker compose run --rm browser-test  # containerized Chromium suite
 ```
 
 `pnpm dev` starts the dev server on <http://localhost:4321/movies-selector/> and
@@ -62,8 +69,23 @@ Paste an IMDb title link or a TMDB title link (`themoviedb.org/movie/<id>` or
 `/tv/<id>`, with optional locale, slug, and query string) into the input, a
 `.txt` gist, or the gist picklist. A TMDB link resolves to the title's IMDb id
 (one request), so both link kinds name the same card. A title that has no IMDb
-id cannot be added. The details page also opens by TMDB reference:
-`movie/?tmdb=movie-278` or `movie/?tmdb=tv-1396`.
+id cannot be added. Legacy Details links open the board side panel:
+`/movie/?id=tt0111161` or `/movie/?tmdb=movie-278&details=1`.
+The compatibility page is redirect-only; it contains no second Details UI.
+Inside the board, Details uses three D-pad-equivalent focus levels: active tab,
+active body, and visible enabled body controls. Down enters the body or first
+control, Up at the top of a body or Left/Right returns to the tab, and Up/Down
+scrolls About or traverses Watch and About controls. Back or Escape moves up
+one level until the tab, where one more closes Details and restores the latest
+selected card. An open country selector closes first and returns to its control.
+
+The Add dialog also offers TMDB title search for movie or series names. A
+search is 2–60 characters, is submitted explicitly, and returns at most eight
+ranked movie/TV candidates. Each candidate keeps a TMDB media type and id,
+title, optional year, poster, and score. Selecting a candidate resolves its
+TMDB external IMDb id before the existing duplicate, nine-card, storage, and
+hydration pipeline runs. Search is unavailable in keyless builds and never
+creates a board card without a usable IMDb identity.
 
 ## Scripts
 
@@ -72,15 +94,17 @@ id cannot be added. The details page also opens by TMDB reference:
 | `pnpm dev` | Astro dev server on port 4321 |
 | `pnpm build` | static build into `dist/` |
 | `pnpm preview` | serve the built `dist/` |
-| `pnpm test` | all three levels: unit, integration, a11y |
+| `pnpm test` | all three levels; run inside the pinned Playwright container |
 | `pnpm test:unit` | pure modules, token contrast, AAA and spec-coverage guards, build checks |
 | `pnpm test:integration` | pages rendered with the Astro Container API, driven in jsdom with MSW |
-| `pnpm test:a11y` | built site in Chromium: axe-core, pixel-sampled contrast, theme, keyboard |
+| `pnpm test:a11y` | Chromium command used only by the `browser-test` service and the containerized CI job |
 | `pnpm test:compose` | Compose smoke suite (needs Docker; excluded from `pnpm test`) |
+| `pnpm test:maintenance inventory/compare` | requirement coverage and before/after cleanup inventory |
 | `pnpm exec astro check` | TypeScript and Astro diagnostics |
 | `pnpm exec impeccable detect dist` | design detector over the build |
 
-`pnpm test:a11y` needs Chromium once: `pnpm exec playwright install chromium`.
+Chromium-backed tests run in the pinned Playwright container. Host Chromium and
+host Playwright browser installation are not required.
 
 ## Docker Compose
 
@@ -93,8 +117,11 @@ version from `package.json`, and install dependencies from the frozen lockfile.
 # Astro dev server on the working tree (edits show on the next request)
 docker compose up dev
 
-# run the full suite (with Chromium) in the pinned toolchain; exits with the suite status
+# run unit and integration suites in the pinned Node toolchain; exits with the suite status
 docker compose run --rm test
+
+# run Chromium-backed accessibility tests in the pinned Playwright image
+docker compose run --rm browser-test
 
 # serve an immutable, production-like image once it is healthy
 docker compose up -d --wait preview
@@ -125,14 +152,14 @@ public repository, Settings → Pages → Source "GitHub Actions", and the
 .
 ├── astro.config.mjs        # static output, site and base path, trailing slash
 ├── src/
-│   ├── pages/              # index.astro (board), movie/index.astro (details)
-│   ├── layouts/            # BaseLayout: head, navbar, footer, attribution
+│   ├── pages/              # index.astro (board), movie/index.astro (legacy redirect)
+│   ├── layouts/            # BaseLayout: head, navbar, and shared page shell
 │   ├── components/         # Navbar, Hero, BudgetControl, AddLinkForm, GistImport, Board,
-│   │                       # MovieCard (template), WinnerModal, ClearModal, ToastRegion,
-│   │                       # DetailsTmdb, DetailsImdb, Attribution
+│   │                       # BoardShell, CommandRail, DetailsPanel, MovieCard,
+│   │                       # WinnerModal, ClearModal, and ToastRegion
 │   ├── lib/                # pure, DOM-free logic (links, board, votes, winner, queue,
-│   │   └── metadata/       # storage, gist, topbar, toast) and the TMDB/IMDb clients
-│   ├── scripts/            # board-page.ts and details-page.ts: DOM controllers
+│   │   └── metadata/       # storage, gist, topbar, limits, request coordinator, watch and TMDB/IMDb clients
+│   ├── scripts/            # board, panel, search, watch, and command DOM controllers
 │   └── styles/             # tokens, glass, layout, components
 ├── public/                 # favicon and the TMDB logo
 ├── tests/{unit,integration,a11y,compose}/   # Vitest, one folder per level
@@ -147,15 +174,18 @@ public repository, Settings → Pages → Source "GitHub Actions", and the
 ```mermaid
 flowchart LR
   PAGE[index.astro] --> BP[board-page.ts]
-  DET[movie/index.astro] --> DP[details-page.ts]
   BP --> BOARD[board.ts]
   BP --> VOTES[votes.ts]
   BP --> WIN[winner.ts]
   BP --> Q[queue.ts]
   BP --> RES[metadata/resolve.ts]
   BP --> GIST[gist.ts and gists-list.ts]
-  DP --> BOARD
-  DP --> RES
+  BP --> PANEL[DetailsPanel]
+  Q --> COORD[request-coordinator.ts]
+  RES --> COORD
+  GIST --> COORD
+  PANEL --> COORD
+  PANEL --> RES
   BOARD --> ST[storage.ts]
   VOTES --> ST
   ST --> LS[(localStorage: shortlistBoard.v1, movieVotes.v1, gistUser.v1)]
@@ -199,12 +229,27 @@ four requests. IMDb fallback requests use only `proxy.cors.dev`, omit browser
 credentials and custom headers, and do not expose the TMDB credential or accept a
 visitor-selected upstream host.
 
-### Details page
+The global request coordinator owns metadata, search, Details, regions,
+providers, and imports. It enforces the shared concurrency ceiling, gives
+interactive work priority with bounded background aging, deduplicates matching
+requests, caches successful session values, and invalidates stale tokens.
+Timeout, retry, pacing, cache, and queue limits come from `LimitPolicy`.
+Watch provider requests use one title-level TMDB snapshot and derive the
+selected country from it without repeating the title endpoint. Country changes
+cancel or invalidate older title/country generations and keep one persistent
+`Name (ISO)` country control.
 
-`movie/?id=tt…` is a static shell. `details-page.ts` validates the id, then loads a
-TMDB section (find, then `/movie/{id}` or `/tv/{id}` with credits and videos) and an
-IMDb section in parallel, and offers "Add to board" using the same board rules as
-the board page.
+### Compatibility redirect
+
+The legacy `/movie/` route accepts old `id` or `tmdb` links and redirects under
+the configured base path into the board. Details live in the full board side panel,
+where About, Watch, and Links load through the same coordinator state and stale
+cancellation rules as the selected card. An absent legacy title may show temporary
+Details with an Add to board action, but it is not added silently.
+
+A genuine first visit gets a seeded prequel trilogy: Episode I, Episode II, and
+Episode III. Existing boards, malformed storage, and explicit Clear/Remove state
+prevent reseeding.
 
 ## Testing
 

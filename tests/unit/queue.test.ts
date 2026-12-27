@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createQueue } from "../../src/lib/queue";
+import { MAX_CONCURRENCY, MAX_RETRIES_PER_SOURCE, REQUEST_TIMEOUT_MS } from "../../src/lib/limits";
 
 interface Deferred<T> {
   promise: Promise<T>;
@@ -25,6 +26,102 @@ afterEach(() => {
 });
 
 describe("queue", () => {
+  it("uses central timeout, retry, and concurrency ceilings", async () => {
+    // Arrange
+    const queue = createQueue<string, string>({
+      worker: vi.fn(async (id) => id),
+      concurrency: MAX_CONCURRENCY,
+    });
+
+    // Act
+    const pending = queue.enqueue("a", "a");
+    await vi.advanceTimersByTimeAsync(0);
+    const result = await pending;
+
+    // Assert
+    expect(result).toBe("a");
+    expect(queue.concurrency).toBe(MAX_CONCURRENCY);
+    expect(MAX_RETRIES_PER_SOURCE).toBe(1);
+    expect(REQUEST_TIMEOUT_MS).toBe(10_000);
+  });
+
+  it("timeouts and retries remain bounded", async () => {
+    // Arrange
+    let attempts = 0;
+    const queue = createQueue<string, string>({
+      worker: async () => {
+        attempts += 1;
+        if (attempts === 1) throw new Error("boom");
+        return "ok";
+      },
+      retries: 1,
+      timeoutMs: 100,
+      concurrency: 1,
+      gap: 0,
+      jitter: 0,
+    });
+
+    // Act
+    const pending = queue.enqueue("a", "a");
+    await vi.advanceTimersByTimeAsync(100);
+    const result = await pending;
+
+    // Assert
+    expect(result).toBe("ok");
+    expect(attempts).toBe(2);
+  });
+
+  it("rejects a worker that exceeds the configured timeout", async () => {
+    // Arrange
+    const queue = createQueue<string, string>({
+      worker: () => new Promise<string>(() => undefined),
+      timeoutMs: 100,
+      concurrency: 1,
+      gap: 0,
+      jitter: 0,
+    });
+    const pending = queue.enqueue("a", "a");
+    const outcomePromise = pending.then(
+      () => "resolved",
+      (error: Error) => error.message,
+    );
+
+    // Act
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(100);
+    const outcome = await outcomePromise;
+
+    // Assert
+    expect(outcome).toBe("timed out");
+  });
+
+  it("a cancelled key can be reused without inheriting stale work", async () => {
+    // Arrange
+    const gate = deferred<string>();
+    const worker = vi.fn((id: string) => (id === "a" ? gate.promise : Promise.resolve(id)));
+    const queue = createQueue<string, string>({
+      worker,
+      concurrency: 1,
+      gap: 0,
+      jitter: 0,
+    });
+    const running = queue.enqueue("a", "a");
+    const cancelledPromise = queue.enqueue("b", "b").catch((error: Error) => error.message);
+    await vi.advanceTimersByTimeAsync(0);
+
+    // Act
+    const cancelled = queue.cancel("b");
+    const reused = queue.enqueue("b", "b");
+    gate.resolve("a");
+    await running;
+    await vi.advanceTimersByTimeAsync(0);
+
+    // Assert
+    expect(cancelled).toBe(true);
+    expect(await cancelledPromise).toContain("cancelled");
+    await expect(reused).resolves.toBe("b");
+  });
+
   it("Bulk import fills the concurrency window and never exceeds it", async () => {
     // Arrange
     const pending = new Map<string, Deferred<string>>();

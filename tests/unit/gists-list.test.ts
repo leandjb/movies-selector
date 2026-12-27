@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { GistError } from "../../src/lib/gist";
-import { listUserGists } from "../../src/lib/gists-list";
+import { listUserGists, paginateGistSummaries } from "../../src/lib/gists-list";
 
 const json = (body: unknown, init: ResponseInit = {}) => new Response(JSON.stringify(body), { status: 200, ...init });
 const asFetch = (fn: (url: string) => Promise<Response>) => fn as unknown as typeof fetch;
@@ -15,6 +15,24 @@ async function codeOf(promise: Promise<unknown>): Promise<string> {
 }
 
 describe("listing a user's gists", () => {
+  it("caches no more than 100 summaries and paginates 20 rows", async () => {
+    // Arrange
+    const data = Array.from({ length: 101 }, (_, i) => ({
+      id: `g${i}`,
+      description: `Gist ${i}`,
+      files: { "movies.txt": { filename: "movies.txt", type: "text/plain" } },
+    }));
+    const fetchImpl = vi.fn(async () => json(data));
+
+    // Act
+    const gists = await listUserGists("octocat", fetchImpl as unknown as typeof fetch);
+    const page = paginateGistSummaries(gists, 0);
+
+    // Assert
+    expect(gists).toHaveLength(100);
+    expect(page).toHaveLength(20);
+  });
+
   it("Picklist shows importable gists only, mapped to id, title, and date", async () => {
     // Arrange
     const data = [

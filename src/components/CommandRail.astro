@@ -1,0 +1,27 @@
+<nav class="command-rail glass" id="command-rail" aria-label="Board actions">
+  <section class="command-rail__zone command-rail__zone--add" aria-label="Add movies">
+    <button class="command-rail__button command-rail__button--primary" id="add-movies" type="button" aria-label="Add movies" title="Add movies">
+      <svg class="command-rail__icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+      <span class="command-rail__label">Add movies</span>
+    </button>
+  </section>
+  <section class="command-rail__zone command-rail__zone--selected" aria-label="Selected movie actions">
+    <button class="command-rail__button" id="rail-details" type="button" aria-label="Details" title="Details" disabled>
+      <svg class="command-rail__icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" /><path d="M12 11v6M12 7h.01" /></svg>
+      <span class="command-rail__label">Details</span>
+    </button>
+    <button class="command-rail__button command-rail__button--vote" id="rail-vote-dec" type="button" aria-label="Remove a vote from selected movie" title="Remove a vote" disabled><span aria-hidden="true">−</span></button>
+    <span class="command-rail__count" id="rail-vote-count" aria-live="polite">0</span>
+    <button class="command-rail__button command-rail__button--vote" id="rail-vote-inc" type="button" aria-label="Add a vote to selected movie" title="Add a vote" disabled><span aria-hidden="true">+</span></button>
+    <button class="command-rail__button command-rail__button--danger" id="rail-remove" type="button" aria-label="Remove selected movie" title="Remove" disabled>
+      <svg class="command-rail__icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13" /></svg>
+      <span class="command-rail__label">Remove</span>
+    </button>
+  </section>
+  <section class="command-rail__zone command-rail__zone--clear" aria-label="Clear board">
+    <button class="command-rail__button command-rail__button--danger" id="clear-all" type="button" aria-label="Clear all" title="Clear all" disabled>
+      <svg class="command-rail__icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" /></svg>
+      <span class="command-rail__label">Clear all</span>
+    </button>
+  </section>
+</nav>

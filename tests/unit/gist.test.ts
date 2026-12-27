@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { classifyGistRef, fetchGistText, GistError, parseGistRef } from "../../src/lib/gist";
+import { LimitError } from "../../src/lib/limits";
 
 const ID = "0123456789abcdef0123456789abcdef";
 const json = (body: unknown, init: ResponseInit = {}) => new Response(JSON.stringify(body), { status: 200, ...init });
@@ -67,6 +68,22 @@ describe("gist reference parsing", () => {
 });
 
 describe("gist fetching", () => {
+  it("rejects oversized inline and truncated gist text before parsing", async () => {
+    // Arrange
+    const fetchImpl = vi.fn(async () =>
+      json(gist({ "movies.txt": { filename: "movies.txt", type: "text/plain", content: "x".repeat(65_537) } })),
+    );
+
+    // Act
+    const result = fetchGistText(ID, fetchImpl as unknown as typeof fetch).then(
+      () => "accepted",
+      (error: unknown) => error,
+    );
+
+    // Assert
+    expect(await result).toBeInstanceOf(LimitError);
+  });
+
   it("returns the first text file's name and content", async () => {
     // Arrange
     const fetchImpl = vi.fn(async () =>

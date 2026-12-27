@@ -16,12 +16,11 @@ FROM toolchain AS deps
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 
-# Test: the exact tree CI tests (unit, integration, and accessibility with Chromium); exits with the suite status.
+# Test: unit and integration suites in the Node toolchain; Chromium suites use the pinned browser service.
 FROM deps AS test
 ENV CI=true
-RUN pnpm exec playwright install --with-deps chromium
 COPY . .
-CMD ["pnpm", "test"]
+CMD ["sh", "-c", "pnpm test:unit && pnpm test:integration"]
 
 # Build: the static site, built WITHOUT a TMDB key so no secret can end up in an image.
 # The site therefore runs in keyless (IMDb-only) mode; use the dev service with a local .env for TMDB.

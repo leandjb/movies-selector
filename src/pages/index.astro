@@ -1,18 +1,20 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
-import Hero from "../components/Hero.astro";
 import Board from "../components/Board.astro";
-import ClearModal from "../components/ClearModal.astro";
 import WinnerModal from "../components/WinnerModal.astro";
+import AddModal from "../components/AddModal.astro";
+import ClearModal from "../components/ClearModal.astro";
+import RotateLandscape from "../components/RotateLandscape.astro";
 import ToastRegion from "../components/ToastRegion.astro";
 ---
 
 <BaseLayout title="Movie Shortlist — Vote for tonight">
-  <Hero />
+  <RotateLandscape />
   <Board />
+  <AddModal slot="after-main" />
   <ToastRegion slot="after-main" />
-  <ClearModal slot="after-main" />
   <WinnerModal slot="after-main" />
+  <ClearModal slot="after-main" />
 </BaseLayout>
 
 <script>

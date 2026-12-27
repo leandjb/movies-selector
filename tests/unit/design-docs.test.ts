@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseColor } from "../support/color";
 import { customProperties } from "../support/css";
-import { ROOT } from "../support/files";
+import { ROOT, walk } from "../support/files";
 
 const tokens = customProperties("src/styles/tokens.css");
 const isColor = (value: string): boolean => {
@@ -30,6 +30,126 @@ function frontmatterColors(markdown: string): Record<string, string> {
 }
 
 describe("design documentation", () => {
+  it("defines the approved product route and synchronized implementation terms", () => {
+    // Arrange
+    const product = readFileSync(join(ROOT, "PRODUCT.md"), "utf8");
+
+    // Act
+    const missingProduct = [
+      "one-board UI",
+      "full Details side panel",
+      "redirect-only legacy route",
+      "deterministic Colombia fallback",
+      "global request coordination",
+      "seeded Star Wars prequel trilogy",
+    ].filter((term) => !product.toLowerCase().includes(term.toLowerCase()));
+
+    // Assert
+    expect(missingProduct).toEqual([]);
+  });
+
+  it("keeps README architecture and route terms synchronized", () => {
+    // Arrange
+    const readme = readFileSync(join(ROOT, "README.md"), "utf8");
+
+    // Act
+    const missingReadme = ["one-board UI", "legacy-route redirect", "global request coordinator", "seeded prequel trilogy"].filter(
+      (term) => !readme.toLowerCase().includes(term.toLowerCase()),
+    );
+
+    // Assert
+    expect(missingReadme).toEqual([]);
+  });
+
+  it("defines the narrative board composition: Product and design sources agree; Reference composition is complete", () => {
+    // Arrange
+    const markdown = readFileSync(join(ROOT, "DESIGN.md"), "utf8");
+
+    // Act
+    const terms = [
+      "sticky status bar",
+      "fixed readiness",
+      "larger text-first controls",
+      "Close",
+      "bounded panel scroll",
+      "footerless shell",
+      "source action",
+      "squircle",
+      "English",
+      "no-emoji",
+    ];
+    const missingMarkdown = terms.filter((term) => !markdown.toLowerCase().includes(term.toLowerCase()));
+
+    // Assert
+    expect(missingMarkdown).toEqual([]);
+  });
+
+  it("keeps the machine-readable board composition synchronized: A later component changes", () => {
+    // Arrange
+    const design = readFileSync(join(ROOT, ".impeccable/design.json"), "utf8");
+
+    // Act
+    const terms = [
+      "sticky status bar",
+      "fixed readiness",
+      "larger text-first controls",
+      "Close",
+      "bounded panel scroll",
+      "footerless",
+      "source action",
+      "squircle",
+      "English",
+      "no-emoji",
+    ];
+    const missingDesign = terms.filter((term) => !design.toLowerCase().includes(term.toLowerCase()));
+
+    // Assert
+    expect(missingDesign).toEqual([]);
+  });
+
+  it("detects application-authored emoji in Astro, TypeScript, CSS, and design recipes", () => {
+    // Arrange
+    const authoredFiles = [
+      ...walk(join(ROOT, "src"), (name) => /\.(?:astro|ts|css)$/.test(name)),
+      join(ROOT, ".impeccable/design.json"),
+    ];
+    const emoji = /[\u{2600}-\u{27BF}\u{2B50}\u{1F300}-\u{1FAFF}]/u;
+
+    // Act
+    const offenders = authoredFiles
+      .filter((file) => emoji.test(readFileSync(file, "utf8")))
+      .map((file) => file.slice(ROOT.length + 1).replaceAll("\\", "/"));
+
+    // Assert
+    expect(offenders).toEqual([]);
+  });
+
+  it("matches controller and resource contracts in .impeccable/design.json", () => {
+    // Arrange
+    const design = readFileSync(join(ROOT, ".impeccable/design.json"), "utf8");
+
+    // Act
+    const contracts = ["strict TypeScript", "D-pad", "resource-limit", "security boundary"].every((term) =>
+      design.toLowerCase().includes(term.toLowerCase()),
+    );
+
+    // Assert
+    expect(contracts).toBe(true);
+  });
+
+  it("defines stateful controllers D-pad geometry resource limits and security boundary", () => {
+    // Arrange
+    const markdown = readFileSync(join(ROOT, "DESIGN.md"), "utf8");
+
+    // Act
+    const contracts = ["strict TypeScript", "stateful", "D-pad", "resource-limit", "security boundary"].every((term) =>
+      markdown.toLowerCase().includes(term.toLowerCase()),
+    );
+
+    // Assert
+    expect(contracts).toBe(true);
+  });
+
   it("declares color tokens to compare", () => {
     // Arrange
     const names = colorTokens.map(([n]) => n);

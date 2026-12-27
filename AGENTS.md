@@ -6,6 +6,16 @@ This file is the entry point for automated contributors. It points to the source
 
 The Shortlist is a single-page movie-night voting board: visitors paste IMDb links, set a vote budget, vote in private, and reveal the winner. `PRODUCT.md` is the authority on what the product is and what it must do. The current stack is an Astro static site written in strict TypeScript (no UI framework, no backend), tested with Vitest at three levels (unit, integration, accessibility) and deployed to GitHub Pages. Movie data comes from TMDB first and IMDb as the direct fallback. The package manager is pnpm; npm and npx MUST NOT be used.
 
+## Architecture and Resource Limits
+
+- Stateful UI concerns SHALL use strict TypeScript object-oriented classes for cohesive controllers or Astro web-component behavior. Pure deterministic domain logic SHOULD remain functional.
+- Constructors SHALL inject document/window, storage, limits, and asynchronous dependencies where those dependencies affect behavior.
+- The one `LimitPolicy` SHALL centralize cross-module limits for input, response, storage, DOM, and network work. A module MUST NOT invent duplicate limits for the same concern.
+- External input SHALL be bounded before splitting or regular-expression processing. Remote response bodies SHALL be size-bounded while streaming, and restored collections SHALL be normalized before reaching controllers or the DOM.
+- Asynchronous work SHALL use bounded concurrency, retry, timeout, and cancellation. Stale user-driven requests SHALL NOT update the UI.
+- `src/lib/request-coordinator.ts` SHALL own the single application network budget, interactive/background priority, bounded aging, deduplication, session caching, cancellation, timeout, and retry boundaries. Metadata, search, Details, regions, providers, and imports SHALL submit through it rather than call `fetch` directly.
+- Every new TV focus surface, dialog, panel, carousel, list, and destructive action SHALL prove keyboard and D-pad-equivalent navigation through browser or jsdom automation. Enter activation, Escape/Back cancellation, focus return, visible focus, and a complete visible indicator on all four sides SHALL be covered.
+
 ## Reference Files
 
 - `PRODUCT.md` — product purpose, users, stack, and constraints
@@ -32,12 +42,13 @@ Specifications, designs, and tasks MUST use the keywords defined in RFC 2119 and
 1. Every behavior change MUST follow red, green, refactor: write a failing test that encodes the spec scenario, run it and observe the failure, then implement until it passes, then refactor with the suite green.
 2. Every test body MUST be laid out as Arrange, Act, Assert, with each phase marked by a comment (`// Arrange`, `// Act`, `// Assert`).
 3. A task is complete only when an automated command (test, build, linter, detector, accessibility audit) proves it. Tasks and acceptance criteria MUST NOT depend on human or manual verification steps, such as visual checks or "open the browser and confirm".
-4. Redundant or obsolete tests MUST be removed in the same change that makes them redundant.
+4. Redundant or obsolete tests SHALL be removed only in a final cleanup pass after superseding behavior changes. Removal MUST use evidence from a requirement-to-test inventory and full-suite automated proof (unit, integration, accessibility), and SHALL NOT reduce active scenario coverage or replace automated proof with human/manual verification.
 
 ## Design System
 
 - `DESIGN.md`, `PRODUCT.md`, `.impeccable/design.json`, and `.impeccable/config.json` are the source of truth for the product's look and feel. Read them before touching UI; token values live there and MUST NOT be copied into this file.
 - Restyling MUST NOT happen without an explicit instruction. Fixing a defect or adding a feature MUST reuse the existing tokens and components.
+- Reference contracts and paired Impeccable component recipes SHALL be reconciled before UI implementation. The impeccable detector MUST pass before a UI change is complete.
 - Text and interactive states MUST meet WCAG 2.2 AA contrast.
 - The impeccable detector (checked over the built site by `tests/unit/impeccable-detect.test.ts`) and the automated accessibility audit (`pnpm test:a11y`) MUST pass before a UI change is complete.
 - A token change MUST update `DESIGN.md` and `.impeccable/design.json` together.
@@ -46,6 +57,24 @@ Specifications, designs, and tasks MUST use the keywords defined in RFC 2119 and
 ## OpenSpec Workflow
 
 Changes follow propose, apply, archive. A change lives in `openspec/changes/<name>/` with a proposal, design, spec deltas, and tasks. `pnpm exec openspec validate <name> --strict` MUST pass before the change is applied. Apply works through the tasks in order, ticking each one only when an automated command proves it. Archive moves the finished change into the specs. The OpenSpec skills live in the local-only `.agents/skills/` directory, which git ignores; the `pnpm exec openspec` CLI works everywhere, including CI.
+
+## Reference-First Change Sequence
+
+Reference contracts are the first implementation prerequisite. This change updates `AGENTS.md`, `PRODUCT.md`, `DESIGN.md`, `.impeccable/design.json`, `.impeccable/config.json`, and `README.md` before dependent behavior work begins. Later changes MUST reconcile conflicts with these sources through OpenSpec.
+
+The approved five-change dependency order is:
+
+1. `update-interface-reference-contracts`
+2. `polish-minimal-board-shell`
+3. `simplify-add-dialog-controls`
+4. `refine-details-panel-surface`
+5. `prune-obsolete-ui-and-tests`
+
+UI implementation SHALL begin only after reference contracts and paired Impeccable recipes are reconciled. All Chromium-backed accessibility, geometry, smoke, and end-to-end suites SHALL run in `mcr.microsoft.com/playwright:v1.66.0-noble`; host or WSL Playwright browser installation SHALL NOT be required.
+
+The final cleanup change SHALL remove obsolete components and tests only after a requirement-to-test inventory proves replacement coverage. Full unit, integration, and accessibility proof SHALL remain green, and the cleanup SHALL NOT reduce active behavior coverage.
+
+Application-authored artifacts and UI copy SHALL be English-only. Copy SHALL use plain-language, familiar verbs, short sentences, and direct recovery instructions. Application-authored UI SHALL use no application-authored emoji or pictographic decoration. Text labels and geometric state MUST communicate meaning without emoji.
 
 ## Commands
 
@@ -56,6 +85,7 @@ Use pnpm only. Run all commands from the repository root.
 - `pnpm build` — build the static site into `dist/`
 - `pnpm exec astro check` — type-check the site
 - `pnpm test` — run the unit, integration, and accessibility levels (`pnpm test:unit`, `pnpm test:integration`, `pnpm test:a11y` run one level)
+- `docker compose run --rm browser-test` — run Chromium-backed accessibility tests in the pinned Playwright image
 - `pnpm exec impeccable detect dist` — run the design detector over a build (the unit test runs the full scan)
 - `pnpm exec openspec list` — list active changes
 - `docker compose up dev` — serve the working tree live on `DEV_PORT` (default 4321)

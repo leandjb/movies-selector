@@ -96,8 +96,23 @@ describe("Docker Compose environment", () => {
   });
 
   describe("test service", () => {
+    it("Browser test service uses the pinned Playwright image without host Chromium", () => {
+      // Arrange
+      const config = JSON.parse(composeOrThrow(["config", "--format", "json"])) as {
+        services: Record<string, { image?: string; command?: string[] }>;
+      };
+
+      // Act
+      const browser = config.services["browser-test"];
+
+      // Assert
+      expect(browser?.image).toBe("mcr.microsoft.com/playwright:v1.66.0-noble");
+      expect(JSON.stringify(browser?.command ?? [])).toContain("pnpm test:a11y");
+    });
+
     it("Passing suite exits zero", () => {
       // Arrange
+      composeOrThrow(["build", "test"]);
       const args = ["run", "--rm", "test"];
 
       // Act
@@ -167,7 +182,7 @@ describe("Docker Compose environment", () => {
       expect(page.body).not.toContain(THROWAWAY_KEY);
     });
 
-    it("serves the details route under the site base", async () => {
+    it("serves the legacy details compatibility route under the site base", async () => {
       // Arrange
       composeOrThrow(["up", "-d", "--wait", "--wait-timeout", "30", "preview"], { env: { PREVIEW_PORT: DEFAULT_PREVIEW_PORT } });
 
@@ -176,7 +191,7 @@ describe("Docker Compose environment", () => {
 
       // Assert
       expect(status).toBe(200);
-      expect(body).toContain('id="details-back"');
+      expect(body).toContain('id="compatibility-board"');
     });
 
     it("serves on the port set through PREVIEW_PORT", async () => {
