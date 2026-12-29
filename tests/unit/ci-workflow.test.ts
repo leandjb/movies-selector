@@ -185,9 +185,10 @@ describe("CI workflow", () => {
     }
   });
 
-  it("lints the workflow with actionlint and runs unit and integration tests in the pinned Node image", () => {
+  it("lints the workflow with actionlint and boots pnpm before unit and integration tests", () => {
     // Arrange
     const unit = jobs["unit-integration"]!;
+    const setupNode = unit.steps?.find((step) => step.uses === "actions/setup-node@v4");
 
     // Act
     const text = stepsText(unit);
@@ -195,7 +196,9 @@ describe("CI workflow", () => {
     const integrationIndex = text.indexOf("pnpm test:integration");
 
     // Assert
-    expect(unit.container).toMatch(/^node:24/);
+    expect(unit.container).toBeUndefined();
+    expect(Number(setupNode?.with?.["node-version"])).toBe(24);
+    expect(text).toContain("corepack enable");
     expect(text).toContain("pnpm install --frozen-lockfile");
     expect(unitIndex).toBeGreaterThanOrEqual(0);
     expect(integrationIndex).toBeGreaterThan(unitIndex);

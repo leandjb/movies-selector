@@ -11,9 +11,11 @@ jobs:
   # Lints this workflow, then runs the unit and integration levels in the pinned Node image.
   unit-integration:
     runs-on: ubuntu-latest
-    container: node:24-bookworm-slim
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - run: |
           corepack enable
           pnpm install --frozen-lockfile
@@ -64,6 +66,9 @@ jobs:
         engine: [chromium, firefox, webkit]
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - run: |
           corepack enable
           pnpm install --frozen-lockfile
