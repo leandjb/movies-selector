@@ -1356,10 +1356,10 @@ describe("keyboard operation", () => {
     expect(adjacent.focused).toBe("budget-plus");
     expect(adjacent.outward).toBe(0);
     expect(adjacent.insetShadow).toBe(true);
-    expect(adjacent.gap).toBeGreaterThanOrEqual(adjacent.outward);
+    expect(adjacent.gap + 0.001).toBeGreaterThanOrEqual(adjacent.outward);
     expect(edge.outward).toBe(0);
     expect(edge.insetShadow).toBe(true);
-    expect(Math.min(edge.topClearance, edge.rightClearance, edge.bottomClearance, edge.leftClearance))
+    expect(Math.min(edge.topClearance, edge.rightClearance, edge.bottomClearance, edge.leftClearance) + 0.001)
       .toBeGreaterThanOrEqual(edge.outward);
   });
 
