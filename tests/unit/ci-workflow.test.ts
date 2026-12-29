@@ -174,6 +174,7 @@ describe("CI workflow", () => {
 
     // Assert
     expect(modern?.container).toBe("mcr.microsoft.com/playwright:v1.66.0-noble");
+    expect(modern?.env?.HOME).toBe("/root");
     expect(matrix).toContain("chromium");
     expect(matrix).toContain("firefox");
     expect(matrix).toContain("webkit");
