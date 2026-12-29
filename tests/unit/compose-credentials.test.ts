@@ -72,7 +72,7 @@ describe("Compose credential flow", () => {
 
   it("Only the recording end-to-end service receives the TMDB key", () => {
     // Arrange
-    const { services: all } = services();
+    const { resolved, services: all } = services();
     const runners = ["e2e", "e2e-legacy", "e2e-live"];
 
     // Act
@@ -83,7 +83,8 @@ describe("Compose credential flow", () => {
     expect(runners.every((name) => all[name] !== undefined)).toBe(true);
     expect(all["e2e-record"]).toBeDefined();
     expect(runnerEntries.filter((entry) => entry.includes(VAR))).toEqual([]);
-    expect(recording).toContain(`${VAR}=${KEY}`);
+    if (resolved) expect(recording).toContain(`${VAR}=${KEY}`);
+    else expect(recording.join("\n")).toMatch(new RegExp(`${VAR}=\\$\\{${VAR}(:-)?\\}`));
   });
 
   it("Env files stay out of git and images: both ignore files exclude .env", () => {
