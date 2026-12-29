@@ -1,0 +1,25 @@
+{
+  "method": "GET",
+  "url": "https://api.themoviedb.org/3/movie/429/external_ids",
+  "status": 200,
+  "headers": {
+    "access-control-allow-origin": "*",
+    "access-control-expose-headers": "*",
+    "age": "274",
+    "alt-svc": "h3=\":443\"; ma=86400",
+    "cache-control": "public, max-age=13671",
+    "content-encoding": "gzip",
+    "content-type": "application/json;charset=utf-8",
+    "date": "Tue, 29 Dec 2026 17:31:23 GMT",
+    "etag": "W/\"968443aeca62d88e0e9ca48dbcc937f1d2c7ad323c70cd2a33c02f494b6e127c\"",
+    "server": "openresty",
+    "via": "1.1 efdaa00a26a817a4893cb7af3022f796.cloudfront.net (CloudFront)",
+    "x-amz-cf-id": "JzP3cHaEpAHJq6CBvCAtkwHsQ-c-HtTYJ_f1j-HxjjccEfFK0mDM7A==",
+    "x-amz-cf-pop": "MIA50-P7",
+    "x-cache": "Hit from cloudfront",
+    "x-gateway-cache-status": "HIT"
+  },
+  "body": "{\"id\":429,\"imdb_id\":\"tt0060196\",\"wikidata_id\":\"Q41483\",\"facebook_id\":\"GoodBadUglyMovie\",\"instagram_id\":null,\"twitter_id\":null}",
+  "sourceUrl": "https://leandjb.github.io/movies-selector/",
+  "recordedAt": "2026-12-29T17:35:52.226Z"
+}

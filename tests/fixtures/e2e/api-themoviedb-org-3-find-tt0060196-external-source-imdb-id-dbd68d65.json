@@ -1,0 +1,27 @@
+{
+  "method": "GET",
+  "url": "https://api.themoviedb.org/3/find/tt0060196?external_source=imdb_id",
+  "status": 200,
+  "headers": {
+    "access-control-allow-origin": "*",
+    "access-control-expose-headers": "*",
+    "age": "275",
+    "alt-svc": "h3=\":443\"; ma=86400",
+    "cache-control": "public, max-age=17265",
+    "content-encoding": "gzip",
+    "content-type": "application/json;charset=utf-8",
+    "date": "Tue, 29 Dec 2026 17:31:23 GMT",
+    "etag": "W/\"cc94845772bdaaa34769f36ee5449d6dcdd1e23826a2b2334bc412d4bc5286ff\"",
+    "server": "openresty",
+    "via": "1.1 efdaa00a26a817a4893cb7af3022f796.cloudfront.net (CloudFront)",
+    "x-amz-cf-id": "wLTNH7vm_UPoVDOD84XwaEzQbLpCuMKOFT18yVXxVsMwa0T_GJ5oOw==",
+    "x-amz-cf-pop": "MIA50-P7",
+    "x-az": "us-east-1a",
+    "x-cache": "Hit from cloudfront",
+    "x-gateway-cache-status": "HIT",
+    "x-task-id": "0b3b32b25a2549b8bd30fbdf61a491d7"
+  },
+  "body": "{\"movie_results\":[{\"adult\":false,\"backdrop_path\":\"/x4biAVdPVCghBlsVIzB6NmbghIz.jpg\",\"genre_ids\":[37],\"id\":429,\"title\":\"The Good, the Bad and the Ugly\",\"original_language\":\"it\",\"original_title\":\"Il buono, il brutto, il cattivo\",\"overview\":\"While the Civil War rages on between the Union and the Confederacy, three men – a quiet loner, a ruthless hitman, and a Mexican bandit – comb the American Southwest in search of a strongbox containing $200,000 in stolen gold.\",\"popularity\":42.8601,\"poster_path\":\"/bX2xnavhMYjWDoZp1VM6VnU1xwe.jpg\",\"release_date\":\"1966-12-23\",\"softcore\":false,\"video\":false,\"vote_average\":8.47,\"vote_count\":10310,\"media_type\":\"movie\"}],\"person_results\":[],\"tv_results\":[],\"tv_episode_results\":[],\"tv_season_results\":[]}",
+  "sourceUrl": "https://leandjb.github.io/movies-selector/",
+  "recordedAt": "2026-12-29T17:35:52.226Z"
+}

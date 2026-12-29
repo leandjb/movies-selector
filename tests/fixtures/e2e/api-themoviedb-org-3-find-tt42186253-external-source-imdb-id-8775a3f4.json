@@ -1,0 +1,27 @@
+{
+  "method": "GET",
+  "url": "https://api.themoviedb.org/3/find/tt42186253?external_source=imdb_id",
+  "status": 200,
+  "headers": {
+    "access-control-allow-origin": "*",
+    "access-control-expose-headers": "*",
+    "age": "274",
+    "alt-svc": "h3=\":443\"; ma=86400",
+    "cache-control": "public, max-age=12691",
+    "content-encoding": "gzip",
+    "content-type": "application/json;charset=utf-8",
+    "date": "Tue, 29 Dec 2026 17:31:23 GMT",
+    "etag": "W/\"668d6b80306249bfe4fd5d6730075e4b4c1e54617bc9506a1a4b0e16c478a17b\"",
+    "server": "openresty",
+    "via": "1.1 efdaa00a26a817a4893cb7af3022f796.cloudfront.net (CloudFront)",
+    "x-amz-cf-id": "v_FeOdow1tNvD2ARZSeAguY8jrmAfKjB19Sjh942HerV0WbrzemsDg==",
+    "x-amz-cf-pop": "MIA50-P7",
+    "x-az": "us-east-1a",
+    "x-cache": "Hit from cloudfront",
+    "x-gateway-cache-status": "HIT",
+    "x-task-id": "a5345c0c43274328b750b41079aef0ac"
+  },
+  "body": "{\"movie_results\":[{\"adult\":false,\"backdrop_path\":\"/8SEb8rEZ9DYqBT7U3FI5nBOS1lV.jpg\",\"genre_ids\":[16,14,18,28],\"id\":1679730,\"title\":\"THE RIBBON HERO\",\"original_language\":\"ja\",\"original_title\":\"THE RIBBON HERO リボンヒーロー\",\"overview\":\"When the monstrous Nergal devastates her kingdom, Princess Sapphire reawakens as the Ribbon Hero and fights to save her new home from the same dark fate.\",\"popularity\":5.8265,\"poster_path\":\"/nUCkV0iODxbULZQ5vRN1sDjPrpk.jpg\",\"release_date\":\"2026-08-07\",\"softcore\":false,\"video\":false,\"vote_average\":6.578,\"vote_count\":32,\"media_type\":\"movie\"}],\"person_results\":[],\"tv_results\":[],\"tv_episode_results\":[],\"tv_season_results\":[]}",
+  "sourceUrl": "https://leandjb.github.io/movies-selector/",
+  "recordedAt": "2026-12-29T17:35:52.226Z"
+}
