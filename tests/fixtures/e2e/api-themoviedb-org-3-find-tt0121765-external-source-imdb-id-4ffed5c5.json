@@ -5,7 +5,7 @@
   "headers": {
     "access-control-allow-origin": "*",
     "access-control-expose-headers": "*",
-    "age": "271",
+    "age": "1741",
     "alt-svc": "h3=\":443\"; ma=86400",
     "cache-control": "public, max-age=14067",
     "content-encoding": "gzip",
@@ -13,8 +13,8 @@
     "date": "Tue, 29 Dec 2026 17:31:20 GMT",
     "etag": "W/\"6e3370265433afe67dae99f689196d3ae59fb36d0703b63fb2525b5b7d5add5f\"",
     "server": "openresty",
-    "via": "1.1 6b841f2a8bf37f2f0d19953298c0f040.cloudfront.net (CloudFront)",
-    "x-amz-cf-id": "cfXQpX-cZaHrY3w4GSTElYTaWaw9D8yLq33nAnYHvpm-UEgy73t3uQ==",
+    "via": "1.1 1e849f48c0298010304ba999be4c3642.cloudfront.net (CloudFront)",
+    "x-amz-cf-id": "3tygKlmPwNCbfXvHcNb75C4ixuEz7SQn8URZaAiYCEsa2JwG9yy-qw==",
     "x-amz-cf-pop": "MIA50-P7",
     "x-az": "us-east-1b",
     "x-cache": "Hit from cloudfront",
@@ -23,5 +23,5 @@
   },
   "body": "{\"movie_results\":[{\"adult\":false,\"backdrop_path\":\"/cxvr2IOTwHcQa3EqMoQ8RHCkqBG.jpg\",\"genre_ids\":[12,28,878],\"id\":1894,\"title\":\"Star Wars: Episode II - Attack of the Clones\",\"original_language\":\"en\",\"original_title\":\"Star Wars: Episode II - Attack of the Clones\",\"overview\":\"Following an assassination attempt on Senator Padmé Amidala, Jedi Knights Anakin Skywalker and Obi-Wan Kenobi investigate a mysterious plot into the heart of the Separatist movement and the beginning of the Clone Wars.\",\"popularity\":12.0769,\"poster_path\":\"/oZNPzxqM2s5DyVWab09NTQScDQt.jpg\",\"release_date\":\"2002-05-15\",\"softcore\":false,\"video\":false,\"vote_average\":6.6,\"vote_count\":15074,\"media_type\":\"movie\"}],\"person_results\":[],\"tv_results\":[],\"tv_episode_results\":[],\"tv_season_results\":[]}",
   "sourceUrl": "https://leandjb.github.io/movies-selector/",
-  "recordedAt": "2026-12-29T17:35:52.226Z"
+  "recordedAt": "2026-12-29T18:00:22.181Z"
 }

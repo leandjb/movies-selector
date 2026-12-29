@@ -1,0 +1,189 @@
+{
+  "journeys": [
+    {
+      "id": "first-visit",
+      "title": "First visit",
+      "requirements": ["shortlist-import/A genuine first visit starts with the prequel trilogy", "spatial-navigation/The board establishes spatial focus on first load"],
+      "tests": {
+        "unit": ["First visit creates three loading cards atomically in episode order"],
+        "integration": ["Fresh visitor sees three cards: first visit renders three loading seed cards in episode order"],
+        "a11y": ["The first visit renders"],
+        "e2e": ["First visit starts with the prequel trilogy"]
+      }
+    },
+    {
+      "id": "voter-count",
+      "title": "Voter count",
+      "requirements": ["voting/Visitor sets the number of votes (vote budget)"],
+      "tests": {
+        "unit": ["Set the vote budget: clamps to the 1-16 range and rounds"],
+        "integration": ["Set the vote budget with the stepper, clamped to 1 and 16"],
+        "a11y": ["Board shell D-pad reaches budget and winner"],
+        "e2e": ["Voter count and voting lead to a winner reveal"]
+      }
+    },
+    {
+      "id": "voting",
+      "title": "Voting",
+      "requirements": ["voting/Grid order is stable", "voting/Vote readiness changes from status to action"],
+      "tests": {
+        "unit": ["Allocation is capped by the budget"],
+        "integration": ["Allocation is capped by the budget: plus buttons disable at zero votes left"],
+        "a11y": ["Readiness announces the last vote"],
+        "e2e": ["Voter count and voting lead to a winner reveal"]
+      }
+    },
+    {
+      "id": "winner-reveal",
+      "title": "Winner reveal",
+      "requirements": ["voting/Winner is revealed on demand", "e2e-verification/Family movie night is proven as one flow"],
+      "tests": {
+        "unit": ["Tie is broken by order added"],
+        "integration": ["Revealing the winner with a full allocation shows the hero and the results rows"],
+        "a11y": ["Add opens as a dialog: Keyboard-only voting and reveal"],
+        "e2e": ["A complete night ends with a winner"]
+      }
+    },
+    {
+      "id": "title-search",
+      "title": "Title search",
+      "requirements": ["shortlist-import/Add dialog supports title search", "title-search/Search list is D-pad operable"],
+      "tests": {
+        "unit": ["Mixed results normalize and Malformed result is omitted"],
+        "integration": ["Search result resolves and Dialog returns after add"],
+        "a11y": ["WebOS remote adds a search result"],
+        "e2e": ["Title search adds a movie"]
+      }
+    },
+    {
+      "id": "tmdb-link",
+      "title": "TMDB link",
+      "requirements": ["tmdb-links/A TMDB link resolves to the movie's IMDb id", "tmdb-links/TMDB title links are recognized"],
+      "tests": {
+        "unit": ["validates IMDb and TMDB refs and keeps redirects under the configured base"],
+        "integration": ["Valid TMDB link creates a card once resolved"],
+        "a11y": ["Adding by TMDB link is keyboard-only and returns visible focus"],
+        "e2e": ["TMDB movie and TV links add their IMDb identities"]
+      }
+    },
+    {
+      "id": "imdb-link",
+      "title": "IMDb link",
+      "requirements": ["shortlist-import/Paste an IMDb link adds a movie card instantly", "shortlist-import/Localized IMDb title links are accepted"],
+      "tests": {
+        "unit": ["ignores ?ref_ tracking parameters and trailing path"],
+        "integration": ["Valid link creates a card immediately, before details load"],
+        "a11y": ["Adding by IMDb link is keyboard-only and returns visible focus"],
+        "e2e": ["Localized IMDb link with tracking parameters adds one card"]
+      }
+    },
+    {
+      "id": "gist-import",
+      "title": "Gist import",
+      "requirements": ["shortlist-import/Import from a GitHub gist", "e2e-verification/Owner Gist import is proven with its real content"],
+      "tests": {
+        "unit": ["Gist URL imports its links", "rejects a Gist URL whose id has 33 hexadecimal characters"],
+        "integration": ["Gist URL imports its links and Mixed import result is reported", "Owner Gist imports its pinned revision in file order", "Malformed Gist reference is rejected"],
+        "a11y": ["Gist URL or ID route validates and adds without pointer input"],
+        "e2e": ["Owner Gist import with seed movies preserves file order", "Malformed Gist reference is rejected"]
+      }
+    },
+    {
+      "id": "github-username-import",
+      "title": "GitHub username import",
+      "requirements": ["shortlist-import/Find gists by GitHub username"],
+      "tests": {
+        "unit": ["Picklist shows importable gists only, mapped to id, title, and date"],
+        "integration": ["Chosen gist imports through the same pipeline"],
+        "a11y": ["Picklist is D-pad operable"],
+        "e2e": ["GitHub username import uses the recorded picklist"]
+      }
+    },
+    {
+      "id": "board-capacity",
+      "title": "Board capacity",
+      "requirements": ["shortlist-import/Board holds at most 9 movies"],
+      "tests": {
+        "unit": ["enforces the 9-card limit and counts the skipped ids"],
+        "integration": ["disables Add movies at nine cards and rejects pointer activation"],
+        "a11y": [],
+        "e2e": ["Board capacity is enforced and remove frees a slot"]
+      },
+      "notApplicable": {
+        "a11y": "Board capacity is a behavior and persistence contract covered by integration automation."
+      }
+    },
+    {
+      "id": "remove-clear-all",
+      "title": "Remove and Clear all",
+      "requirements": ["shortlist-import/Remove a single movie from the board", "shortlist-import/Clear all erases the board immediately"],
+      "tests": {
+        "unit": ["Clear all and Remove preserve the marker and do not reseed on reload"],
+        "integration": ["Clear all survives reload: cleared board shows the empty state and the seed marker remains"],
+        "a11y": ["Clear all confirms before erasing and restores focus after cancel or confirm"],
+        "e2e": ["Board capacity is enforced and remove frees a slot", "The next night starts clean"]
+      }
+    },
+    {
+      "id": "details-watch",
+      "title": "Details and watch availability",
+      "requirements": ["movie-details/Board Details opens in a side panel", "watch-availability/Providers render as bounded text chips"],
+      "tests": {
+        "unit": ["Country switches use independent CO, MX, ES, RU, and AR provider payloads"],
+        "integration": ["text-only Streaming/Rent chips: renders categories, country control, attribution, and no provider logos"],
+        "a11y": ["Details tab, scroll, country, provider, Close, and stale-selection paths are D-pad equivalent"],
+        "e2e": ["Details shows full data and watch availability", "Details watch availability retry succeeds"]
+      }
+    },
+    {
+      "id": "failure-recovery",
+      "title": "Failure recovery",
+      "requirements": ["metadata-fetch/IMDb is the direct fallback source", "voting/Votes are freed when a movie cannot be tallied"],
+      "tests": {
+        "unit": ["IMDb uses the allowlisted CORS transport only after TMDB fails"],
+        "integration": ["Failure frees the votes immediately and Freed votes update the navbar immediately"],
+        "a11y": ["Keyless transport failure leaves placeholders when the CORS transport fails"],
+        "e2e": ["TMDB failure falls back to IMDb", "Total metadata failure frees votes", "Details watch availability retry succeeds"]
+      }
+    },
+    {
+      "id": "persistence-blocked-storage",
+      "title": "Persistence and blocked storage",
+      "requirements": ["shortlist-import/Board persists per browser", "e2e-verification/Blocked storage still allows a movie night"],
+      "tests": {
+        "unit": ["tolerates storage that throws"],
+        "integration": ["Votes survive a reload", "Private browsing session"],
+        "a11y": [],
+        "e2e": ["Private browsing session"]
+      },
+      "notApplicable": {
+        "a11y": "Blocked storage has no visual-only contract; its behavior is covered by integration and end-to-end automation."
+      }
+    },
+    {
+      "id": "tv-remote",
+      "title": "TV remote session",
+      "requirements": ["title-search/LG WebOS remote keys traverse title search", "accessibility/Every TV focus surface proves D-pad navigation"],
+      "tests": {
+        "unit": ["maps numeric LG WebOS dialog keys to standardized keys"],
+        "integration": ["WebOS Enter advances"],
+        "a11y": ["WebOS remote adds a search result"],
+        "e2e": ["Remote-only TV session"]
+      }
+    },
+    {
+      "id": "phone-landscape",
+      "title": "Phone landscape session",
+      "requirements": ["accessibility/Portrait mode provides an actionable landscape instruction", "e2e-verification/Phone sessions are proven in landscape with touch"],
+      "tests": {
+        "unit": ["Portrait viewport is detected: provides a rotate state instead of a compressed board"],
+        "integration": [],
+        "a11y": ["Carousel capacity follows landscape width"],
+        "e2e": ["Phone in landscape", "Phone in portrait"]
+      },
+      "notApplicable": {
+        "integration": "Real layout and touch input require browser automation."
+      }
+    }
+  ]
+}

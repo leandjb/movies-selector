@@ -70,6 +70,22 @@ describe("Compose credential flow", () => {
     expect(JSON.stringify([all.preview, all.test])).not.toContain(KEY);
   });
 
+  it("Only the recording end-to-end service receives the TMDB key", () => {
+    // Arrange
+    const { services: all } = services();
+    const runners = ["e2e", "e2e-legacy", "e2e-live"];
+
+    // Act
+    const runnerEntries = runners.flatMap((name) => [...environmentOf(all[name]), ...buildArgsOf(all[name])]);
+    const recording = [...environmentOf(all["e2e-record"]), ...buildArgsOf(all["e2e-record"])];
+
+    // Assert
+    expect(runners.every((name) => all[name] !== undefined)).toBe(true);
+    expect(all["e2e-record"]).toBeDefined();
+    expect(runnerEntries.filter((entry) => entry.includes(VAR))).toEqual([]);
+    expect(recording).toContain(`${VAR}=${KEY}`);
+  });
+
   it("Env files stay out of git and images: both ignore files exclude .env", () => {
     // Arrange
     const read = (name: string) =>

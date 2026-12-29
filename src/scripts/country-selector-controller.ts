@@ -1,5 +1,6 @@
 import { limits, type LimitPolicy } from "../lib/limits";
 import type { WatchRegion } from "../lib/watch-region";
+import { replaceContent } from "./dom";
 
 export interface CountrySelectorControllerOptions {
   window: Window;
@@ -91,7 +92,8 @@ export class CountrySelectorController {
   close(): void {
     this.root.hidden = true;
     this.document.getElementById(this.controlId)?.setAttribute("aria-expanded", "false");
-    this.root.querySelector<HTMLElement>("[role=\"listbox\"]")?.replaceChildren();
+    const list = this.root.querySelector<HTMLElement>("[role=\"listbox\"]");
+    if (list) replaceContent(list);
   }
 
   cancel(): void {
@@ -205,7 +207,7 @@ export class CountrySelectorController {
     start = Math.max(0, end - visibleCount);
     const visible = this.regions.slice(start, end);
 
-    list.replaceChildren();
+    replaceContent(list);
     for (const region of visible) {
       const item = this.document.createElement("li");
       item.className = "details-panel__country-option";

@@ -1,0 +1,27 @@
+{
+  "method": "GET",
+  "url": "https://api.themoviedb.org/3/find/tt0113277?external_source=imdb_id",
+  "status": 200,
+  "headers": {
+    "access-control-allow-origin": "*",
+    "access-control-expose-headers": "*",
+    "age": "1320",
+    "alt-svc": "h3=\":443\"; ma=86400",
+    "cache-control": "public, max-age=23399",
+    "content-encoding": "gzip",
+    "content-type": "application/json;charset=utf-8",
+    "date": "Tue, 29 Dec 2026 17:38:27 GMT",
+    "etag": "W/\"023b701cfc6d4c6022318da0f754b5c242bad1e588d18bebecbe86f8f1e413d5\"",
+    "server": "openresty",
+    "via": "1.1 7ef743b31ab731d2b00f0c27f6dc7dbe.cloudfront.net (CloudFront)",
+    "x-amz-cf-id": "YE0_5AXAggn80G_Eh7Dy_puhKlOq2MCTcm-UqMv4HntubNcBaynTWg==",
+    "x-amz-cf-pop": "MIA50-P7",
+    "x-az": "us-east-1b",
+    "x-cache": "Hit from cloudfront",
+    "x-gateway-cache-status": "HIT",
+    "x-task-id": "d73b659d74564c249d375b4fea6cb64d"
+  },
+  "body": "{\"movie_results\":[{\"adult\":false,\"backdrop_path\":\"/uI22JkEMediWyiRqhllNqeeGtW0.jpg\",\"genre_ids\":[80,18,28],\"id\":949,\"title\":\"Heat\",\"original_language\":\"en\",\"original_title\":\"Heat\",\"overview\":\"Obsessive master thief Neil McCauley leads a top-notch crew on various daring heists throughout Los Angeles while determined detective Vincent Hanna pursues him without rest. Each man recognizes and respects the ability and the dedication of the other even though they are aware their cat-and-mouse game may end in violence.\",\"popularity\":26.0293,\"poster_path\":\"/umSVjVdbVwtx5ryCA2QXL44Durm.jpg\",\"release_date\":\"1995-12-15\",\"softcore\":false,\"video\":false,\"vote_average\":7.953,\"vote_count\":9090,\"media_type\":\"movie\"}],\"person_results\":[],\"tv_results\":[],\"tv_episode_results\":[],\"tv_season_results\":[]}",
+  "sourceUrl": "https://leandjb.github.io/movies-selector/",
+  "recordedAt": "2026-12-29T18:00:22.181Z"
+}

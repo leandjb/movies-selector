@@ -2,4 +2,5 @@ allowBuilds:
   '@fission-ai/openspec': true
   '@parcel/watcher': true
   puppeteer: true
+  puppeteer-core: true
   unrs-resolver: true

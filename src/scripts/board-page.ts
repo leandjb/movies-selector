@@ -28,7 +28,7 @@ import {
 } from "../lib/votes";
 import { tallyResults, type TallyResult } from "../lib/winner";
 import { createCard, fillCard } from "./cards";
-import { byId, el, safeStorage, type Win } from "./dom";
+import { byId, el, replaceContent, safeStorage, type Win } from "./dom";
 import { createModal } from "./modal";
 import { mountToasts } from "./toasts";
 import { CarouselController } from "./carousel";
@@ -36,6 +36,7 @@ import { CommandRailController } from "./command-rail";
 import { BoardDialogController } from "./board-dialog";
 import { TitleSearchController } from "./title-search-controller";
 import { DetailsPanelController } from "./details-panel-controller";
+import { EngineFallbacks } from "./engine-fallbacks";
 import { WatchPanelController } from "./watch-panel-controller";
 import { WatchRegionService } from "../lib/watch-region";
 import { SpatialFocusController } from "./spatial-focus";
@@ -112,6 +113,7 @@ export function summaryText(summary: AddSummary): string {
 export function mountBoardPage(options: BoardPageOptions = {}): BoardPageController {
   const win = options.window ?? (globalThis.window as Win);
   const doc = win.document;
+  new EngineFallbacks(doc).detect();
   const baseUrl = options.baseUrl ?? import.meta.env.BASE_URL;
   const storage = safeStorage(win);
 
@@ -320,7 +322,7 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
     if (movies.length === 0) {
       grid.removeAttribute("role");
       grid.removeAttribute("aria-label");
-      if (!grid.querySelector(".menu__empty")) grid.replaceChildren(renderEmptyState());
+      if (!grid.querySelector(".menu__empty")) replaceContent(grid, renderEmptyState());
     } else {
       grid.setAttribute("role", "listbox");
       grid.setAttribute("aria-label", "Movie shortlist");
@@ -534,7 +536,7 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
   let gistGeneration = 0;
 
   function clearPicklist(): void {
-    gistPicklist.replaceChildren();
+    replaceContent(gistPicklist);
   }
 
   function renderPicklist(gists: GistSummary[]): void {
@@ -635,8 +637,12 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
     }
     const kind = classifyGistRef(ref);
     if (kind !== "url" && kind !== "id") {
-      gistStatus.textContent = "Paste a Gist URL or ID.";
-      say("Paste a Gist URL or ID.", true);
+      const lower = ref.toLowerCase();
+      const message = lower.startsWith("https://gist.github.com/") || lower.startsWith("http://gist.github.com/")
+        ? GIST_ERRORS["bad-ref"]!
+        : "Paste a Gist URL or ID.";
+      gistStatus.textContent = message;
+      say(message, true);
       gistInput.focus();
       return Promise.resolve();
     }
@@ -726,14 +732,14 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
 
   function renderBasicAbout(): void {
     const content = byId(doc, "details-about-content");
-    content.replaceChildren();
+    replaceContent(content);
     const state = el(doc, "p", "details-panel__brief", "Details are loading.");
     content.append(state);
   }
 
   function renderFullAbout(details: TmdbDetails): void {
     const content = byId(doc, "details-about-content");
-    content.replaceChildren();
+    replaceContent(content);
     const detailsBlock = el(doc, "section", "details-panel__details");
     const detailsHeading = el(doc, "h3", "details-panel__section-heading", "DETAILS");
     detailsBlock.append(detailsHeading);
@@ -913,7 +919,8 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
     boardWorkspace.setAttribute("data-details-open", "true");
     carouselController.setDetailsOpen(true);
     byId(doc, "details-panel-title").textContent = title;
-    byId(doc, "details-about-content").replaceChildren(
+    replaceContent(
+      byId(doc, "details-about-content"),
       el(doc, "p", "details-panel__overview", message),
     );
     byId(doc, "details-panel-source").hidden = true;
@@ -1178,7 +1185,7 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
       gistGeneration += 1;
       boardSearch.cancel();
       titleSearchController.cancel();
-      titleSearchResults.replaceChildren();
+      replaceContent(titleSearchResults);
       titleSearchStatus.textContent = "";
       gistStatus.textContent = "";
       gistUsernameStatus.textContent = "";
@@ -1249,7 +1256,7 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
   let titleSearchGeneration = 0;
 
   function clearTitleSearchResults(): void {
-    titleSearchResults.replaceChildren();
+    replaceContent(titleSearchResults);
   }
 
   function activateTitleSearchResult(candidate: TmdbTitleCandidate): void {
@@ -1324,7 +1331,10 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
       row.addEventListener("click", () => activateTitleSearchResult(candidate));
       row.addEventListener("keydown", (event) => {
         const key = normalizeRemoteKey(event);
-        if (key === "ArrowDown" || key === "ArrowUp") {
+        if (key === "Enter") {
+          event.preventDefault();
+          row.click();
+        } else if (key === "ArrowDown" || key === "ArrowUp") {
           event.preventDefault();
           const items = [...titleSearchResults.querySelectorAll<HTMLButtonElement>(".title-search__result")];
           if (key === "ArrowDown") {
@@ -1375,6 +1385,11 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
 
   titleSearchInput.addEventListener("keydown", (event) => {
     const key = normalizeRemoteKey(event);
+    if (key === "Enter") {
+      event.preventDefault();
+      titleSearchForm.requestSubmit();
+      return;
+    }
     if (key === "ArrowUp" || key === "ArrowDown") {
       // Arrow keys belong to text editing while the input has focus.
       return;
@@ -1388,7 +1403,7 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
     event.preventDefault();
     event.stopPropagation();
     const items = [...titleSearchResults.querySelectorAll<HTMLButtonElement>(".title-search__result")];
-    items.at(-1)?.focus();
+    items[items.length - 1]?.focus();
   });
 
   detailsClose.addEventListener("click", () => closeDetails());
@@ -1405,7 +1420,8 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
       if (summary.addedIds.includes(id)) {
         detailsLegacyAdd.textContent = "On your board";
         detailsLegacyAdd.disabled = true;
-        detailsLegacyContext.querySelector("p")?.replaceChildren(doc.createTextNode("This title is on your board."));
+        const message = detailsLegacyContext.querySelector("p");
+        if (message) replaceContent(message, doc.createTextNode("This title is on your board."));
         render();
       }
     }));
@@ -1439,9 +1455,10 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
       el(doc, "h3", "winner-hero__title", winner.title || "—"),
       el(doc, "p", "winner-hero__sub", `${winner.year !== null ? `${winner.year} · ` : ""}${plural(winner.votes, "vote", "votes")}`),
     );
-    hero.replaceChildren(poster, meta);
+    replaceContent(hero, poster, meta);
 
-    byId(doc, "winner-rows").replaceChildren(
+    replaceContent(
+      byId(doc, "winner-rows"),
       ...result.rows.map((r, i) => {
         const li = el(doc, "li", r.id === result.winnerId ? "winner-row winner-row--winner" : "winner-row");
         const rank = el(doc, "span", "winner-row__rank", String(i + 1));

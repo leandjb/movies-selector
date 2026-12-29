@@ -200,7 +200,9 @@ The shared squircle-inspired shape SHALL progressively enhance native `corner-sh
 - **Secondary** (import, cancel, clear all, back): `control-fill` with a `control-border`, cream label.
 - **Destructive confirm:** `danger-fill` with `danger-ink`.
 - **Vote (+/-):** 64x56px on desktop and TV, 48x48px on Mobile landscape, with a `control-border`. Disabled controls drop to 50% opacity.
-- **Focus:** one complete 3px solid accent gold indicator with a dark contrasting 2px separator and a reserved component gutter. The top, right, bottom, and left edges remain visible inside scroll, overflow, modal, dialog, and side-panel containers. Scroll padding SHALL prevent clipping rather than shrinking or offsetting the global indicator.
+- **Focus:** one complete 3px solid accent gold indicator with a dark contrasting 2px separator and a reserved component gutter. The top, right, bottom, and left edges remain visible inside scroll, overflow, modal, dialog, and side-panel containers. Scroll padding SHALL prevent clipping rather than shrinking or offsetting the global indicator. Engines that do not support `:focus-visible` SHALL use a detected floor fallback with declarations identical to the modern focus rule.
+
+Flex `gap` and `aspect-ratio` SHALL have floor-only equivalents in engines that do not support them. These equivalents SHALL preserve the documented spacing and poster or media ratios without changing modern rendering. `scrollbar-width`, `corner-shape`, and `backdrop-filter` are enhancement-only; their absence MAY change only refinement, and the existing scrollbar, border-radius, and opaque-pane fallbacks SHALL preserve usable interaction and contrast.
 
 ### Chips and badges
 Year, score, IMDb, TMDB, and Details badges are 6px text-first rects on a `well` with a `control-border`. Links open external pages in a new tab with `rel="noopener noreferrer"`; Details opens in the board panel.

@@ -1,5 +1,6 @@
 import type { Page } from "playwright";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { removePost79ApisBeforePlaywrightLoad } from "../support/engine-baseline";
 import { imdbId, imdbLink, textGist, world } from "../support/world";
 import { closeBrowser, movieFixtures, openSession, savedSession, settle, sites, type Session } from "./support";
 
@@ -40,7 +41,81 @@ async function boardPage(storage: Record<string, string> = {}): Promise<Session>
   return session;
 }
 
+async function addLinkWithKeyboard(page: Page, link: string, id: string) {
+  await tabTo(page, "#add-movies");
+  await page.keyboard.press("Enter");
+  await tabTo(page, "#add-method-advanced");
+  await page.keyboard.press("Enter");
+  await tabTo(page, "#add-route-link");
+  await page.keyboard.press("Enter");
+  await tabTo(page, "#imdb-input");
+  await page.keyboard.type(link);
+  await page.keyboard.press("Enter");
+  await page.waitForSelector(`[data-id="${id}"]`);
+  await page.waitForSelector("#add-modal", { state: "hidden" });
+  return page.evaluate(() => {
+    const element = document.activeElement as HTMLElement;
+    const style = getComputedStyle(element);
+    const rect = element.getBoundingClientRect();
+    const width = Number.parseFloat(style.outlineWidth);
+    return {
+      focused: `${element.tagName.toLowerCase()}${element.id ? `#${element.id}` : ""}`,
+      visibleFocus: element.matches(":focus-visible"),
+      style: style.outlineStyle,
+      width,
+      top: rect.top - width >= 0,
+      right: rect.right + width <= innerWidth,
+      bottom: rect.bottom + width <= innerHeight,
+      left: rect.left - width >= 0,
+    };
+  });
+}
+
 describe("keyboard operation", () => {
+  it("Adding by TMDB link is keyboard-only and returns visible focus", async () => {
+    // Arrange
+    movieFixtures(1);
+    const { page, close } = await boardPage();
+
+    // Act
+    const state = await addLinkWithKeyboard(page, "https://www.themoviedb.org/movie/1001-movie-number-1", imdbId(1));
+    await close();
+
+    // Assert
+    expect(state).toEqual({
+      focused: "button#add-movies",
+      visibleFocus: true,
+      style: "solid",
+      width: 3,
+      top: true,
+      right: true,
+      bottom: true,
+      left: true,
+    });
+  });
+
+  it("Adding by IMDb link is keyboard-only and returns visible focus", async () => {
+    // Arrange
+    movieFixtures(1);
+    const { page, close } = await boardPage();
+
+    // Act
+    const state = await addLinkWithKeyboard(page, `https://www.imdb.com/es/title/${imdbId(1)}/?ref_=nv_sr`, imdbId(1));
+    await close();
+
+    // Assert
+    expect(state).toEqual({
+      focused: "button#add-movies",
+      visibleFocus: true,
+      style: "solid",
+      width: 3,
+      top: true,
+      right: true,
+      bottom: true,
+      left: true,
+    });
+  });
+
   it("WebOS remote adds a search result", async () => {
     // Arrange
     const candidate = { tmdbId: 949, mediaType: "movie" as const, title: "Heat", year: 1995, rating: 8.7 };
@@ -67,6 +142,37 @@ describe("keyboard operation", () => {
 
     // Assert
     expect(state).toEqual({ closed: true, focused: "tt0113277", count: 1 });
+  });
+
+  it("Real Chromium flow without post-79 APIs", async () => {
+    // Arrange
+    const session = await openSession();
+    const pageErrors: Error[] = [];
+    session.page.on("pageerror", (error) => pageErrors.push(error));
+    await removePost79ApisBeforePlaywrightLoad(session.page);
+    await session.page.goto(sites().keyed);
+    await settle(session.page);
+
+    // Act
+    await session.page.keyboard.press("Enter");
+    await session.page.waitForSelector("#add-modal:not([hidden])");
+    await session.page.keyboard.press("Enter");
+    await session.page.waitForSelector("#add-screen-search:not([hidden])");
+    await webOSKey(session.page, "#title-search-input", 461);
+    await session.page.keyboard.press("ArrowDown");
+    await session.page.keyboard.press("Enter");
+    await session.page.waitForSelector("#add-screen-advanced:not([hidden])");
+    await webOSKey(session.page, "#add-route-link", 461);
+    await webOSKey(session.page, "#add-method-advanced", 461);
+    const state = {
+      closed: await session.page.locator("#add-modal").isHidden(),
+      focused: await active(session.page),
+      errors: pageErrors.map((error) => error.message),
+    };
+    await session.close();
+
+    // Assert
+    expect(state).toEqual({ closed: true, focused: "button#add-movies", errors: [] });
   });
 
   it("The first visit renders: seed metadata is still loading and a seed card fails while ready cards remain D-pad operable with Enter Details and focus return", async () => {
@@ -148,6 +254,143 @@ describe("keyboard operation", () => {
     expect(clampedRoute).toBe("button#add-route-gist");
     expect(backChoice).toBe("button#add-method-advanced");
     expect(returned).toBe("button#add-movies");
+  });
+
+  it("Focus indicator applies without focus-visible support", async () => {
+    // Arrange
+    const { page, close } = await boardPage();
+    await page.evaluate(() => document.documentElement.setAttribute("data-focus-fallback", ""));
+
+    // Act
+    await tabTo(page, "#add-movies");
+    const ring = await page.evaluate(() => {
+      const control = document.activeElement as HTMLElement;
+      const style = getComputedStyle(control);
+      const rect = control.getBoundingClientRect();
+      const width = Number.parseFloat(style.outlineWidth);
+      const accentProbe = document.createElement("span");
+      accentProbe.style.color = "var(--accent)";
+      document.body.append(accentProbe);
+      const accent = getComputedStyle(accentProbe).color;
+      accentProbe.remove();
+      return {
+        style: style.outlineStyle,
+        width,
+        accent: style.outlineColor === accent,
+        top: rect.top - width >= 0,
+        right: rect.right + width <= innerWidth,
+        bottom: rect.bottom + width <= innerHeight,
+        left: rect.left - width >= 0,
+      };
+    });
+    await close();
+
+    // Assert
+    expect(ring).toEqual({ style: "solid", width: 3, accent: true, top: true, right: true, bottom: true, left: true });
+  });
+
+  it("Pointer focus stays unmarked in modern engines", async () => {
+    // Arrange
+    const { page, close } = await boardPage();
+
+    // Act
+    await page.locator("#budget-plus").click();
+    const focus = await page.evaluate(() => {
+      const control = document.activeElement as HTMLElement;
+      const style = getComputedStyle(control);
+      return {
+        fallback: document.documentElement.hasAttribute("data-focus-fallback"),
+        id: control.id,
+        visible: control.matches(":focus-visible"),
+        outline: style.outlineStyle,
+      };
+    });
+    await close();
+
+    // Assert
+    expect(focus).toEqual({ fallback: false, id: "budget-plus", visible: false, outline: "none" });
+  });
+
+  it("Flex gap fallback preserves command-rail, modal header, and chip spacing", async () => {
+    // Arrange
+    const { page, close } = await boardPage();
+
+    const measure = (disableGap = false) =>
+      page.evaluate((disableNativeGap) => {
+        const selectors = [".command-rail__zone", ".modal__header", ".details-panel__chips"];
+        return selectors.map((selector) => {
+          const parent = document.createElement("div");
+          parent.className = selector.slice(1);
+          parent.style.position = "fixed";
+          parent.style.width = "max-content";
+          parent.style.visibility = "hidden";
+          parent.style.justifyContent = "flex-start";
+          parent.style.paddingRight = "0";
+          if (disableNativeGap) parent.style.gap = "0";
+          document.body.append(parent);
+          for (let index = 0; index < 3; index += 1) {
+            const child = document.createElement("span");
+            child.style.display = "block";
+            child.style.width = "20px";
+            child.style.height = "20px";
+            parent.append(child);
+          }
+          const children = [...parent.children].map((child) => child.getBoundingClientRect());
+          const gaps = children.slice(1).map((rect, index) => rect.left - children[index]!.right);
+          parent.remove();
+          return gaps;
+        });
+      }, disableGap);
+
+    // Act
+    const modern = await measure();
+    await page.evaluate(() => document.documentElement.setAttribute("data-flex-gap-fallback", ""));
+    const fallback = await measure(true);
+    await close();
+
+    // Assert
+    expect(fallback).toHaveLength(modern.length);
+    for (let index = 0; index < modern.length; index += 1) {
+      expect(fallback[index]).toHaveLength(modern[index]!.length);
+      for (let gap = 0; gap < modern[index]!.length; gap += 1) {
+        expect(Math.abs(fallback[index]![gap]! - modern[index]![gap]!)).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  it("Thin scrollbars are unavailable", async () => {
+    // Arrange
+    movieFixtures(6);
+    const { page, close } = await boardPage(savedSession(6));
+    await page.locator(".menu").evaluate((element) => {
+      (element as HTMLElement).style.scrollbarWidth = "auto";
+    });
+
+    // Act
+    const first = page.locator('[data-id="tt0000001"]');
+    await first.focus();
+    for (let index = 0; index < 5; index += 1) await page.keyboard.press("ArrowRight");
+    const state = await page.evaluate(() => {
+      const carousel = document.querySelector<HTMLElement>(".menu")!;
+      const card = document.activeElement as HTMLElement;
+      const track = carousel.getBoundingClientRect();
+      const rect = card.getBoundingClientRect();
+      return {
+        snap: getComputedStyle(carousel).scrollSnapType,
+        scrollbar: getComputedStyle(carousel).scrollbarWidth,
+        focusedId: card.dataset.id,
+        visible: rect.left >= track.left - 1 && rect.right <= track.right + 1,
+      };
+    });
+    await close();
+
+    // Assert
+    expect(state).toEqual({
+      snap: "x mandatory",
+      scrollbar: "auto",
+      focusedId: "tt0000006",
+      visible: true,
+    });
   });
 
   it("Details Enter entry can escape Watch and About lower boundaries to Source", async () => {

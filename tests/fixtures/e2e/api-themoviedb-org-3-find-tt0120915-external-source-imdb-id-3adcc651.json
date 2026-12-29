@@ -5,7 +5,7 @@
   "headers": {
     "access-control-allow-origin": "*",
     "access-control-expose-headers": "*",
-    "age": "271",
+    "age": "1741",
     "alt-svc": "h3=\":443\"; ma=86400",
     "cache-control": "public, max-age=20000",
     "content-encoding": "gzip",
@@ -13,8 +13,8 @@
     "date": "Tue, 29 Dec 2026 17:31:20 GMT",
     "etag": "W/\"fdbf1b3281095e6b7a6acd4bc42e5cedec373ddb993238b240c98f927ba409f4\"",
     "server": "openresty",
-    "via": "1.1 6b841f2a8bf37f2f0d19953298c0f040.cloudfront.net (CloudFront)",
-    "x-amz-cf-id": "fcsv-ZNFI8U6aJUyOvqyv8q7oOUi-1-_ADFelukLwRtwVjL372xK2A==",
+    "via": "1.1 1e849f48c0298010304ba999be4c3642.cloudfront.net (CloudFront)",
+    "x-amz-cf-id": "_xlX6fxg2eu7NmH2ERQ06BqWV2psZtNmJuAM9Z3NjcarckucmLU0pA==",
     "x-amz-cf-pop": "MIA50-P7",
     "x-az": "us-east-1a",
     "x-cache": "Hit from cloudfront",
@@ -23,5 +23,5 @@
   },
   "body": "{\"movie_results\":[{\"adult\":false,\"backdrop_path\":\"/3TeGmKJfkik1D1rIoqGb1aR4k9c.jpg\",\"genre_ids\":[12,28,878],\"id\":1893,\"title\":\"Star Wars: Episode I - The Phantom Menace\",\"original_language\":\"en\",\"original_title\":\"Star Wars: Episode I - The Phantom Menace\",\"overview\":\"Anakin Skywalker, a young slave strong with the Force, is discovered on Tatooine. Meanwhile, the evil Sith have returned, enacting their plot for revenge against the Jedi.\",\"popularity\":16.0039,\"poster_path\":\"/6wkfovpn7Eq8dYNKaG5PY3q2oq6.jpg\",\"release_date\":\"1999-05-19\",\"softcore\":false,\"video\":false,\"vote_average\":6.6,\"vote_count\":16625,\"media_type\":\"movie\"}],\"person_results\":[],\"tv_results\":[],\"tv_episode_results\":[],\"tv_season_results\":[]}",
   "sourceUrl": "https://leandjb.github.io/movies-selector/",
-  "recordedAt": "2026-12-29T17:35:52.226Z"
+  "recordedAt": "2026-12-29T18:00:22.181Z"
 }

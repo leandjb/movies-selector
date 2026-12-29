@@ -44,11 +44,13 @@ export interface OpenBoardOptions extends PageOptions {
 /** Renders the board page, loads it into a fresh JSDOM, and mounts the controller with fast queue pacing. */
 export async function openBoard(options: OpenBoardOptions = {}): Promise<BoardHarness> {
   const storage = { ...(options.storage ?? {}) };
-  if (options.seed) {
-    delete storage[KEYS.board];
-    delete storage[KEYS.seed];
-  } else if (storage[KEYS.seed] === undefined) {
-    storage[KEYS.seed] = PREQUEL_SEED_MARKER;
+  if (!options.storageUnavailable) {
+    if (options.seed) {
+      delete storage[KEYS.board];
+      delete storage[KEYS.seed];
+    } else if (storage[KEYS.seed] === undefined) {
+      storage[KEYS.seed] = PREQUEL_SEED_MARKER;
+    }
   }
   const dom = loadPage(await boardHtml(), { ...options, storage });
   const { window } = dom;

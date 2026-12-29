@@ -1,0 +1,15 @@
+{
+  "journeys": [
+    {
+      "id": "first-visit",
+      "title": "First visit",
+      "requirements": ["e2e-verification/Critical journeys are listed in one matrix"],
+      "tests": {
+        "unit": ["Example test"],
+        "integration": ["Test that does not exist"],
+        "a11y": ["Example test"],
+        "e2e": ["Example test"]
+      }
+    }
+  ]
+}

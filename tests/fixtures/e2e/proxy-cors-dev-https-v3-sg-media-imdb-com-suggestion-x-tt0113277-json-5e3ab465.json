@@ -1,0 +1,31 @@
+{
+  "method": "GET",
+  "url": "https://proxy.cors.dev/https://v3.sg.media-imdb.com/suggestion/x/tt0113277.json",
+  "status": 200,
+  "headers": {
+    "access-control-allow-origin": "*",
+    "access-control-expose-headers": "X-Cors-Request-Id, X-Cors-Error, X-Cors-Source, X-Cors-Signup, X-Cors-Cache, X-Cors-Dropped-Headers, Retry-After, content-type, date, server, x-amz-cf-id, x-amz-cf-pop, x-cache, x-imdb-graphql-request-id",
+    "alt-svc": "h3=\":443\"; ma=86400",
+    "cache-control": "no-store, no-transform",
+    "cf-ray": "a71ab55d59fc67e1-MIA",
+    "content-length": "307",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; sandbox",
+    "content-type": "application/json; charset=utf-8",
+    "date": "Tue, 29 Dec 2026 18:01:10 GMT",
+    "nel": "{\"report_to\":\"cf-nel\",\"success_fraction\":0.0,\"max_age\":604800}",
+    "referrer-policy": "no-referrer",
+    "report-to": "{\"group\":\"cf-nel\",\"max_age\":604800,\"endpoints\":[{\"url\":\"https://b.nel.cloudflare.com/report?s=v2%3An8CkIiYu8DHAT6uEYpvpvp1MrmLilpsCrRy410RQ5M7NlVYqAmcYHKYFulvckPgENFYj%2FC7SmqPcOqQF0YQ90P6tliPr3P%2F%2FCQuJ6c4bdXgXeHHlNS1q03WFYivP3T9%2BDw%3D%3D\"}]}",
+    "server": "cloudflare",
+    "vary": "Origin, X-Cors-Stream",
+    "x-amz-cf-id": "s0hXptSjfUIAKROZdE6AUqglfRfjhf5PqOeDZ5hLeAl3IYTcUGyrRQ==",
+    "x-amz-cf-pop": "MIA50-P9",
+    "x-cache": "Hit from cloudfront",
+    "x-content-type-options": "nosniff",
+    "x-cors-request-id": "my90ijda_3d5ccaf1-9fc0-4182-ba70-a7eebcd8a259",
+    "x-cors-source": "upstream",
+    "x-imdb-graphql-request-id": "de9801b9-652a-4ccd-bd48-c3c73532b0b0"
+  },
+  "body": "{\"d\":[{\"i\":{\"height\":2956,\"imageUrl\":\"https://m.media-amazon.com/images/M/MV5BMTkxYjU1OTMtYWViZC00ZjAzLWI3MDktZGQ2N2VmMjVjNDRlXkEyXkFqcGc@._V1_.jpg\",\"width\":2057},\"id\":\"tt0113277\",\"l\":\"Heat\",\"q\":\"feature\",\"qid\":\"movie\",\"rank\":311,\"s\":\"Al Pacino, Robert De Niro\",\"tl\":\"1995\",\"y\":1995}],\"q\":\"tt0113277\",\"v\":1}",
+  "sourceUrl": "https://leandjb.github.io/movies-selector/",
+  "recordedAt": "2026-12-29T18:00:22.181Z"
+}

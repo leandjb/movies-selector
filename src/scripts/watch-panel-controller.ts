@@ -9,6 +9,7 @@ import { WatchProviderService } from "../lib/watch-provider";
 import type { MediaType } from "../lib/types";
 import { CountrySelectorController } from "./country-selector-controller";
 import { RequestCoordinator } from "../lib/request-coordinator";
+import { replaceContent } from "./dom";
 
 export type WatchPanelState =
   | "keyless"
@@ -282,7 +283,7 @@ export class WatchPanelController {
   ): void {
     const container = this.document.getElementById(id);
     if (!container) return;
-    container.replaceChildren();
+    replaceContent(container);
     const error = this.document.createElement("p");
     error.className = "watch-availability__empty";
     error.textContent = `${category === "streaming" ? "Streaming" : "Rental"} availability could not be loaded for ${this.countryLabel()}.`;
@@ -315,7 +316,7 @@ export class WatchPanelController {
   ): void {
     const container = this.document.getElementById(id);
     if (!container) return;
-    container.replaceChildren();
+    replaceContent(container);
     if (providers.length === 0) {
       const empty = this.document.createElement("p");
       empty.className = "watch-availability__empty";
@@ -336,8 +337,10 @@ export class WatchPanelController {
   }
 
   private clearProviders(): void {
-    this.document.getElementById("watch-streaming")?.replaceChildren();
-    this.document.getElementById("watch-rent")?.replaceChildren();
+    const streaming = this.document.getElementById("watch-streaming");
+    const rent = this.document.getElementById("watch-rent");
+    if (streaming) replaceContent(streaming);
+    if (rent) replaceContent(rent);
   }
 
   private showRetry(): void {

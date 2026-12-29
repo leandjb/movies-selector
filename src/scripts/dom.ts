@@ -28,6 +28,11 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+export function replaceContent(parent: Node & ParentNode, ...nodes: Array<Node | string>): void {
+  parent.textContent = "";
+  parent.append(...nodes);
+}
+
 /** The enabled, visible buttons, links, and inputs inside a container, in DOM order. */
 export function focusables(container: HTMLElement): HTMLElement[] {
   return [...container.querySelectorAll<HTMLElement>("button:not([disabled]), a[href], input:not([disabled])")]

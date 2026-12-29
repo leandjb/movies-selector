@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-Astro static site written in TypeScript (strict), with framework-free TypeScript client scripts bundled by Astro. No UI framework and no backend. Pure domain logic lives in `src/lib/`, markup in `src/components/`, `src/layouts/`, and `src/pages/`, DOM controllers in `src/scripts/`, and styles in `src/styles/`. Tests run on Vitest at three levels: `tests/unit/`, `tests/integration/` (Astro Container API, jsdom, MSW), and `tests/a11y/` (Playwright Chromium, axe-core). The package manager is pnpm.
+Astro static site written in TypeScript (strict), with framework-free TypeScript client scripts bundled by Astro. No UI framework and no backend. Pure domain logic lives in `src/lib/`, markup in `src/components/`, `src/layouts/`, and `src/pages/`, DOM controllers in `src/scripts/`, and styles in `src/styles/`. Tests run on Vitest at five levels: `tests/unit/`, `tests/integration/` (Astro Container API, jsdom, MSW), `tests/a11y/` (Playwright Chromium, axe-core), hermetic end-to-end (`tests/e2e/`), and live smoke (`tests/e2e-live/`). The package manager is pnpm.
 
 ## Users
 
@@ -24,6 +24,7 @@ A crowd-ranked shortlist where the poster, title, year, and score make the brows
 
 ## Operating Context
 
+- The minimum supported browser engine is Chromium 79, identified by LG for webOS TV 6.x as `Chrome/79.0.3945.79`; engines older than Chromium 79 are not supported.
 - Static pages served from GitHub Pages at `https://leandjb.github.io/movies-selector/`, with no server code. Compose provides a dev, test, and preview environment only.
 - Votes, the vote budget, the board, the remembered gist username, and the one-time seed marker persist per browser in `localStorage` (`movieVotes.v1`, `shortlistBoard.v1`, `gistUser.v1`, `shortlistSeed.v1`). Boards saved by earlier versions load unchanged. There are no accounts and no server round-trip.
 - Data sources: TMDB through the owner's v3 API key (public by design, injected at build time from `PUBLIC_TMDB_API_KEY`), resolved from the IMDb title id; IMDb's suggestion endpoint through `proxy.cors.dev` (title, year, poster, no score); the GitHub Gists API for imports. Keyless builds skip TMDB and use the same fixed IMDb transport. The transport omits browser credentials and the TMDB credential, accepts no visitor-selected upstream host, and cannot replace honest placeholder data when it fails.

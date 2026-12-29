@@ -5,7 +5,7 @@
   "headers": {
     "access-control-allow-origin": "*",
     "access-control-expose-headers": "*",
-    "age": "274",
+    "age": "1760",
     "alt-svc": "h3=\":443\"; ma=86400",
     "cache-control": "public, max-age=27960",
     "content-encoding": "gzip",
@@ -13,8 +13,8 @@
     "date": "Tue, 29 Dec 2026 17:31:24 GMT",
     "etag": "W/\"67b1bd062d5bd1386f6f873ad8d61d18380b447d66cbd0ec71ddccb2338aaacf\"",
     "server": "openresty",
-    "via": "1.1 efdaa00a26a817a4893cb7af3022f796.cloudfront.net (CloudFront)",
-    "x-amz-cf-id": "yz7qmAolVCpVppfQzz57t2cnq-ck4b6RtnodnTtWTrWtvs3iYqdEdg==",
+    "via": "1.1 7ef743b31ab731d2b00f0c27f6dc7dbe.cloudfront.net (CloudFront)",
+    "x-amz-cf-id": "_DNoz-Ze2pG6Ts2XeAv8c05HaPDPRRzU8mfC8vJgo_Mzj2TBm_4uVA==",
     "x-amz-cf-pop": "MIA50-P7",
     "x-az": "us-east-1a",
     "x-cache": "Hit from cloudfront",
@@ -23,5 +23,5 @@
   },
   "body": "{\"movie_results\":[],\"person_results\":[],\"tv_results\":[{\"adult\":false,\"backdrop_path\":\"/6IfAtLsAtBhe8AXmThLb0EU32fN.jpg\",\"genre_ids\":[18],\"id\":122066,\"origin_country\":[\"US\"],\"original_language\":\"en\",\"original_name\":\"The Dropout\",\"overview\":\"The story of Elizabeth Holmes, the enigmatic Stanford dropout who founded medical testing start-up Theranos. Lauded as a Steve Jobs for the next tech generation and once worth billions of dollars, the myth crumbled when it was revealed that none of the tech actually worked, putting thousands of people's health in grave danger.\",\"popularity\":18.9126,\"poster_path\":\"/9SkOJF92FE0H1UXeOgLz7lAnoMb.jpg\",\"first_air_date\":\"2022-03-03\",\"softcore\":false,\"name\":\"The Dropout\",\"vote_average\":7.395,\"vote_count\":432,\"media_type\":\"tv\"}],\"tv_episode_results\":[],\"tv_season_results\":[]}",
   "sourceUrl": "https://leandjb.github.io/movies-selector/",
-  "recordedAt": "2026-12-29T17:35:52.226Z"
+  "recordedAt": "2026-12-29T18:00:22.181Z"
 }

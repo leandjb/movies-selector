@@ -48,6 +48,47 @@ describe("interface reference contracts", () => {
     expect(guide).toContain("final cleanup");
   });
 
+  it("Reference documents state the floor", () => {
+    // Arrange
+    const product = readFileSync(join(ROOT, "PRODUCT.md"), "utf8");
+    const readme = readFileSync(join(ROOT, "README.md"), "utf8");
+
+    // Act
+    const references = [product, readme].map((content) => content.toLowerCase());
+    const floorTerms = references.map((content) =>
+      ["chromium 79", "webos tv 6.x", "chrome/79.0.3945.79"].every((term) => content.includes(term)),
+    );
+
+    // Assert
+    expect(floorTerms).toEqual([true, true]);
+  });
+
+  it("Older engines are out of scope", () => {
+    // Arrange
+    const product = readFileSync(join(ROOT, "PRODUCT.md"), "utf8");
+    const readme = readFileSync(join(ROOT, "README.md"), "utf8");
+
+    // Act
+    const references = [product, readme];
+    const supportStatements = references.map((content) => content.toLowerCase().replace(/\s+/g, " "));
+
+    // Assert
+    expect(
+      supportStatements.map((content) => /(?:engines )?older than chromium 79 (?:are|is) (?:not supported|unsupported)/.test(content)),
+    ).toEqual([true, true]);
+  });
+
+  it("Names the end-to-end and live smoke test levels", () => {
+    // Arrange
+    const product = readFileSync(join(ROOT, "PRODUCT.md"), "utf8");
+
+    // Act
+    const levels = ["end-to-end", "live smoke"].map((level) => product.toLowerCase().includes(level));
+
+    // Assert
+    expect(levels).toEqual([true, true]);
+  });
+
   it("defines RFC 2119 references and automated proof", () => {
     // Arrange
     const guide = readFileSync(join(ROOT, "AGENTS.md"), "utf8");

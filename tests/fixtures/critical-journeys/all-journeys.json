@@ -1,0 +1,100 @@
+{
+  "journeys": [
+    {
+      "id": "first-visit",
+      "title": "First visit",
+      "requirements": ["e2e-verification/Critical journeys are listed in one matrix"],
+      "tests": { "unit": ["Example test"], "integration": ["Example test"], "a11y": ["Example test"], "e2e": ["Example test"] }
+    },
+    {
+      "id": "voter-count",
+      "title": "Voter count",
+      "requirements": ["e2e-verification/Critical journeys are listed in one matrix"],
+      "tests": { "unit": ["Example test"], "integration": ["Example test"], "a11y": ["Example test"], "e2e": ["Example test"] }
+    },
+    {
+      "id": "voting",
+      "title": "Voting",
+      "requirements": ["e2e-verification/Critical journeys are listed in one matrix"],
+      "tests": { "unit": ["Example test"], "integration": ["Example test"], "a11y": ["Example test"], "e2e": ["Example test"] }
+    },
+    {
+      "id": "winner-reveal",
+      "title": "Winner reveal",
+      "requirements": ["e2e-verification/Critical journeys are listed in one matrix"],
+      "tests": { "unit": ["Example test"], "integration": ["Example test"], "a11y": ["Example test"], "e2e": ["Example test"] }
+    },
+    {
+      "id": "title-search",
+      "title": "Title search",
+      "requirements": ["e2e-verification/Critical journeys are listed in one matrix"],
+      "tests": { "unit": ["Example test"], "integration": ["Example test"], "a11y": ["Example test"], "e2e": ["Example test"] }
+    },
+    {
+      "id": "tmdb-link",
+      "title": "TMDB link",
+      "requirements": ["e2e-verification/Critical journeys are listed in one matrix"],
+      "tests": { "unit": ["Example test"], "integration": ["Example test"], "a11y": ["Example test"], "e2e": ["Example test"] }
+    },
+    {
+      "id": "imdb-link",
+      "title": "IMDb link",
+      "requirements": ["e2e-verification/Critical journeys are listed in one matrix"],
+      "tests": { "unit": ["Example test"], "integration": ["Example test"], "a11y": ["Example test"], "e2e": ["Example test"] }
+    },
+    {
+      "id": "gist-import",
+      "title": "Gist import",
+      "requirements": ["e2e-verification/Critical journeys are listed in one matrix"],
+      "tests": { "unit": ["Example test"], "integration": ["Example test"], "a11y": ["Example test"], "e2e": ["Example test"] }
+    },
+    {
+      "id": "github-username-import",
+      "title": "GitHub username import",
+      "requirements": ["e2e-verification/Critical journeys are listed in one matrix"],
+      "tests": { "unit": ["Example test"], "integration": ["Example test"], "a11y": ["Example test"], "e2e": ["Example test"] }
+    },
+    {
+      "id": "board-capacity",
+      "title": "Board capacity",
+      "requirements": ["e2e-verification/Critical journeys are listed in one matrix"],
+      "tests": { "unit": ["Example test"], "integration": ["Example test"], "a11y": ["Example test"], "e2e": ["Example test"] }
+    },
+    {
+      "id": "remove-clear-all",
+      "title": "Remove and Clear all",
+      "requirements": ["e2e-verification/Critical journeys are listed in one matrix"],
+      "tests": { "unit": ["Example test"], "integration": ["Example test"], "a11y": ["Example test"], "e2e": ["Example test"] }
+    },
+    {
+      "id": "details-watch",
+      "title": "Details and watch availability",
+      "requirements": ["e2e-verification/Critical journeys are listed in one matrix"],
+      "tests": { "unit": ["Example test"], "integration": ["Example test"], "a11y": ["Example test"], "e2e": ["Example test"] }
+    },
+    {
+      "id": "failure-recovery",
+      "title": "Failure recovery",
+      "requirements": ["e2e-verification/Critical journeys are listed in one matrix"],
+      "tests": { "unit": ["Example test"], "integration": ["Example test"], "a11y": ["Example test"], "e2e": ["Example test"] }
+    },
+    {
+      "id": "persistence-blocked-storage",
+      "title": "Persistence and blocked storage",
+      "requirements": ["e2e-verification/Critical journeys are listed in one matrix"],
+      "tests": { "unit": ["Example test"], "integration": ["Example test"], "a11y": ["Example test"], "e2e": ["Example test"] }
+    },
+    {
+      "id": "tv-remote",
+      "title": "TV remote session",
+      "requirements": ["e2e-verification/Critical journeys are listed in one matrix"],
+      "tests": { "unit": ["Example test"], "integration": ["Example test"], "a11y": ["Example test"], "e2e": ["Example test"] }
+    },
+    {
+      "id": "phone-landscape",
+      "title": "Phone landscape session",
+      "requirements": ["e2e-verification/Critical journeys are listed in one matrix"],
+      "tests": { "unit": ["Example test"], "integration": ["Example test"], "a11y": ["Example test"], "e2e": ["Example test"] }
+    }
+  ]
+}

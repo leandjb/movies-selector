@@ -121,6 +121,7 @@
   { "scenario": "Budget progress is visible", "file": "tests/integration/dom-contract.test.ts", "title": "names the board without a visible heading and removes progress presentation" },
   { "scenario": "Budget renders at any supported viewport", "file": "tests/a11y/theme.test.ts", "title": "Top budget remains direct and the readiness slot preserves vote focus" },
   { "scenario": "CI uses the same browser image", "file": "tests/unit/ci-workflow.test.ts", "title": "runs the accessibility level in the Playwright image" },
+  { "scenario": "Existing browser suites stay green", "file": "tests/unit/ci-workflow.test.ts", "title": "runs the accessibility level in the Playwright image" },
   { "scenario": "Clear all erases everything", "file": "tests/integration/modals.test.ts", "title": "Clear all confirms before erasing cards and restores focus after cancel or confirm" },
   { "scenario": "Clear all restores valid focus", "file": "tests/integration/modals.test.ts", "title": "Clear all confirms before erasing cards and restores focus after cancel or confirm" },
   { "scenario": "Close cancels an unfinished subflow", "file": "tests/integration/title-search.test.ts", "title": "Close invalidates active title search and stale results cannot mutate the board" },

@@ -1,6 +1,6 @@
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import type { AstroComponentFactory } from "astro/runtime/server/index.js";
-import { JSDOM } from "jsdom";
+import { JSDOM, VirtualConsole } from "jsdom";
 
 export const SITE_URL = "https://leandjb.github.io/movies-selector/";
 
@@ -18,11 +18,24 @@ export interface PageOptions {
   url?: string;
   /** `localStorage` entries to seed before any script runs. */
   storage?: Record<string, string>;
+  /** Collects uncaught JSDOM listener failures. */
+  onJsdomError?: (error: Error) => void;
+  /** Makes the window localStorage getter throw as it does in blocked private browsing contexts. */
+  storageUnavailable?: boolean;
 }
 
 /** Loads rendered HTML into a fresh JSDOM window with an optionally seeded `localStorage`. */
 export function loadPage(html: string, options: PageOptions = {}): JSDOM {
-  const dom = new JSDOM(html, { url: options.url ?? SITE_URL, pretendToBeVisual: true });
+  const virtualConsole = options.onJsdomError ? new VirtualConsole().on("jsdomError", options.onJsdomError) : undefined;
+  const dom = new JSDOM(html, { url: options.url ?? SITE_URL, pretendToBeVisual: true, virtualConsole });
   for (const [key, value] of Object.entries(options.storage ?? {})) dom.window.localStorage.setItem(key, value);
+  if (options.storageUnavailable) {
+    Object.defineProperty(dom.window, "localStorage", {
+      configurable: true,
+      get() {
+        throw new DOMException("Storage is blocked.", "SecurityError");
+      },
+    });
+  }
   return dom;
 }

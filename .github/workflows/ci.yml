@@ -55,10 +55,30 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm test:compose
 
+  e2e:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.66.0-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          E2E_ENGINE="${{ matrix.engine }}" pnpm test:e2e
+
+  e2e-legacy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose run --rm e2e-legacy
+
   # Main only: the production build, with the TMDB key from a repository secret, never from the tree.
   build:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [lint-workflows, unit-integration, a11y, compose]
+    needs: [lint-workflows, unit-integration, a11y, compose, e2e, e2e-legacy]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -78,7 +98,7 @@ jobs:
   # Main only, and only when every test job and the build passed.
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [lint-workflows, unit-integration, a11y, compose, build]
+    needs: [lint-workflows, unit-integration, a11y, compose, e2e, e2e-legacy, build]
     runs-on: ubuntu-latest
     permissions:
       pages: write

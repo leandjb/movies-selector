@@ -66,7 +66,7 @@ export class BoardDialogController {
     if (!this.openState) return false;
     if (this.stack.length > 1) {
       const popped = this.stack.pop()!;
-      const target = this.stack.at(-1)?.screen ?? null;
+      const target = this.stack[this.stack.length - 1]?.screen ?? null;
       this.onBack?.(target);
       this.showCurrentScreen(popped.returnFocus);
       return true;
@@ -86,7 +86,7 @@ export class BoardDialogController {
   }
 
   private showCurrentScreen(returnFocus: HTMLElement | null = null): void {
-    const current = this.stack.at(-1)?.screen ?? null;
+    const current = this.stack[this.stack.length - 1]?.screen ?? null;
     for (const screen of this.screens) screen.hidden = screen !== current;
     const target = returnFocus?.isConnected
       ? returnFocus
@@ -113,7 +113,7 @@ export class BoardDialogController {
       if (!active || active.matches(
         "input, textarea, select, [contenteditable='true'], [role='option']",
       )) return;
-      const screen = this.stack.at(-1)?.screen ?? null;
+      const screen = this.stack[this.stack.length - 1]?.screen ?? null;
       const group = this.choiceGroups.find((candidate) =>
         screen !== null
         && (candidate === screen || screen.contains(candidate))

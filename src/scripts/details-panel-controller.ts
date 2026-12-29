@@ -253,7 +253,7 @@ export class DetailsPanelController {
       const body = this.activeBody();
       if (body) {
         const controls = this.visibleControls(body);
-        const last = controls.at(-1);
+        const last = controls[controls.length - 1];
         if (last) {
           this.focusControl(last);
         } else {

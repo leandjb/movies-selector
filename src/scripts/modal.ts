@@ -1,4 +1,5 @@
 import { focusables } from "./dom";
+import { normalizeRemoteKey } from "./remote-key";
 
 export interface Modal {
   open(initialFocus?: HTMLElement | null): void;
@@ -14,7 +15,8 @@ export function createModal(doc: Document, root: HTMLElement, onClose?: () => vo
   let returnFocus: HTMLElement | null = null;
 
   const onKey = (event: KeyboardEvent): void => {
-    if (event.key === "Escape") {
+    const key = normalizeRemoteKey(event);
+    if (key === "Escape" || key === "Back") {
       event.preventDefault();
       close();
       return;

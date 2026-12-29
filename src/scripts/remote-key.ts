@@ -34,5 +34,6 @@ const numericKeys = new Map<number, RemoteKey>([
 
 export function normalizeRemoteKey(event: RemoteKeyEvent): RemoteKey | null {
   if (supportedKeys.has(event.key as RemoteKey)) return event.key as RemoteKey;
+  if (event.key === "GoBack" || event.key === "BrowserBack") return "Back";
   return numericKeys.get(event.keyCode || event.which || 0) ?? null;
 }

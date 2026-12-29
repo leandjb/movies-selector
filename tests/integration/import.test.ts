@@ -2,7 +2,7 @@ import { delay, http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import { KEYS } from "../../src/lib/storage";
 import { cardView, openBoard, type BoardHarness } from "../support/board-harness";
-import { imdbId, imdbLink, installNetwork, respond, server, textGist, world } from "../support/msw";
+import { imdbId, imdbLink, installNetwork, prequelFixtures, respond, server, textGist, world } from "../support/msw";
 
 installNetwork();
 
@@ -292,6 +292,53 @@ describe("import from a gist", () => {
       "GitHub rate limit reached — try again in a few minutes.",
       "Paste a Gist URL or ID.",
     ]);
+  });
+
+  it("Malformed Gist reference is rejected", async () => {
+    // Arrange
+    const fetchImpl = vi.fn();
+    const page = await openBoard({ mount: { fetch: fetchImpl as unknown as typeof fetch } });
+
+    // Act
+    page.type("gist-input", "https://gist.github.com/leandjb/f14aba6d67faf726ac12a5936ccd14a30");
+    page.click("gist-import");
+
+    // Assert
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(page.cards()).toHaveLength(0);
+    expect(page.toasts()).toEqual(["That doesn't look like a gist URL or ID."]);
+  });
+
+  it("Owner Gist imports its pinned revision in file order", async () => {
+    // Arrange
+    prequelFixtures();
+    world.tmdb.set("tt42186253", { tmdbId: 42186253, mediaType: "movie", title: "Owner IMDb movie", year: 2026 });
+    world.tmdb.set("tt10000001", { tmdbId: 296244, mediaType: "tv", title: "Frisco King", year: 2026 });
+    world.tmdb.set("tt10000002", { tmdbId: 429, mediaType: "movie", title: "The Good, the Bad and the Ugly", year: 1966 });
+    world.tmdb.set("tt10166622", { tmdbId: 10166622, mediaType: "movie", title: "Owner IMDb movie 2", year: 2026 });
+    world.gists.set(GIST_ID, {
+      ...textGist([
+        "https://www.imdb.com/title/tt42186253/?ref_=nv_sr_srsg_0",
+        "https://www.themoviedb.org/tv/296244-frisco-king",
+        "https://www.themoviedb.org/movie/429-il-buono-il-brutto-il-cattivo",
+        "https://www.imdb.com/title/tt10166622/",
+        "0",
+        "null",
+        "https://www.google.com",
+      ].join("\n")),
+      history: [{ version: "9dee70d1234567890" }],
+    });
+    const page = await openBoard({ seed: true });
+    const seedIds = ["tt0120915", "tt0121765", "tt0121766"];
+
+    // Act
+    page.type("gist-input", GIST_ID);
+    page.click("gist-import");
+    await page.idle();
+
+    // Assert
+    expect(ids(page)).toEqual([...seedIds, "tt42186253", "tt10000001", "tt10000002", "tt10166622"]);
+    expect(page.toasts()).toEqual(["Imported movies.txt: Added 4 movies · 3 invalid"]);
   });
 
   it("asks for input when the gist field is empty", async () => {

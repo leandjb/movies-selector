@@ -22,6 +22,12 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 Automated contributors: start with [`AGENTS.md`](AGENTS.md).
 
+## Browser support
+
+The minimum supported browser engine is Chromium 79, the engine LG identifies for
+webOS TV 6.x as `Chrome/79.0.3945.79`. Engines older than Chromium 79 are not
+supported.
+
 ## Quick start
 
 This repo uses pnpm. Do not use npm or npx.
@@ -107,13 +113,18 @@ remain non-overlapping in supported browsers.
 | `pnpm test:unit` | pure modules, token contrast, AAA and spec-coverage guards, build checks |
 | `pnpm test:integration` | pages rendered with the Astro Container API, driven in jsdom with MSW |
 | `pnpm test:a11y` | Chromium command used only by the `browser-test` service and the containerized CI job |
+| `pnpm test:e2e` | hermetic end-to-end journeys for the selected engine |
+| `pnpm test:e2e:legacy` | hermetic end-to-end journeys in Chromium 79 |
+| `pnpm test:e2e:live` | live smoke journeys against the published site |
+| `pnpm fixtures:e2e` | record and sanitize real-service fixtures for hermetic end-to-end replay |
 | `pnpm test:compose` | Compose smoke suite (needs Docker; excluded from `pnpm test`) |
 | `pnpm test:maintenance inventory/compare` | requirement coverage and before/after cleanup inventory |
 | `pnpm exec astro check` | TypeScript and Astro diagnostics |
 | `pnpm exec impeccable detect dist` | design detector over the build |
 
-Chromium-backed tests run in the pinned Playwright container. Host Chromium and
-host Playwright browser installation are not required.
+Chromium-backed tests run in the pinned Playwright container. The hermetic
+end-to-end and live smoke levels are excluded from `pnpm test`. Host browser and
+Playwright browser installation are not required.
 
 ## Docker Compose
 
@@ -131,6 +142,18 @@ docker compose run --rm test
 
 # run Chromium-backed accessibility tests in the pinned Playwright image
 docker compose run --rm browser-test
+
+# run hermetic journeys in Chromium, Firefox, and WebKit
+docker compose run --rm e2e
+
+# run hermetic journeys in Chromium 79
+docker compose run --rm e2e-legacy
+
+# run live smoke journeys against the published GitHub Pages site
+docker compose run --rm e2e-live
+
+# record sanitized hermetic fixtures from real services
+docker compose run --rm e2e-record
 
 # serve an immutable, production-like image once it is healthy
 docker compose up -d --wait preview
@@ -171,7 +194,9 @@ public repository, Settings → Pages → Source "GitHub Actions", and the
 │   ├── scripts/            # board, panel, search, watch, and command DOM controllers
 │   └── styles/             # tokens, glass, layout, components
 ├── public/                 # favicon and the TMDB logo
-├── tests/{unit,integration,a11y,compose}/   # Vitest, one folder per level
+├── tests/{unit,integration,a11y,compose}/   # unit, integration, accessibility, and Compose tests
+├── tests/{e2e,e2e-live}/                    # hermetic end-to-end and live smoke journeys
+├── tests/fixtures/e2e/                       # sanitized recorded network responses
 ├── DESIGN.md, PRODUCT.md   # design system and product contract
 └── openspec/               # specs and change proposals (spec-driven workflow)
 ```

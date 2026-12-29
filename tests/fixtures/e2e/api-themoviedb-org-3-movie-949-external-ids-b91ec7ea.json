@@ -1,0 +1,25 @@
+{
+  "method": "GET",
+  "url": "https://api.themoviedb.org/3/movie/949/external_ids",
+  "status": 200,
+  "headers": {
+    "access-control-allow-origin": "*",
+    "access-control-expose-headers": "*",
+    "age": "1319",
+    "alt-svc": "h3=\":443\"; ma=86400",
+    "cache-control": "public, max-age=18632",
+    "content-encoding": "gzip",
+    "content-type": "application/json;charset=utf-8",
+    "date": "Tue, 29 Dec 2026 17:38:27 GMT",
+    "etag": "W/\"bb13cf57b0c1f2d86efeb67a9921f7017b75bd6bad48b6f825cefb8e7e4a4939\"",
+    "server": "openresty",
+    "via": "1.1 7ef743b31ab731d2b00f0c27f6dc7dbe.cloudfront.net (CloudFront)",
+    "x-amz-cf-id": "9XSdp-G6TlAMPX1OJIhDLItAmAY_-dDcFDCpEb7y6n_tUCoACstqkg==",
+    "x-amz-cf-pop": "MIA50-P7",
+    "x-cache": "Hit from cloudfront",
+    "x-gateway-cache-status": "HIT"
+  },
+  "body": "{\"id\":949,\"imdb_id\":\"tt0113277\",\"wikidata_id\":\"Q42198\",\"facebook_id\":null,\"instagram_id\":null,\"twitter_id\":null}",
+  "sourceUrl": "https://leandjb.github.io/movies-selector/",
+  "recordedAt": "2026-12-29T18:00:22.181Z"
+}

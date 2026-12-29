@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
@@ -11,6 +11,7 @@ interface Job {
   container?: string;
   permissions?: Record<string, string>;
   concurrency?: { group: string; "cancel-in-progress": boolean };
+  strategy?: { matrix: Record<string, unknown> };
   env?: Record<string, string>;
   steps?: Array<{ uses?: string; run?: string; env?: Record<string, string>; with?: Record<string, string> }>;
 }
@@ -20,6 +21,10 @@ interface Workflow {
 }
 
 const workflow = parse(readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8")) as Workflow;
+const livePath = join(ROOT, ".github/workflows/live-smoke.yml");
+const liveWorkflow = existsSync(livePath)
+  ? parse(readFileSync(livePath, "utf8")) as Workflow
+  : null;
 const jobs = workflow.jobs;
 const needsOf = (job: Job): string[] => (Array.isArray(job.needs) ? job.needs : job.needs ? [job.needs] : []);
 const stepsText = (job: Job): string => (job.steps ?? []).map((s) => `${s.uses ?? ""}\n${s.run ?? ""}`).join("\n");
@@ -93,6 +98,91 @@ describe("CI workflow", () => {
     expect(image).toBe("mcr.microsoft.com/playwright:v1.66.0-noble");
     expect(image).toContain(`mcr.microsoft.com/playwright:v${version}`);
     expect(stepsText(jobs.a11y!)).toContain("pnpm test:a11y");
+  });
+
+  it("Legacy engine image derives from the pinned image", () => {
+    // Arrange
+    const dockerfile = readFileSync(join(ROOT, "Dockerfile"), "utf8");
+
+    // Act
+    const stage = dockerfile.match(/FROM ([^\n]+) AS e2e-legacy([\s\S]*)?(?=\nFROM |\s*$)/)?.slice(1) ?? [];
+
+    // Assert
+    expect(stage[0]).toBe("mcr.microsoft.com/playwright:v1.66.0-noble");
+    expect(stage[1]).toContain("706915");
+    expect(stage[1]).toMatch(/sha256sum\s+-c/);
+  });
+
+  it("Cross-browser engines come from the image", () => {
+    // Arrange
+    const compose = readFileSync(join(ROOT, "compose.yaml"), "utf8");
+    const text = compose.replace(/\s+/g, " ");
+
+    // Act
+    const servicesInstallBrowsers = /playwright install/i.test(text);
+
+    // Assert
+    expect(text).toContain("e2e:");
+    expect(text).toContain("image: mcr.microsoft.com/playwright:v1.66.0-noble");
+    expect(servicesInstallBrowsers).toBe(false);
+  });
+
+  it("Post-deploy smoke runs", () => {
+    // Arrange
+    const triggers = liveWorkflow?.on ?? {};
+    const smoke = liveWorkflow?.jobs["live-smoke"];
+    const matrix = JSON.stringify(smoke?.strategy);
+
+    // Act
+    const runText = smoke ? stepsText(smoke) : "";
+
+    // Assert
+    expect(triggers).toHaveProperty("workflow_run");
+    expect(triggers).toHaveProperty("schedule");
+    expect(triggers).toHaveProperty("workflow_dispatch");
+    expect(runText).toContain("docker compose run --rm e2e-live");
+    expect(matrix).toContain("chromium");
+    expect(matrix).toContain("firefox");
+    expect(matrix).toContain("webkit");
+    expect(matrix).toContain("chromium79");
+  });
+
+  it("Live smoke failure only reports", () => {
+    // Arrange
+    const jobs = liveWorkflow?.jobs ?? {};
+
+    // Act
+    const dependencies = Object.values(jobs).flatMap((job) => needsOf(job));
+    const text = liveWorkflow ? JSON.stringify(liveWorkflow) : "";
+
+    // Assert
+    expect(dependencies).toEqual([]);
+    expect(text).not.toContain("actions/deploy-pages");
+    expect(text).not.toContain("deploy");
+  });
+
+  it("An engine failure blocks deployment", () => {
+    // Arrange
+    const modern = jobs.e2e;
+    const legacy = jobs["e2e-legacy"];
+    const matrix = JSON.stringify(modern?.strategy);
+
+    // Act
+    const modernText = modern ? stepsText(modern) : "";
+    const legacyText = legacy ? stepsText(legacy) : "";
+    const gatedNeeds = [needsOf(jobs.build!), needsOf(jobs.deploy!)];
+
+    // Assert
+    expect(modern?.container).toBe("mcr.microsoft.com/playwright:v1.66.0-noble");
+    expect(matrix).toContain("chromium");
+    expect(matrix).toContain("firefox");
+    expect(matrix).toContain("webkit");
+    expect(modernText).toContain("pnpm test:e2e");
+    expect(legacyText).toContain("docker compose run --rm e2e-legacy");
+    for (const needs of gatedNeeds) {
+      expect(needs).toContain("e2e");
+      expect(needs).toContain("e2e-legacy");
+    }
   });
 
   it("lints the workflow with actionlint and runs unit and integration tests in the pinned Node image", () => {

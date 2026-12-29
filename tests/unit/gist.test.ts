@@ -55,6 +55,17 @@ describe("gist reference parsing", () => {
     expect(ids).toEqual(Array(6).fill(null));
   });
 
+  it("rejects a Gist URL whose id has 33 hexadecimal characters", () => {
+    // Arrange
+    const input = "https://gist.github.com/leandjb/f14aba6d67faf726ac12a5936ccd14a30";
+
+    // Act
+    const id = parseGistRef(input);
+
+    // Assert
+    expect(id).toBeNull();
+  });
+
   it("classifies input as url, id, username, empty, or invalid", () => {
     // Arrange
     const inputs = [`https://gist.github.com/u/${ID}`, ID, "octocat", "", "has space", "-".repeat(40)];

@@ -30,4 +30,15 @@ describe("remote key normalization", () => {
     // Assert
     expect(normalized).toEqual(keys.map(([, key]) => key));
   });
+
+  it("normalizes browser Back aliases from trusted CDP events", () => {
+    // Arrange
+    const keys = ["GoBack", "BrowserBack"];
+
+    // Act
+    const normalized = keys.map((key) => normalizeRemoteKey({ key, keyCode: 0 }));
+
+    // Assert
+    expect(normalized).toEqual(["Back", "Back"]);
+  });
 });

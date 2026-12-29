@@ -37,6 +37,11 @@ export interface GistFile {
   raw_url?: string;
 }
 
+export interface GistPayload {
+  files: Record<string, GistFile>;
+  history?: Array<{ version: string }>;
+}
+
 export type Failure = { status: number; headers?: Record<string, string> };
 const isFailure = (v: unknown): v is Failure => typeof v === "object" && v !== null && "status" in v;
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -129,7 +134,7 @@ export const world = {
   providers: new Map<string, unknown | Failure>(),
   search: new Map<string, Array<TmdbEntry> | Failure>(),
   imdb: new Map<string, ImdbEntry | Failure>(),
-  gists: new Map<string, { files: Record<string, GistFile> } | Failure>(),
+  gists: new Map<string, GistPayload | Failure>(),
   users: new Map<string, Array<Record<string, unknown>> | Failure>(),
   /** `external_ids` answers keyed `movie-278` / `tv-1396`: an IMDb id, `null` (none), or a failure. Unset keys derive from `tmdb`. */
   externalIds: new Map<string, string | null | Failure>(),

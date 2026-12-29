@@ -167,7 +167,10 @@
       "separation": "2px dark contrasting layer",
       "gutter": "Reserved component gutter",
       "clipping": "Scroll and overflow containers SHALL add internal scroll or focus padding so all four sides remain visible.",
-      "geometry": "Complete four sides: top, right, bottom, and left visibility at desktop and Mobile landscape viewports"
+      "geometry": "Complete four sides: top, right, bottom, and left visibility at desktop and Mobile landscape viewports",
+      "floorFallback": "Engines without :focus-visible SHALL use a detected focus fallback with declarations identical to the modern focus rule.",
+      "layoutFallbacks": "Floor-only equivalents SHALL preserve flex gap spacing and aspect-ratio geometry without changing modern rendering.",
+      "enhancementOnly": "scrollbar-width, corner-shape, and backdrop-filter MAY degrade on unsupported engines while their scrollbar, border-radius, and opaque-pane fallbacks preserve interaction and contrast."
     },
     "interactionRecipes": {
       "initialFocus": {

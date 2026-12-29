@@ -1035,6 +1035,179 @@ button:disabled {
   }
 }
 
+/* Chromium 79 has no flex gap; these rules activate only when its probe fails. */
+html[data-flex-gap-fallback] .site-head__zone > :not([hidden]) ~ :not([hidden]),
+html[data-flex-gap-fallback] .site-head__brand > :not([hidden]) ~ :not([hidden]),
+html[data-flex-gap-fallback] .site-head__status > :not([hidden]) ~ :not([hidden]) {
+  margin-left: 0.8rem;
+}
+
+html[data-flex-gap-fallback] .board__tools > :not([hidden]) ~ :not([hidden]),
+html[data-flex-gap-fallback] .menu > :not([hidden]) ~ :not([hidden]) {
+  margin-left: var(--space-md);
+}
+
+html[data-flex-gap-fallback] .menu > :not([hidden]) ~ :not([hidden]) {
+  margin-left: var(--carousel-gap);
+}
+
+html[data-flex-gap-fallback] .board__headline > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 0.15rem;
+}
+
+html[data-flex-gap-fallback] .ctl > :not([hidden]) ~ :not([hidden]) {
+  margin-top: var(--space-sm);
+}
+
+html[data-flex-gap-fallback] .ctl__body {
+  margin-right: -0.8rem;
+  margin-bottom: -0.8rem;
+}
+
+html[data-flex-gap-fallback] .adder__form,
+html[data-flex-gap-fallback] .gist {
+  margin-right: -0.6rem;
+  margin-bottom: -0.6rem;
+}
+
+html[data-flex-gap-fallback] .ctl__body > :not([hidden]) {
+  margin-right: 0.8rem;
+  margin-bottom: 0.8rem;
+}
+
+html[data-flex-gap-fallback] .adder__form > :not([hidden]),
+html[data-flex-gap-fallback] .gist > :not([hidden]) {
+  margin-right: 0.6rem;
+  margin-bottom: 0.6rem;
+}
+
+html[data-flex-gap-fallback] .gist-picklist > :not([hidden]) ~ :not([hidden]) {
+  margin-top: var(--space-xs);
+}
+
+html[data-flex-gap-fallback] .details-panel__head > :not([hidden]) ~ :not([hidden]),
+html[data-flex-gap-fallback] .modal__header > :not([hidden]) ~ :not([hidden]) {
+  margin-left: 1rem;
+}
+
+html[data-flex-gap-fallback] .details-panel__chips,
+html[data-flex-gap-fallback] .watch-availability__chips {
+  margin-right: -0.45rem;
+  margin-bottom: -0.45rem;
+}
+
+html[data-flex-gap-fallback] .details-panel__chips > :not([hidden]),
+html[data-flex-gap-fallback] .watch-availability__chips > :not([hidden]) {
+  margin-right: 0.45rem;
+  margin-bottom: 0.45rem;
+}
+
+html[data-flex-gap-fallback] .menu__badges {
+  margin-right: -0.5rem;
+  margin-bottom: -0.5rem;
+}
+
+html[data-flex-gap-fallback] .menu__badges > :not([hidden]) {
+  margin-right: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+html[data-flex-gap-fallback] .watch-availability__country > :not([hidden]) ~ :not([hidden]),
+html[data-flex-gap-fallback] .toast > :not([hidden]) ~ :not([hidden]) {
+  margin-left: 0.7rem;
+}
+
+html[data-flex-gap-fallback] .command-rail__zone > :not([hidden]) ~ :not([hidden]) {
+  margin-left: 0.55rem;
+}
+
+html[data-flex-gap-fallback] .command-rail__button > :not([hidden]) ~ :not([hidden]),
+html[data-flex-gap-fallback] .btn > :not([hidden]) ~ :not([hidden]),
+html[data-flex-gap-fallback] .navbar__reveal > :not([hidden]) ~ :not([hidden]),
+html[data-flex-gap-fallback] .hero__cta > :not([hidden]) ~ :not([hidden]),
+html[data-flex-gap-fallback] .adder__add > :not([hidden]) ~ :not([hidden]),
+html[data-flex-gap-fallback] .gist__btn > :not([hidden]) ~ :not([hidden]),
+html[data-flex-gap-fallback] .modal__cancel > :not([hidden]) ~ :not([hidden]),
+html[data-flex-gap-fallback] .modal__confirm > :not([hidden]) ~ :not([hidden]),
+html[data-flex-gap-fallback] .board__clear > :not([hidden]) ~ :not([hidden]) {
+  margin-left: 0.45rem;
+}
+
+html[data-flex-gap-fallback] .add-modal__list > :not([hidden]) ~ :not([hidden]),
+html[data-flex-gap-fallback] .add-modal__routes > :not([hidden]) ~ :not([hidden]),
+html[data-flex-gap-fallback] .title-search__results > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 0.65rem;
+}
+
+html[data-flex-gap-fallback] .title-search__entry > :not([hidden]) ~ :not([hidden]) {
+  margin-left: 0.65rem;
+}
+
+html[data-flex-gap-fallback] .brand > :not([hidden]) ~ :not([hidden]),
+html[data-flex-gap-fallback] .gist-picklist__item > :not([hidden]) ~ :not([hidden]),
+html[data-flex-gap-fallback] .vote > :not([hidden]) ~ :not([hidden]) {
+  margin-left: 0.6rem;
+}
+
+html[data-flex-gap-fallback] .chip > :not([hidden]) ~ :not([hidden]),
+html[data-flex-gap-fallback] .pill > :not([hidden]) ~ :not([hidden]),
+html[data-flex-gap-fallback] .badge > :not([hidden]) ~ :not([hidden]) {
+  margin-left: 0.35rem;
+}
+
+html[data-flex-gap-fallback] .budget > :not([hidden]) ~ :not([hidden]) {
+  margin-left: 0.55rem;
+}
+
+html[data-flex-gap-fallback] .toast-region > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 0.5rem;
+}
+
+html[data-flex-gap-fallback] .modal__actions > :not([hidden]) ~ :not([hidden]) {
+  margin-left: 0.8rem;
+}
+
+html[data-flex-gap-fallback] .winner-hero > :not([hidden]) ~ :not([hidden]) {
+  margin-left: 1.1rem;
+}
+
+html[data-flex-gap-fallback] .winner-rows > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 0.45rem;
+}
+
+@supports not (aspect-ratio: 1 / 1) {
+  .winner-hero__poster {
+    height: 144px;
+  }
+
+  .winner-row__thumb {
+    height: 3.6rem;
+  }
+
+  .menu__poster-wrap {
+    position: relative;
+    height: 0;
+    padding-top: 150%;
+  }
+
+  .menu__poster,
+  .menu__poster-skeleton {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+  }
+}
+
+@supports not (aspect-ratio: 1 / 1) {
+  @media (orientation: landscape) and (max-width: 900px) {
+    .menu__poster-wrap {
+      padding-top: 43.75%;
+    }
+  }
+}
+
 /* ---- motion ---- */
 
 @keyframes card-in {

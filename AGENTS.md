@@ -88,6 +88,10 @@ Use pnpm only. Run all commands from the repository root.
 - `pnpm exec astro check` — type-check the site
 - `pnpm test` — run the unit, integration, and accessibility levels (`pnpm test:unit`, `pnpm test:integration`, `pnpm test:a11y` run one level)
 - `docker compose run --rm browser-test` — run Chromium-backed accessibility tests in the pinned Playwright image
+- `docker compose run --rm e2e` — run hermetic end-to-end journeys in Chromium, Firefox, and WebKit
+- `docker compose run --rm e2e-legacy` — run hermetic end-to-end journeys in Chromium 79
+- `docker compose run --rm e2e-live` — run live smoke journeys against the published site
+- `docker compose run --rm e2e-record` — record sanitized end-to-end fixtures from real services
 - `pnpm exec impeccable detect dist` — run the design detector over a build (the unit test runs the full scan)
 - `pnpm exec openspec list` — list active changes
 - `docker compose up dev` — serve the working tree live on `DEV_PORT` (default 4321)
@@ -95,7 +99,7 @@ Use pnpm only. Run all commands from the repository root.
 - `docker compose up -d --wait preview` — serve the production-like image on `PREVIEW_PORT` (default 8080)
 - `pnpm test:compose` — run the Compose smoke suite (needs Docker; excluded from `pnpm test`)
 
-Docker Compose is a development, test, and preview environment only; GitHub Pages remains the host.
+The end-to-end levels are excluded from `pnpm test` and run only through Docker Compose. Docker Compose is a development, test, and preview environment only; GitHub Pages remains the host.
 
 ## Security
 

@@ -1,6 +1,6 @@
 import { POSTER_FALLBACK } from "../lib/poster";
 import type { Movie } from "../lib/types";
-import { el } from "./dom";
+import { el, replaceContent } from "./dom";
 
 export interface CardContext {
   rank: number;
@@ -17,7 +17,7 @@ function setPoster(doc: Document, wrap: HTMLElement, movie: Movie): void {
     if (!wrap.querySelector(".menu__poster-skeleton")) {
       const skeleton = el(doc, "div", "menu__poster-skeleton");
       skeleton.setAttribute("aria-hidden", "true");
-      wrap.replaceChildren(skeleton);
+      replaceContent(wrap, skeleton);
     }
     return;
   }
@@ -29,7 +29,7 @@ function setPoster(doc: Document, wrap: HTMLElement, movie: Movie): void {
       img!.classList.add("menu__poster--fallback");
       if (img!.getAttribute("src") !== POSTER_FALLBACK) img!.src = POSTER_FALLBACK;
     });
-    wrap.replaceChildren(img);
+    replaceContent(wrap, img);
   }
   const wanted = movie.posterUrl || POSTER_FALLBACK;
   if (img.getAttribute("src") !== wanted) {
@@ -65,6 +65,6 @@ export function fillCard(doc: Document, li: HTMLElement, movie: Movie, ctx: Card
   const showScore = movie.source === "tmdb" && movie.rating !== null;
   score.hidden = !showScore;
   if (showScore) {
-    score.replaceChildren(el(doc, "span", "sr-only", "TMDB score "), doc.createTextNode(movie.rating!.toFixed(1)));
+    replaceContent(score, el(doc, "span", "sr-only", "TMDB score "), doc.createTextNode(movie.rating!.toFixed(1)));
   }
 }

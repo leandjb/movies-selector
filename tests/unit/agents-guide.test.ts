@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -86,6 +86,24 @@ describe("AGENTS.md", () => {
   });
 
   describe("section content", () => {
+    it("Documents every end-to-end Compose command in the guide and README", () => {
+      // Arrange
+      const guide = readFileSync(join(ROOT, "AGENTS.md"), "utf8");
+      const readme = readFileSync(join(ROOT, "README.md"), "utf8");
+      const commands = [
+        "docker compose run --rm e2e",
+        "docker compose run --rm e2e-legacy",
+        "docker compose run --rm e2e-live",
+        "docker compose run --rm e2e-record",
+      ];
+
+      // Act
+      const missing = [guide, readme].map((content) => commands.filter((command) => !content.includes(command)));
+
+      // Assert
+      expect(missing).toEqual([[], []]);
+    });
+
     it("Reference-first interface order is documented: Reference change is the first implementation prerequisite", () => {
       // Arrange
       const guide = readGuide();

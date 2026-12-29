@@ -5,7 +5,7 @@
   "headers": {
     "access-control-allow-origin": "*",
     "access-control-expose-headers": "*",
-    "age": "275",
+    "age": "1760",
     "alt-svc": "h3=\":443\"; ma=86400",
     "cache-control": "public, max-age=19818",
     "content-encoding": "gzip",
@@ -13,13 +13,13 @@
     "date": "Tue, 29 Dec 2026 17:31:22 GMT",
     "etag": "W/\"c165fd894c1395378207648424b6b1af9eb064b0063de4210b7b003ecfefc8bc\"",
     "server": "openresty",
-    "via": "1.1 efdaa00a26a817a4893cb7af3022f796.cloudfront.net (CloudFront)",
-    "x-amz-cf-id": "mWpE_5srDlzGF3VI7qvIs1epl1_M-rA61-YfhlgCN4ksvxKcR427Dg==",
+    "via": "1.1 7ef743b31ab731d2b00f0c27f6dc7dbe.cloudfront.net (CloudFront)",
+    "x-amz-cf-id": "bGRIqOB1b64VvyiRJWWt2Y5s-gkVzIw_xrrPl4omx4e75ey-zHHeUg==",
     "x-amz-cf-pop": "MIA50-P7",
     "x-cache": "Hit from cloudfront",
     "x-gateway-cache-status": "HIT"
   },
   "body": "{\"id\":296244,\"imdb_id\":\"tt37196475\",\"freebase_mid\":null,\"freebase_id\":null,\"tvdb_id\":464494,\"tvrage_id\":null,\"wikidata_id\":\"Q139592499\",\"facebook_id\":null,\"instagram_id\":null,\"twitter_id\":null}",
   "sourceUrl": "https://leandjb.github.io/movies-selector/",
-  "recordedAt": "2026-12-29T17:35:52.226Z"
+  "recordedAt": "2026-12-29T18:00:22.181Z"
 }
