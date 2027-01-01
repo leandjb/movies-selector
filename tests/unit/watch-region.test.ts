@@ -214,7 +214,10 @@ describe("provider source disclosure guards", () => {
     const documented = {
       design: design.includes("Country and Provider Chips"),
       attribution: layout.includes("TMDB; IMDb") && layout.includes("TMDB API"),
-      watch: watch.includes("provided by TMDB") && watch.includes("Availability can change"),
+      watch: watch.includes("Data from ") &&
+        watch.includes("TMDB") &&
+        watch.includes("JustWatch") &&
+        !watch.includes("provided by TMDB"),
     };
 
     // Assert

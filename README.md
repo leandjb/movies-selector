@@ -5,9 +5,12 @@ GitHub gist of links), set a vote budget, cast your votes in private, then
 reveal the winner on demand. No server, no accounts: everything stays in your
 browser.
 
-The active architecture is a one-board UI with an in-place Details side panel.
-The implementation uses a legacy-route redirect for old `/movie/` URLs rather than
-a second rendered movie page.
+The active architecture is a one-board UI with an in-place Details side panel on
+PC and TV, plus a portrait feed whose centered card flips to that same Details
+surface on its back. Short landscape phone viewports show an upright-device
+instruction instead of compressing the board. The implementation uses a
+legacy-route redirect for old `/movie/` URLs rather than a second rendered movie
+page.
 
 It is an [Astro](https://astro.build) static site written in strict TypeScript,
 with an orange vertical gradient and liquid-glass panes. Movie data comes from
@@ -30,15 +33,19 @@ supported.
 
 ## Quick start
 
-This repo uses pnpm. Do not use npm or npx.
+This repo uses pnpm. The exact Node and Corepack versions are pinned in
+`.node-version` and `scripts/toolchain.env`. Bootstrap pnpm with the repository
+script; do not use npm or npx.
 
 ```bash
+scripts/bootstrap-toolchain.sh
 pnpm install --frozen-lockfile
 cp .env.example .env          # then put your TMDB v3 API key after the = sign (optional)
 pnpm exec astro check         # type-check the site
 pnpm build                    # build the static site into dist/
 pnpm test:unit                # Node-only unit suite
 pnpm test:integration         # Node-only integration suite
+pnpm test:toolchain           # AAA, Docker-guard, and toolchain-pin smoke suite
 docker compose run --rm browser-test  # containerized Chromium suite
 ```
 
@@ -84,6 +91,9 @@ control, Up at the top of a body or Left/Right returns to the tab, and Up/Down
 scrolls About or traverses Watch and About controls. Back or Escape moves up
 one level until the tab, where one more closes Details and restores the latest
 selected card. An open country selector closes first and returns to its control.
+On portrait phones and tablets, the centered card is selected in a vertical
+snapping feed; Enter or a centered tap flips it to Details, and a peeking tap only
+centers that card.
 
 The Add dialog also offers TMDB title search for movie or series names. A
 search is 2–60 characters, is submitted explicitly, and returns at most eight
@@ -109,29 +119,33 @@ remain non-overlapping in supported browsers.
 | `pnpm dev` | Astro dev server on port 4321 |
 | `pnpm build` | static build into `dist/` |
 | `pnpm preview` | serve the built `dist/` |
-| `pnpm test` | all three levels; run inside the pinned Playwright container |
+| `pnpm test` | unit and integration levels |
 | `pnpm test:unit` | pure modules, token contrast, AAA and spec-coverage guards, build checks |
 | `pnpm test:integration` | pages rendered with the Astro Container API, driven in jsdom with MSW |
-| `pnpm test:a11y` | Chromium command used only by the `browser-test` service and the containerized CI job |
-| `pnpm test:e2e` | hermetic end-to-end journeys for the selected engine |
-| `pnpm test:e2e:legacy` | hermetic end-to-end journeys in Chromium 79 |
-| `pnpm test:e2e:live` | live smoke journeys against the published site |
-| `pnpm fixtures:e2e` | record and sanitize real-service fixtures for hermetic end-to-end replay |
+| `pnpm test:toolchain` | AAA, Docker-only guard, and pinned-toolchain smoke checks |
+| `docker compose run --rm browser-test` | Chromium accessibility suite in the pinned browser image |
+| `docker compose run --rm e2e` | hermetic end-to-end journeys in Chromium, Firefox, and WebKit |
+| `docker compose run --rm e2e-legacy` | hermetic end-to-end journeys in Chromium 79 |
+| `docker compose run --rm e2e-live` | live smoke journeys against the published site |
+| `docker compose run --rm e2e-record` | record and sanitize real-service fixtures |
 | `pnpm test:compose` | Compose smoke suite (needs Docker; excluded from `pnpm test`) |
-| `pnpm test:maintenance inventory/compare` | requirement coverage and before/after cleanup inventory |
+| `pnpm test:maintenance` | requirement coverage plus normalized Docker artifact consumer audit |
+| `docker compose down --remove-orphans --volumes --rmi local` | remove only this project's Compose resources |
 | `pnpm exec astro check` | TypeScript and Astro diagnostics |
 | `pnpm exec impeccable detect dist` | design detector over the build |
 
-Chromium-backed tests run in the pinned Playwright container. The hermetic
-end-to-end and live smoke levels are excluded from `pnpm test`. Host browser and
-Playwright browser installation are not required.
+Chromium-backed, end-to-end, live smoke, and fixture-recording tests run only in
+the documented Docker Compose services. They are excluded from `pnpm test`.
+Host browser and Playwright browser installation are not required or
+supported.
 
 ## Docker Compose
 
 Docker Compose is a development, test, and preview environment only; GitHub
 Pages remains the host. The only host requirement is Docker Engine with Compose
-v2: no host Node.js, pnpm, or `node_modules`. The images pin Node 24 and the pnpm
-version from `package.json`, and install dependencies from the frozen lockfile.
+v2: no host Node.js, pnpm, or `node_modules`. The images use the exact Node and
+Corepack pins, activate the pnpm version from `package.json`, and install
+dependencies from the frozen lockfile through the same bootstrap script.
 
 ```bash
 # Astro dev server on the working tree (edits show on the next request)
@@ -157,6 +171,9 @@ docker compose run --rm e2e-record
 
 # serve an immutable, production-like image once it is healthy
 docker compose up -d --wait preview
+
+# remove only this project's stopped containers, volumes, and local images
+docker compose down --remove-orphans --volumes --rmi local
 ```
 
 | Variable | Default | Effect |
@@ -193,7 +210,7 @@ public repository, Settings → Pages → Source "GitHub Actions", and the
 │   │   └── metadata/       # storage, gist, topbar, limits, request coordinator, watch and TMDB/IMDb clients
 │   ├── scripts/            # board, panel, search, watch, and command DOM controllers
 │   └── styles/             # tokens, glass, layout, components
-├── public/                 # favicon and the TMDB logo
+├── public/                 # favicon and local TMDB/JustWatch attribution assets
 ├── tests/{unit,integration,a11y,compose}/   # unit, integration, accessibility, and Compose tests
 ├── tests/{e2e,e2e-live}/                    # hermetic end-to-end and live smoke journeys
 ├── tests/fixtures/e2e/                       # sanitized recorded network responses

@@ -34,7 +34,7 @@ it("Private browsing session", async () => {
   await voteFor(journey.page, "tt0113277", 5);
   await journey.page.click("#show-winner");
   await journey.page.waitFor("#winner-modal");
-  const winner = await journey.page.text("#winner-hero");
+  const winner = await journey.page.text("#winner-title");
   await journey.page.reload();
   await journey.page.waitFor("#add-movies");
   const state = await journey.page.evaluate(() => ({
@@ -55,10 +55,10 @@ it("Private browsing session", async () => {
   });
 });
 
-it.runIf(supportsTouch)("Phone in landscape", async () => {
+it.runIf(supportsTouch)("Phone in portrait", async () => {
   // Arrange
   const journey = await journeyPage({
-    viewport: { width: 844, height: 390 },
+    viewport: { width: 390, height: 844 },
     touch: true,
   });
 
@@ -75,23 +75,52 @@ it.runIf(supportsTouch)("Phone in landscape", async () => {
   );
   await journey.page.waitFor('[data-id="tt0113277"]');
   await journey.page.tap('[data-id="tt0113277"]');
+  await journey.page.waitFor("#details-panel:not([hidden])");
+  const cardBackOpen = await journey.page.evaluate(() =>
+    document.querySelector("#details-panel")?.classList.contains("details-panel--card-back"));
+  await journey.page.tap("#details-close");
+  await journey.page.waitFor("#details-panel", "hidden");
   for (let index = 0; index < 4; index += 1) {
     await journey.page.tap("#rail-vote-inc");
   }
   await journey.page.tap("#show-winner");
   await journey.page.waitFor("#winner-modal");
-  const winner = await journey.page.text("#winner-hero");
+  const winner = await journey.page.evaluate(() => {
+    const feature = document.querySelector(".winner-feature")!.getBoundingClientRect();
+    const ranking = document.querySelector(".winner-ranking")!.getBoundingClientRect();
+    const poster = document.getElementById("winner-poster")!.getBoundingClientRect();
+    const title = document.getElementById("winner-title");
+    const votes = document.getElementById("winner-votes");
+    const share = document.getElementById("winner-share");
+    return {
+      title: title ? title.textContent : null,
+      votes: votes ? votes.textContent : null,
+      share: share ? share.textContent : null,
+      stacked: ranking.top >= feature.bottom - 1,
+      posterRatio: poster.width / poster.height,
+      rows: document.querySelectorAll("#winner-rows .winner-row").length,
+    };
+  });
+  await journey.page.tap("#winner-close");
+  await journey.page.waitFor("#winner-modal", "hidden");
+  const returnedFocus = await journey.page.active();
   await journey.close();
 
   // Assert
-  expect(winner).toContain("Heat");
-  expect(winner).toContain("4 votes");
+  expect(cardBackOpen).toBe(true);
+  expect(winner.title).toBe("Heat");
+  expect(winner.votes).toBe("4 votes");
+  expect(winner.share).toBe("100%");
+  expect(winner.stacked).toBe(true);
+  expect(winner.posterRatio).toBeCloseTo(2 / 3, 1);
+  expect(winner.rows).toBe(1);
+  expect(returnedFocus).toBe("button#show-winner");
 });
 
-it.runIf(supportsTouch)("Phone in portrait", async () => {
+it.runIf(supportsTouch)("Phone in landscape", async () => {
   // Arrange
   const journey = await journeyPage({
-    viewport: { width: 390, height: 844 },
+    viewport: { width: 844, height: 390 },
     touch: true,
   });
 
@@ -99,11 +128,18 @@ it.runIf(supportsTouch)("Phone in portrait", async () => {
   const state = await journey.page.evaluate(() => ({
     rotateVisible: !(document.getElementById("rotate-landscape") as HTMLElement).hidden,
     boardHidden: (document.querySelector(".board-shell") as HTMLElement).hidden,
+    addVisible: (document.getElementById("add-movies") as HTMLElement).getBoundingClientRect().height > 0,
+    layout: document.documentElement.dataset.layout,
   }));
   await journey.close();
 
   // Assert
-  expect(state).toEqual({ rotateVisible: true, boardHidden: true });
+  expect(state).toEqual({
+    rotateVisible: true,
+    boardHidden: true,
+    addVisible: false,
+    layout: "upright-notice",
+  });
 });
 
 it("Remote-only TV session", async () => {
@@ -168,7 +204,10 @@ it("Remote-only TV session", async () => {
   expect(revealFocus).toBe("button#show-winner");
   await journey.page.remote(13);
   await journey.page.waitFor("#winner-modal");
-  const winner = await journey.page.text("#winner-hero");
+  const winner = {
+    title: await journey.page.text("#winner-title"),
+    votes: await journey.page.text("#winner-votes"),
+  };
   await journey.page.remote(461);
   await journey.page.waitFor("#winner-modal", "hidden");
   const finalFocus = await journey.page.active();
@@ -177,7 +216,6 @@ it("Remote-only TV session", async () => {
   // Assert
   expect(initialFocus).toBe("button#add-movies");
   expect(addFocusReturn).toBe('li[data-id="tt0113277"]');
-  expect(winner).toContain("Heat");
-  expect(winner).toContain("5 votes");
+  expect(winner).toEqual({ title: "Heat", votes: "5 votes" });
   expect(finalFocus).toBe("button#show-winner");
 });

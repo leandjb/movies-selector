@@ -1,6 +1,7 @@
 import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
 import {
+  calculateCarouselGeometry,
   calculateVisibleCount,
   clampCarouselIndex,
   CarouselController,
@@ -12,6 +13,104 @@ import {
 } from "../../src/scripts/spatial-focus";
 
 describe("carousel model", () => {
+  it("derives card, shell, and panel slots from the design D1 matrix", () => {
+    // Arrange
+    const matrix = [
+      { viewport: { width: 1366, height: 768 }, headerHeight: 80, railHeight: 92, gap: 16, padding: 12, cardChrome: 120, detailsOpen: false, expectedCount: 3, expectedCardWidth: 319 },
+      { viewport: { width: 1920, height: 1080 }, headerHeight: 80, railHeight: 92, gap: 16, padding: 12, cardChrome: 120, detailsOpen: false, expectedCount: 3, expectedCardWidth: 498 },
+      { viewport: { width: 1440, height: 900 }, headerHeight: 80, railHeight: 92, gap: 16, padding: 12, cardChrome: 120, detailsOpen: false, expectedCount: 3, expectedCardWidth: 378 },
+      { viewport: { width: 2560, height: 1080 }, headerHeight: 80, railHeight: 92, gap: 16, padding: 12, cardChrome: 120, detailsOpen: false, expectedCount: 4, expectedCardWidth: 498 },
+    ];
+
+    // Act
+    const layouts = matrix.map((row) => calculateCarouselGeometry(row));
+
+    // Assert
+    expect(layouts.map(({ visibleCount }) => visibleCount)).toEqual(
+      matrix.map(({ expectedCount }) => expectedCount),
+    );
+    layouts.forEach(({ cardWidth }, index) => {
+      expect(Math.abs(cardWidth - matrix[index]!.expectedCardWidth)).toBeLessThanOrEqual(30);
+    });
+  });
+
+  it("caps cards at 780px and the shell at 2400px", () => {
+    // Arrange
+    const options = {
+      viewport: { width: 3840, height: 2160 },
+      headerHeight: 80,
+      railHeight: 92,
+      gap: 16,
+      padding: 12,
+      cardChrome: 120,
+      detailsOpen: false,
+    };
+
+    // Act
+    const layout = calculateCarouselGeometry(options);
+
+    // Assert
+    expect(layout.cardWidth).toBeLessThanOrEqual(780);
+    expect(layout.shellWidth).toBeLessThanOrEqual(2400);
+  });
+
+  it("clamps visible counts from three through five", () => {
+    // Arrange
+    const narrow = { viewport: { width: 1280, height: 720 }, headerHeight: 80, railHeight: 92, gap: 16, padding: 12, cardChrome: 120 };
+    const wide = { viewport: { width: 3840, height: 2160 }, headerHeight: 80, railHeight: 92, gap: 16, padding: 12, cardChrome: 120 };
+
+    // Act
+    const narrowLayout = calculateCarouselGeometry(narrow);
+    const wideLayout = calculateCarouselGeometry(wide);
+
+    // Assert
+    expect(narrowLayout.visibleCount).toBeGreaterThanOrEqual(3);
+    expect(narrowLayout.visibleCount).toBeLessThanOrEqual(5);
+    expect(wideLayout.visibleCount).toBeGreaterThanOrEqual(3);
+    expect(wideLayout.visibleCount).toBeLessThanOrEqual(5);
+  });
+
+  it("removes exactly one slot with Details open and preserves card width", () => {
+    // Arrange
+    const options = {
+      viewport: { width: 1920, height: 1080 },
+      headerHeight: 80,
+      railHeight: 92,
+      gap: 16,
+      padding: 12,
+      cardChrome: 120,
+    };
+
+    // Act
+    const closed = calculateCarouselGeometry({ ...options, detailsOpen: false });
+    const open = calculateCarouselGeometry({ ...options, detailsOpen: true });
+
+    // Assert
+    expect(open.visibleCount).toBe(closed.visibleCount - 1);
+    expect(open.cardWidth).toBe(closed.cardWidth);
+    expect(open.panelWidth).toBe(closed.cardWidth);
+  });
+
+  it("keeps the full 2:3 poster ratio for landscape board sizing", () => {
+    // Arrange
+    const options = {
+      viewport: { width: 844, height: 390 },
+      headerHeight: 64,
+      railHeight: 82,
+      gap: 16,
+      padding: 12,
+      gutter: 16,
+      cardChrome: 120,
+    };
+
+    // Act
+    const geometry = calculateCarouselGeometry(options);
+
+    // Assert
+    expect(geometry.rowHeight).toBeGreaterThan(geometry.cardWidth);
+    expect((geometry.rowHeight - 120) / geometry.cardWidth).toBeCloseTo(1.5, 1);
+  });
+
   it("keeps stable selection and clamps movement at both boundaries: Select the next movie; Reach the carousel boundary", () => {
     // Arrange
     const dom = new JSDOM("<ol id=\"cards\"><li></li><li></li><li></li></ol>");

@@ -28,28 +28,29 @@ describe("landscape shell geometry", () => {
     const facts = [
       layout.includes(".menu {"),
       layout.includes("display: flex"),
-      layout.includes("var(--visible-count)"),
+      layout.includes("var(--card-width)"),
       layout.includes("grid-template-columns: minmax(8rem, 1fr) minmax(22rem, 2fr) minmax(8rem, 1fr)"),
-      layout.includes("position: sticky"),
+      layout.includes("position: relative"),
     ];
 
     // Assert
     expect(facts).toEqual([true, true, true, true, true]);
   });
 
-  it("Portrait viewport is detected: provides a rotate state instead of a compressed board", () => {
+  it("Portrait viewport is detected: provides a rotate state instead of a compressed board; Layout mode drives the upright notice without orientation width rules", () => {
     // Arrange
     const layout = readFileSync(join(ROOT, "src/styles/layout.css"), "utf8");
 
     // Act
     const facts = [
       layout.includes(".rotate-landscape"),
-      layout.includes("(orientation: portrait)"),
-      layout.includes("display: none"),
+      layout.includes('html[data-layout="upright-notice"] .rotate-landscape'),
+      !layout.includes("max-width: 900px"),
+      !layout.includes("max-width: 640px"),
     ];
 
     // Assert
-    expect(facts).toEqual([true, true, true]);
+    expect(facts).toEqual([true, true, true, true]);
   });
 
   it("Readiness keeps a fixed width, large control scale, and reduced-motion reset", () => {
@@ -113,10 +114,10 @@ describe("landscape shell geometry", () => {
     const facts = [
       layout.includes('.board-shell__workspace[data-details-open="true"]'),
       !layout.includes(":has("),
-      layout.includes("minmax(18rem, 34%)"),
-      layout.includes("--visible-count: 3"),
-      layout.includes("@media (min-width: 1800px)"),
-      layout.includes("max-width: 2200px"),
+      layout.includes("grid-template-columns: minmax(0, 1fr) var(--card-width)"),
+      layout.includes("height: var(--row-height)"),
+      layout.includes("position: relative"),
+      layout.includes("2400px"),
     ];
 
     // Assert

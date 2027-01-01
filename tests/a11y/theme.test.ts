@@ -34,6 +34,36 @@ async function groundColumn(page: Page, fractions: number[]) {
   return samples;
 }
 
+describe("interactive and informational recipes", () => {
+  it("Separates dark interactive, light informational, and passive readiness states", async () => {
+    // Arrange
+    const session = await state("populated board").open("desktop");
+
+    // Act
+    const recipes = await session.page.evaluate(() => {
+      const dark = document.querySelector<HTMLElement>("#rail-details")!;
+      const light = document.querySelector<HTMLElement>(".badge--year")!;
+      const passive = document.querySelector<HTMLElement>("#show-winner")!;
+      return {
+        dark: getComputedStyle(dark).backgroundColor,
+        light: getComputedStyle(light).backgroundColor,
+        passive: getComputedStyle(passive).backgroundColor,
+        passiveCursor: getComputedStyle(passive).cursor,
+        passiveDisabled: passive.hasAttribute("disabled"),
+        passiveTabindex: passive.hasAttribute("tabindex"),
+      };
+    });
+    await session.close();
+
+    // Assert
+    expect(recipes.dark).not.toBe(recipes.light);
+    expect(recipes.passive).toBe(recipes.light);
+    expect(recipes.passiveCursor).toBe("default");
+    expect(recipes.passiveDisabled).toBe(true);
+    expect(recipes.passiveTabindex).toBe(false);
+  });
+});
+
 describe("orange gradient ground", () => {
   for (const viewport of ["desktop", "mobile"] as ViewportName[]) {
     it(`Gradient darkens toward the bottom with an orange hue throughout: Gradient still darkens and stays orange at ${viewport}`, async () => {
@@ -54,11 +84,10 @@ describe("orange gradient ground", () => {
     });
   }
 
-  it("Gradient covers the scrolled page: no viewport region shows another background at the end of the board", async () => {
+  it("Gradient remains continuous without vertical document overflow", async () => {
     // Arrange
     const session = await state("populated board").open("desktop");
     const scrolled = await session.page.evaluate(() => {
-      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
       return { y: window.scrollY, tall: document.documentElement.scrollHeight > innerHeight };
     });
 
@@ -67,8 +96,8 @@ describe("orange gradient ground", () => {
     await session.close();
 
     // Assert
-    expect(scrolled.tall).toBe(true);
-    expect(scrolled.y).toBeGreaterThan(0);
+    expect(scrolled.tall).toBe(false);
+    expect(scrolled.y).toBe(0);
     const lums = column.map(luminance);
     expect(lums).toEqual([...lums].sort((a, b) => b - a));
     for (const sample of column) {
@@ -236,7 +265,7 @@ describe("symmetric layout", () => {
     expect(Math.abs(gaps[0]! - gaps[1]!)).toBeLessThan(0.5);
   });
 
-  it("Carousel capacity follows landscape width: Board steps down on narrow viewports; Ultrawide carousel uses available width; Portrait view requests landscape use", async () => {
+  it("Carousel capacity follows landscape width: Board steps down on narrow viewports; Ultrawide carousel uses available width; Portrait view requests landscape use; portrait feeds and short landscape requests a turn upright", async () => {
     // Arrange
     const measure = async (width: number, height: number) => {
       const session = await openSession({ storage: savedSession(6) });
@@ -246,19 +275,29 @@ describe("symmetric layout", () => {
       const state = await session.page.evaluate(() => ({
         visible: Number(getComputedStyle(document.querySelector("#movie-carousel")!).getPropertyValue("--visible-count")),
         rotateHidden: (document.querySelector("#rotate-landscape") as HTMLElement).hidden,
+        layout: document.documentElement.dataset.layout,
       }));
       await session.close();
       return state;
     };
 
     // Act
-    const counts = [await measure(1280, 800), await measure(800, 800), await measure(2400, 800), await measure(390, 844)];
+    const counts = [
+      await measure(1280, 800),
+      await measure(800, 800),
+      await measure(2400, 800),
+      await measure(390, 844),
+      await measure(844, 390),
+    ];
 
     // Assert
     expect(counts[0]!.visible).toBe(3);
-    expect(counts[1]!.visible).toBe(2);
+    expect(counts[1]!.visible).toBe(3);
     expect(counts[2]!.visible).toBe(5);
-    expect(counts[3]!.rotateHidden).toBe(false);
+    expect(counts[3]!.layout).toBe("feed");
+    expect(counts[3]!.rotateHidden).toBe(true);
+    expect(counts[4]!.layout).toBe("upright-notice");
+    expect(counts[4]!.rotateHidden).toBe(false);
   });
 
   it("The last selected card stays within the carousel beside the panel boundary", async () => {
@@ -398,6 +437,114 @@ describe("symmetric layout", () => {
     expect(Math.abs(narrow[0]! - narrow[1]!)).toBeLessThanOrEqual(0.5);
   });
 
+  it("Voters stepper matches the rail stepper at desktop and TV widths", async () => {
+    // Arrange
+    const viewports = [
+      { width: 1366, height: 768 },
+      { width: 1920, height: 1080 },
+      { width: 2560, height: 1440 },
+    ];
+    const measurements = [];
+
+    // Act
+    for (const viewport of viewports) {
+      const session = await state("populated board").open("desktop");
+      await session.page.setViewportSize(viewport);
+      await settle(session.page);
+      measurements.push(await session.page.evaluate(() => {
+        const rect = (selector: string) => {
+          const r = document.querySelector<HTMLElement>(selector)!.getBoundingClientRect();
+          return { width: r.width, height: r.height };
+        };
+        const style = (selector: string) => {
+          const cs = getComputedStyle(document.querySelector<HTMLElement>(selector)!);
+          return { background: cs.backgroundColor, border: cs.borderColor, radius: cs.borderRadius };
+        };
+        return {
+          voterMinus: { box: rect("#budget-minus"), style: style("#budget-minus") },
+          voterPlus: { box: rect("#budget-plus"), style: style("#budget-plus") },
+          railMinus: { box: rect("#rail-vote-dec"), style: style("#rail-vote-dec") },
+          railPlus: { box: rect("#rail-vote-inc"), style: style("#rail-vote-inc") },
+        };
+      }));
+      await session.close();
+    }
+
+    // Assert
+    for (const measurement of measurements) {
+      expect(measurement.voterMinus.box).toEqual(measurement.railMinus.box);
+      expect(measurement.voterPlus.box).toEqual(measurement.railPlus.box);
+      expect(measurement.voterMinus.style).toEqual(measurement.railMinus.style);
+      expect(measurement.voterPlus.style).toEqual(measurement.railPlus.style);
+    }
+  });
+
+  it("Top and rail regions center their groups and the brand stays one-line Title style", async () => {
+    // Arrange
+    const viewports = [
+      { width: 1280, height: 720 },
+      { width: 1440, height: 900 },
+      { width: 1920, height: 1080 },
+      { width: 2560, height: 1080 },
+      { width: 3440, height: 1440 },
+    ];
+    const measurements = [];
+
+    // Act
+    for (const viewport of viewports) {
+      const session = await state("populated board").open("desktop");
+      await session.page.setViewportSize(viewport);
+      await settle(session.page);
+      measurements.push(await session.page.evaluate(() => {
+        const regionCenter = (name: string, zoneSelector: string, groupSelectors: string[]) => {
+          const zone = document.querySelector<HTMLElement>(zoneSelector)!.getBoundingClientRect();
+          const visible = groupSelectors
+            .map((selector) => document.querySelector<HTMLElement>(selector)?.getBoundingClientRect())
+            .filter((rect): rect is DOMRect => Boolean(rect && rect.width > 0 && rect.height > 0));
+          const groupLeft = Math.min(...visible.map((rect) => rect.left));
+          const groupRight = Math.max(...visible.map((rect) => rect.right));
+          return { name, zone: zone.left + zone.width / 2, group: (groupLeft + groupRight) / 2 };
+        };
+        const top = document.querySelector<HTMLElement>(".site-head__inner")!.getBoundingClientRect();
+        const rail = document.querySelector<HTMLElement>(".command-rail")!.getBoundingClientRect();
+        const brand = document.querySelector<HTMLElement>(".brand__name")!;
+        const brandStyle = getComputedStyle(brand);
+        return {
+          topWidth: top.width,
+          railWidth: rail.width,
+          topRegions: [
+            regionCenter("top brand", ".site-head__zone--brand", [".brand", "#board-count-chip"]),
+            regionCenter("top budget", ".site-head__zone--budget", [".budget-control"]),
+            regionCenter("top readiness", ".site-head__zone--readiness", ["#show-winner"]),
+          ],
+          railRegions: [
+            regionCenter("rail add", ".command-rail__zone--add", ["#add-movies"]),
+            regionCenter("rail selected", ".command-rail__zone--selected", ["#rail-details", "#rail-vote-dec", "#rail-vote-count", "#rail-vote-inc", "#rail-remove"]),
+            regionCenter("rail clear", ".command-rail__zone--clear", ["#clear-all"]),
+          ],
+          brand: {
+            family: brandStyle.fontFamily,
+            weight: brandStyle.fontWeight,
+            height: brand.getBoundingClientRect().height,
+            lineHeight: brandStyle.lineHeight,
+          },
+        };
+      }));
+      await session.close();
+    }
+
+    // Assert
+    for (const measurement of measurements) {
+      expect(Math.abs(measurement.topWidth - measurement.railWidth)).toBeLessThanOrEqual(1);
+      for (const region of [...measurement.topRegions, ...measurement.railRegions]) {
+        expect(Math.abs(region.zone - region.group), region.name).toBeLessThanOrEqual(1);
+      }
+      expect(measurement.brand.family).toContain("Sora");
+      expect(measurement.brand.weight).toBe("800");
+      expect(measurement.brand.height).toBeLessThan(Number.parseFloat(measurement.brand.lineHeight) * 1.5);
+    }
+  });
+
   it("Top budget remains direct and the readiness slot preserves vote focus", async () => {
     // Arrange
     movieFixtures(1);
@@ -497,7 +644,7 @@ describe("symmetric layout", () => {
     // Arrange
     movieFixtures(1);
     const mobile = await openSession({ storage: savedSession(1) });
-    await mobile.page.setViewportSize({ width: 844, height: 390 });
+    await mobile.page.setViewportSize({ width: 390, height: 844 });
     await mobile.page.goto(sites().keyed);
     await settle(mobile.page);
 
@@ -533,7 +680,7 @@ describe("symmetric layout", () => {
     expect(desktopGeometry.posterRatio).toBeCloseTo(2 / 3, 2);
     expect(Math.abs(desktopGeometry.panelHeight - desktopGeometry.cardHeight)).toBeLessThan(1);
     expect(desktopDialog.width).toBeCloseTo(640, 0);
-    expect(mobileGeometry.posterRatio).toBeCloseTo(16 / 7, 2);
+    expect(mobileGeometry.posterRatio).toBeCloseTo(2 / 3, 2);
     expect(mobileGeometry.titleVisible).toBe(true);
     expect(mobileGeometry.yearVisible).toBe(true);
     expect(mobileGeometry.overflow).toBeLessThanOrEqual(0);
@@ -541,14 +688,14 @@ describe("symmetric layout", () => {
     expect(mobileDialog.closeInside).toBe(true);
   });
 
-  it("Modal Close controls share top-right geometry and remain separate from short-screen Search", async () => {
+  it("Modal Close controls share top-right geometry and remain separate from short-screen Search: Search and Close remain separated in portrait", async () => {
     // Arrange
     movieFixtures(1);
     const session = await openSession({
       viewport: "desktop",
       storage: savedSession(1, { budget: 1, votes: { [imdbId(1)]: 1 } }),
     });
-    await session.page.setViewportSize({ width: 844, height: 390 });
+    await session.page.setViewportSize({ width: 390, height: 844 });
     await session.page.goto(sites().keyed);
     await settle(session.page);
 
@@ -648,7 +795,7 @@ describe("symmetric layout", () => {
     ]);
   });
 
-  it("Compact actions preserve names and desktop or Mobile vote target sizes", async () => {
+  it("Compact actions preserve names and desktop or Mobile vote target sizes; portrait targets stay accessible", async () => {
     // Arrange
     movieFixtures(3);
     const measure = async (width: number, height: number) => {
@@ -680,7 +827,7 @@ describe("symmetric layout", () => {
 
     // Act
     const desktop = await measure(1280, 800);
-    const mobile = await measure(844, 390);
+    const mobile = await measure(390, 844);
 
     // Assert
     expect(desktop.addName).toBe("Add movies");
@@ -690,12 +837,12 @@ describe("symmetric layout", () => {
     expect(desktop.dec).toEqual({ width: 64, height: 56 });
     expect(desktop.inc).toEqual({ width: 64, height: 56 });
     expect(mobile.addName).toBe("Add movies");
-    expect(mobile.addLabelVisible).toBe(false);
+    expect(mobile.addLabelVisible).toBe(true);
     expect(mobile.dec).toEqual({ width: 48, height: 48 });
     expect(mobile.inc).toEqual({ width: 48, height: 48 });
   });
 
-  it("Shared rails stay on one row with no horizontal overflow at PC, TV, and Mobile landscape", async () => {
+  it("Shared rails stay on one row with no horizontal overflow at PC, TV, and portrait feed", async () => {
     // Arrange
     const measure = async (width: number, height: number) => {
       movieFixtures(9);
@@ -733,7 +880,7 @@ describe("symmetric layout", () => {
     const measurements = [
       await measure(1280, 800),
       await measure(2400, 900),
-      await measure(844, 390),
+      await measure(390, 844),
     ];
 
     // Assert
@@ -747,7 +894,7 @@ describe("symmetric layout", () => {
     }
     expect(measurements[0]!.addLabelVisible).toBe(true);
     expect(measurements[1]!.addLabelVisible).toBe(true);
-    expect(measurements[2]!.addLabelVisible).toBe(false);
+    expect(measurements[2]!.addLabelVisible).toBe(true);
   });
 });
 
@@ -785,7 +932,7 @@ describe("fallbacks and preferences", () => {
     expect(scrim).toBe("none");
   });
 
-  it("Reduced motion disables animation: Reduced motion is active; cards, toasts, and the winner celebration run nothing", async () => {
+  it("Reduced motion disables animation: Reduced motion is active; cards, toasts, and the winner reveal run nothing", async () => {
     // Arrange
     movieFixtures(4);
     const session = await openSession({ reducedMotion: "reduce", storage: savedSession(4, { budget: 2, votes: { tt0000001: 2 } }) });
@@ -812,7 +959,7 @@ describe("fallbacks and preferences", () => {
     expect(running).toEqual([]);
   });
 
-  it("Add hierarchy keeps choices labeled and bounded across desktop and Mobile landscape", async () => {
+  it("Add hierarchy keeps choices labeled and bounded across desktop and portrait feed", async () => {
     // Arrange
     const desktop = await openSession();
     await desktop.page.goto(sites().keyed);
@@ -837,7 +984,7 @@ describe("fallbacks and preferences", () => {
 
     // Arrange
     const mobile = await openSession();
-    await mobile.page.setViewportSize({ width: 844, height: 390 });
+    await mobile.page.setViewportSize({ width: 390, height: 844 });
     await mobile.page.goto(sites().keyed);
     await settle(mobile.page);
 

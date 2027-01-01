@@ -92,7 +92,7 @@
     },
     {
       "id": "phone-landscape",
-      "title": "Phone landscape session",
+      "title": "Phone portrait session",
       "requirements": ["e2e-verification/Critical journeys are listed in one matrix"],
       "tests": { "unit": ["Example test"], "integration": ["Example test"], "a11y": ["Example test"], "e2e": ["Example test"] }
     }

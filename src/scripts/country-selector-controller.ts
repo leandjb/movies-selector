@@ -33,10 +33,10 @@ export class CountrySelectorController {
     this.window = options.window;
     this.document = options.document;
     this.root = options.root;
+    this.policy = options.policy ?? limits;
     this.regions = [...options.regions].sort((left, right) =>
       left.name.localeCompare(right.name, "en") || left.code.localeCompare(right.code),
-    ).slice(0, limits.MAX_COUNTRY_ROWS);
-    this.policy = options.policy ?? limits;
+    ).slice(0, this.policy.MAX_COUNTRY_ROWS);
     this.onChange = options.onChange;
     this.onCancel = options.onCancel;
     this.controlId = options.controlId ?? "country-control";
@@ -105,13 +105,13 @@ export class CountrySelectorController {
   moveUp(): void {
     if (this.regions.length === 0) return;
     this.index = this.index <= 0 ? this.regions.length - 1 : this.index - 1;
-    this.render();
+    this.updateActive("nearest");
   }
 
   moveDown(): void {
     if (this.regions.length === 0) return;
     this.index = this.index >= this.regions.length - 1 ? 0 : this.index + 1;
-    this.render();
+    this.updateActive("nearest");
   }
 
   apply(): void {
@@ -129,7 +129,7 @@ export class CountrySelectorController {
       this.regions.length,
       ...[...regions].sort((left, right) =>
         left.name.localeCompare(right.name, "en") || left.code.localeCompare(right.code),
-      ).slice(0, limits.MAX_COUNTRY_ROWS),
+      ).slice(0, this.policy.MAX_COUNTRY_ROWS),
     );
     this.pendingCode = selectedCode;
     const found = this.regions.findIndex((region) => region.code === selectedCode);
@@ -146,6 +146,11 @@ export class CountrySelectorController {
     if (event.key === "ArrowDown") {
       event.preventDefault();
       this.moveDown();
+      return true;
+    }
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      event.stopPropagation();
       return true;
     }
     if (event.key === "Enter") {
@@ -170,7 +175,6 @@ export class CountrySelectorController {
   private restoreControlFocus(): void {
     const control = this.document.getElementById(this.controlId);
     control?.focus();
-    this.window.setTimeout(() => control?.focus(), 0);
   }
 
   private searchLetter(letter: string): void {
@@ -185,7 +189,7 @@ export class CountrySelectorController {
     );
     if (found >= 0) {
       this.index = found;
-      this.render();
+      this.updateActive("nearest");
     }
   }
 
@@ -200,26 +204,37 @@ export class CountrySelectorController {
     const list = this.root.querySelector<HTMLElement>("[role=\"listbox\"]")
       ?? this.document.getElementById("country-list");
     if (!list) return;
-    const visibleCount = this.policy.MAX_VISIBLE_COUNTRY_ROWS;
-    const half = Math.floor(visibleCount / 2);
-    let start = Math.max(0, this.index - half);
-    const end = Math.min(this.regions.length, start + visibleCount);
-    start = Math.max(0, end - visibleCount);
-    const visible = this.regions.slice(start, end);
 
     replaceContent(list);
-    for (const region of visible) {
+    for (const region of this.regions) {
       const item = this.document.createElement("li");
       item.className = "details-panel__country-option";
       item.setAttribute("role", "option");
-      item.setAttribute("aria-selected", region.code === this.regions[this.index]?.code ? "true" : "false");
+      item.setAttribute("aria-selected", "false");
       item.dataset.code = region.code;
       item.textContent = `${region.name} (${region.code})`;
       item.setAttribute("aria-label", `${region.name} (${region.code})`);
-      item.tabIndex = region.code === this.regions[this.index]?.code ? 0 : -1;
+      item.tabIndex = -1;
       list.append(item);
     }
-    const active = [...list.querySelectorAll<HTMLElement>("li")].find((item) => item.dataset.code === this.regions[this.index]?.code);
+    this.updateActive("center");
+  }
+
+  private updateActive(block: ScrollLogicalPosition): void {
+    const activeCode = this.regions[this.index]?.code;
+    const list = this.root.querySelector<HTMLElement>("[role=\"listbox\"]")
+      ?? this.document.getElementById("country-list");
+    if (!list || !activeCode) return;
+    let active: HTMLElement | null = null;
+    for (const item of list.querySelectorAll<HTMLElement>("[role=\"option\"]")) {
+      const selected = item.dataset.code === activeCode;
+      item.setAttribute("aria-selected", selected ? "true" : "false");
+      item.tabIndex = selected ? 0 : -1;
+      if (selected) active = item;
+    }
     active?.focus();
+    active?.scrollIntoView?.({ block });
+    const watchBody = list.closest<HTMLElement>(".details-panel__tab-panel");
+    if (watchBody) watchBody.scrollTop = 0;
   }
 }

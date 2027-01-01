@@ -84,27 +84,29 @@ Every glass pane SHALL have the same border width, style, and color on all four 
 - **THEN** each card's four border widths are equal, its four corner radii are equal, and all cards share the same radius
 
 ### Requirement: Layout is symmetric
-The landscape board SHALL use a horizontal carousel of equal-height cards and equal gaps, showing three cards by default and up to five when the available width permits. Opening the Details panel SHALL reduce the carousel to the greatest valid count that fits, with at least two cards when both surfaces are visible. The top status bar and bottom three-zone command rail SHALL keep symmetric padding, alignment, borders, and radii; portrait viewports SHALL show a rotate-to-landscape state rather than a squeezed mobile grid.
+The landscape board SHALL use a horizontal carousel of equal-size cards and equal gaps whose card size derives from the available row height. PC and TV viewports SHALL show three to five cards. Opening the Details panel SHALL reduce the visible count by exactly one without changing card size. The top status bar and bottom three-zone command rail SHALL keep symmetric padding, alignment, borders, and radii. Portrait viewports SHALL render the vertical card feed, and landscape viewports at most 500px tall SHALL show the turn-upright notice.
 
 #### Scenario: Board columns are equal
 - **WHEN** a landscape viewport renders a board with at least three movies
-- **THEN** three equally sized poster-first cards are visible with equal horizontal gaps
+- **THEN** every visible card has the same width and height and the horizontal gaps are equal
 
 #### Scenario: Board steps down on narrow viewports
-- **WHEN** the supported landscape width falls below the 3-card target and the board is not in portrait rotation mode
-- **THEN** the carousel shows two equally sized cards rather than compressing them below the minimum readable width
+- **WHEN** a portrait viewport renders the board
+- **THEN** the vertical feed shows one full-width card column instead of compressing a landscape carousel
 
 #### Scenario: Ultrawide carousel uses available width
-- **WHEN** a 21:9 or wider viewport has enough space for more than three cards
-- **THEN** the carousel shows up to five cards without shrinking below the minimum readable card width
+- **WHEN** a 21:9 or wider viewport has enough width for more than three height-derived cards
+- **THEN** the carousel shows up to five cards of the same derived size
 
 #### Scenario: Details reflows instead of covering cards
-- **WHEN** the Details side panel opens on a 16:9 viewport
-- **THEN** the carousel shows two equally sized cards beside the panel without overlapping it
+- **WHEN** the Details side panel opens on a PC or TV viewport showing N cards
+- **THEN** the carousel shows N minus one cards beside the panel without overlapping it
+- **AND** each card keeps its width and height
 
 #### Scenario: Portrait view requests landscape use
-- **WHEN** the viewport is portrait and below the supported landscape threshold
-- **THEN** the page shows a rotate-to-landscape message instead of rendering a compressed multi-card board
+- **WHEN** the viewport is landscape and at most 500px tall
+- **THEN** the page shows the turn-upright notice instead of rendering a compressed board
+- **AND** a portrait viewport never shows a rotate-to-landscape message
 
 #### Scenario: Rails remain symmetric
 - **WHEN** the top and bottom command surfaces render
@@ -203,15 +205,16 @@ The Details panel SHALL keep a fixed overall height aligned with the carousel an
 - **THEN** the provider action wraps safely inside the panel without escaping its border
 
 ### Requirement: Panel width remains TV-readable
-The panel SHALL occupy approximately 34% of the supported board workspace as the default, keeping at least two cards visible beside it. It MAY expand when automated geometry checks show 34% would clip required controls.
+The Details panel SHALL occupy exactly one card slot of the board workspace: its width SHALL equal the current card width, and the gap between the last visible card and the panel SHALL equal the carousel gap. At least two cards SHALL remain visible beside it on PC and TV viewports.
 
 #### Scenario: 16:9 board opens Details
-- **WHEN** Details opens at the supported 16:9 viewport
-- **THEN** two movie cards and the panel remain visible without horizontal document overflow
+- **WHEN** Details opens at a supported 16:9 viewport
+- **THEN** two or more movie cards and the panel remain visible without horizontal document overflow
+- **AND** the panel width equals the card width within one pixel
 
 #### Scenario: Ultrawide board opens Details
 - **WHEN** Details opens at an ultrawide viewport
-- **THEN** the panel preserves readable line lengths while the carousel keeps the configured maximum visible-card behavior
+- **THEN** the panel width equals one card slot and the remaining slots show cards of unchanged size
 
 ### Requirement: User-facing UI copy is English, plain, and text-first
 Application-authored user-facing copy SHALL use short English labels, familiar verbs, and direct recovery instructions. Technical identifiers and implementation terminology MUST NOT appear when a simpler action-oriented message can explain the state.
@@ -280,10 +283,10 @@ Modal and panel surfaces SHALL place a text-first Close control in the same top-
 - **THEN** only the search screen changes and the Add dialog remains governed by its separate Close action
 
 ### Requirement: Sticky rails share a centered responsive grid
-The top sticky bar and bottom command rail SHALL use the same width, gutters, and three-region `1fr / 2fr / 1fr` geometry. Every region SHALL center its controls and SHALL NOT wrap onto a second row at a supported PC, TV ultrawide, or Mobile landscape viewport.
+On PC and TV viewports, the top sticky bar and bottom command rail SHALL use the same width, gutters, and three-region `1fr / 2fr / 1fr` geometry. Every region of both surfaces, including the brand region, SHALL center its controls and SHALL NOT wrap onto a second row. Portrait viewports SHALL use the portrait bar layout instead.
 
 #### Scenario: Rails remain aligned at every supported width
-- **WHEN** the board renders on PC, TV ultrawide, or Mobile landscape
+- **WHEN** the board renders on a supported PC or TV viewport
 - **THEN** the top and bottom rail edges and region separators align
 - **AND** every control remains in its one-row region
 
@@ -291,6 +294,11 @@ The top sticky bar and bottom command rail SHALL use the same width, gutters, an
 - **WHEN** the available width no longer fits every icon and English label
 - **THEN** the compact label is hidden while the accessible name remains available
 - **AND** no rail region wraps to a second row
+
+#### Scenario: Every region centers its group
+- **WHEN** browser automation measures each region of the top bar and the bottom rail
+- **THEN** the center of each control group equals the center of its region within one pixel
+- **AND** the two surfaces report the same outer width
 
 ### Requirement: Responsive actions use text or icon-only treatment
 Actions at a wide viewport SHALL show a geometric icon and English label. At Mobile landscape, the visible label SHALL be omitted only when necessary, while the control SHALL retain its accessible name, tooltip, visible focus indicator, and activation behavior.
@@ -316,20 +324,40 @@ Actions at a wide viewport SHALL show a geometric icon and English label. At Mob
 - **THEN** `Add movies` preserves its dimensions but is disabled
 - **AND** activating it by pointer, keyboard, or D-pad does not open the Add dialog
 
-### Requirement: Cards adapt their poster crop without moving essential metadata off-screen
-PC and TV cards SHALL use a `2 / 3` poster. Mobile landscape cards SHALL use a `16 / 7` crop with `object-fit: cover` while title, year, and available score remain visible in the same card.
+### Requirement: Portrait viewports render a snapping vertical feed
+Portrait viewports SHALL render the board as one vertical column of cards with mandatory scroll snapping. The card snapped to the vertical center SHALL be the selected card. Tablets SHALL render the column centered at no more than 520px wide.
 
-#### Scenario: PC and TV use a full poster
-- **WHEN** a movie card renders on PC or TV ultrawide
-- **THEN** its poster uses the `2 / 3` portrait ratio
+#### Scenario: Scrolling selects the centered card
+- **WHEN** the visitor scrolls the feed until the third card snaps to the center
+- **THEN** the third card becomes selected and the rail actions apply to it
 
-#### Scenario: Mobile landscape uses a compact poster crop
-- **WHEN** a movie card renders on Mobile landscape
-- **THEN** its poster uses a `16 / 7` crop
-- **AND** title, year, and score remain inside the card's visible viewport area
+#### Scenario: Tablet column is bounded
+- **WHEN** the feed renders at 820x1180
+- **THEN** the card column is centered and no wider than 520px
+
+### Requirement: Portrait cards show the full poster
+Portrait cards SHALL show the complete `2 / 3` poster without cropping. Their size SHALL derive from the height available between the two portrait bars so the full card, including its badge row, is visible when centered.
+
+#### Scenario: Minimum viewport shows a whole card
+- **WHEN** the feed renders at 360x560 and 390x700
+- **THEN** the centered card, its poster, title, and badges are fully visible between the bars
+
+### Requirement: Portrait bars separate frequent and destructive actions
+In portrait, the top bar SHALL hold Clear all at its left corner, the Voters stepper, and the readiness or Show winner control. The bottom bar SHALL hold Add movies, Details, and the vote stepper. Every control SHALL be at least 48px. Remove SHALL NOT appear in either bar.
+
+#### Scenario: Bars render at the minimum width
+- **WHEN** the feed renders at 360x640
+- **THEN** both bars show their controls on one row without clipping, each at least 48px
+
+### Requirement: Card flips animate and respect reduced motion
+Flipping a card to its back and back to its front SHALL animate as a flip around the vertical axis. With `prefers-reduced-motion: reduce`, both transitions SHALL be a cross-fade without rotation.
+
+#### Scenario: Reduced motion is requested
+- **WHEN** reduced motion is requested and the visitor flips a card
+- **THEN** the card cross-fades to its back without any rotation transform
 
 ### Requirement: Details outer height matches the movie-card height
-When Details is open, the panel SHALL stretch to the rendered outer height of the movie-card row. The panel head, identity, Close control, and tabs SHALL remain fixed while only the active body scrolls internally.
+When Details is open, the panel SHALL stretch to the rendered outer height of the movie-card row, and its content SHALL NOT contribute to the row height. The panel head, identity, Close control, and tabs SHALL remain fixed while only the active body scrolls internally.
 
 #### Scenario: Details matches cards on each viewport
 - **WHEN** Details is open on PC, TV ultrawide, or Mobile landscape
@@ -339,6 +367,11 @@ When Details is open, the panel SHALL stretch to the rendered outer height of th
 - **WHEN** active Details content exceeds the available body height
 - **THEN** only the active tab body scrolls
 - **AND** the panel border and fixed controls remain stationary
+
+#### Scenario: Long About overview does not grow the panel
+- **WHEN** About shows an overview of thirty paragraphs on any matrix viewport
+- **THEN** the panel, card, and rail rectangles equal those measured with a one-line overview
+- **AND** the document does not gain vertical scroll
 
 ### Requirement: Dialogs use responsive bounded geometry
 Add, budget-removal confirmation, winner, and other board dialogs SHALL use centered glass geometry, a fixed top-right Close control, and internal body scrolling. PC dialogs SHALL target 40rem, TV dialogs SHALL be at most 45rem, and Mobile landscape dialogs SHALL remain inside the viewport.
@@ -441,11 +474,19 @@ The board SHALL NOT render a visible footer, source strip, attribution disclosur
 - **THEN** no `footer`, Data credits control, or source-credit panel is present
 
 ### Requirement: Budget is one integrated control
-The vote-budget surface SHALL present its label, decrement control, value, and increment control as one integrated squircle-inspired capsule without a separate progress bar or progress-fill element.
+The voter-count surface SHALL present the visible label `VOTERS`, a decrement control, the value, and an increment control as one integrated squircle-inspired capsule without a separate progress bar or progress-fill element. The decrement and increment controls SHALL reuse the rail vote-stepper recipe and size, and the value SHALL use the informational recipe. In portrait, the visible label MAY be hidden while the accessible names remain.
 
 #### Scenario: Budget renders at any supported viewport
-- **WHEN** the board renders on desktop, TV, or Mobile landscape
-- **THEN** the four budget elements share one aligned capsule and no progress track is visible
+- **WHEN** the board renders on desktop, TV, or a portrait viewport
+- **THEN** the budget elements share one aligned capsule and no progress track is visible
+
+#### Scenario: Voter stepper matches the rail stepper
+- **WHEN** the voter stepper and the rail vote stepper are measured on the same viewport
+- **THEN** their buttons share fill, border, radius, and size, and both values use the informational recipe
+
+#### Scenario: Voter controls have plain names
+- **WHEN** assistive technology reads the voter controls
+- **THEN** the group is named "Set the number of voters" and the buttons are named "Fewer voters" and "More voters"
 
 ### Requirement: Readiness has passive and actionable states
 The readiness slot SHALL render a passive remaining-vote status while allocation is incomplete and SHALL replace it with a real `Show winner` action when complete, without slider, switch, or range semantics.
@@ -518,3 +559,139 @@ The panel's border and shadow SHALL NOT cover a movie-card boundary, and the car
 #### Scenario: Geometry is sampled at panel boundary
 - **WHEN** browser automation compares the last visible card and panel rectangles
 - **THEN** the carousel gap remains non-negative and the panel does not intersect the card
+
+### Requirement: Interactive and informational elements use distinct recipes
+Every element that triggers an action, navigates, opens a link, or changes state SHALL use the dark interactive recipe: `--well` fill, `--control-border`, cream text, and a pointer cursor. Every element that only presents information SHALL use the light informational recipe: `--control-fill` fill, `--control-border`, cream text, no pointer cursor, and no focusability. Primary actions and active states SHALL keep the gold accent.
+
+#### Scenario: Interactive elements are dark
+- **WHEN** the built page is inspected for `button`, `a[href]`, `[role=tab]`, and `[role=option]` elements that are not primary or active
+- **THEN** each one renders with the dark interactive recipe
+
+#### Scenario: Informational elements are light and not focusable
+- **WHEN** badges, count chips, metadata chips, and attribution text are inspected
+- **THEN** each one renders with the light informational recipe
+- **AND** none is focusable or shows a pointer cursor
+
+#### Scenario: Gold remains reserved
+- **WHEN** a primary action, the selected tab, or another active state renders
+- **THEN** it uses the gold accent instead of either neutral recipe
+
+#### Scenario: Disabled controls stay recognizable
+- **WHEN** an interactive control is disabled
+- **THEN** it keeps the dark recipe at reduced emphasis and does not accept activation
+
+#### Scenario: Both recipes meet contrast
+- **WHEN** the pixel-sampled contrast audit measures text on both recipes over the brightest ground sample
+- **THEN** every sample meets WCAG 2.2 AA
+
+### Requirement: Brand uses the Title type style
+The top status bar brand SHALL render "Shortlist" in the Title type style (Sora 800, clamp 1.5rem to 2rem) and SHALL stay centered with the board count in its region without wrapping.
+
+#### Scenario: Brand renders at supported widths
+- **WHEN** the board renders on any supported PC or TV viewport
+- **THEN** the brand uses the Title style on one line, centered in its region with the board count
+
+### Requirement: Card size is preserved when Details opens or closes
+Opening, closing, switching tabs in, or loading content into the Details panel SHALL NOT change any card's width or height, the card row's height, or the bottom rail's position.
+
+#### Scenario: Details opens and closes
+- **WHEN** browser automation measures cards and the rail before opening Details, while it is open, and after it closes
+- **THEN** card width, card height, row height, and rail top are identical within one pixel in all three states
+
+### Requirement: Card size derives from the available height within bounds
+On PC and TV viewports, the card width SHALL be the largest value for which the full card fits between the top status bar and the bottom rail. It SHALL NOT exceed 780px. The visible count SHALL be the number of such cards that fit the available width, clamped from three to five. The shell, top bar, and rail SHALL take the width of those slots, centered, and SHALL NOT exceed 2400px.
+
+#### Scenario: Short viewport keeps titles visible
+- **WHEN** the board renders at 1280x720 or 1366x768
+- **THEN** every visible card title and its metadata are fully above the bottom rail
+
+#### Scenario: Large viewport caps card width
+- **WHEN** the board renders at 2560x1600 or larger
+- **THEN** no card is wider than 780px and the shell is no wider than 2400px
+
+#### Scenario: Shell matches the card slots
+- **WHEN** the board renders at any matrix viewport
+- **THEN** the shell, top bar, and rail widths equal the visible card slots plus their gaps and padding, centered with equal side margins
+
+### Requirement: The rail is anchored and the card row is vertically centered
+The bottom command rail SHALL keep one position relative to the viewport bottom at every viewport and state. The card row SHALL be vertically centered between the top status bar and the rail.
+
+#### Scenario: Tall viewport leaves balanced space
+- **WHEN** the board renders at 2560x1440 or 2880x1800
+- **THEN** the space above the card row equals the space below it within one pixel
+- **AND** the rail bottom inset equals its inset at 1920x1080
+
+### Requirement: Posters load a resolution matched to their rendered size
+TMDB-backed card posters SHALL offer `w500` and `w780` variants and SHALL declare their rendered width, so the browser selects the smallest variant that covers the rendered width times the device pixel ratio. Posters without a TMDB path SHALL keep their single source and fallback behavior.
+
+#### Scenario: High-density display
+- **WHEN** a card renders 498 CSS pixels wide at device pixel ratio 2
+- **THEN** the browser loads the `w780` poster variant
+
+#### Scenario: Standard-density display
+- **WHEN** a card renders 450 CSS pixels wide at device pixel ratio 1
+- **THEN** the browser loads the `w500` poster variant
+
+### Requirement: Board geometry is proven across a viewport matrix
+Automated browser tests SHALL prove the board geometry rules at 1280x720, 1366x768, 1440x900, 1512x982, 1680x1050, 1920x1080, 1920x1200, 2560x1080, 2560x1440, 2560x1600, 2880x1800, 3440x1440, and 3840x2160 in the pinned Chromium image. They SHALL also prove 1280x720 and 1920x1080 in Chromium 79.
+
+#### Scenario: Matrix runs in Docker
+- **WHEN** `docker compose run --rm browser-test` and `docker compose run --rm e2e-legacy` run
+- **THEN** every matrix viewport proves card preservation, panel height, rail anchoring, centering, and absence of horizontal overflow
+
+### Requirement: Card metadata keeps a fixed position
+Every movie card SHALL render its score badge followed by its year badge, as `[TMDB 8.0][1995]`, in a row anchored to the card's bottom-right corner. Titles of any length SHALL NOT move that row. A missing score SHALL read `No score` and a missing year SHALL read `No year`. Both badges SHALL use the informational recipe.
+
+#### Scenario: Long and short titles share badge positions
+- **WHEN** a card with a one-line title and a card with a four-line title render in the same row
+- **THEN** their badge rows have the same vertical position and both cards have the same height
+
+#### Scenario: Score is unavailable
+- **WHEN** a card renders a title whose score is unknown
+- **THEN** the score badge reads `No score` in the same position
+
+### Requirement: Card titles reserve two lines
+The card title SHALL reserve exactly two lines of height and SHALL end longer titles with an ellipsis. The complete title SHALL remain available in the card's accessible name and in Details.
+
+#### Scenario: Title exceeds two lines
+- **WHEN** a title would need three or more lines at the rendered card width
+- **THEN** it shows two lines ending in an ellipsis and the card height is unchanged
+
+### Requirement: Card slot badge marks position and selection
+Every card SHALL show its one-based carousel position in its top-left corner. An unselected card SHALL show the number in the informational recipe. The selected card SHALL show one gold badge reading `<n> SELECTED`, and no other gold selection marker SHALL be painted on the card.
+
+#### Scenario: Selection moves
+- **WHEN** the selection moves from slot 2 to slot 3
+- **THEN** slot 2 shows a light `2` badge and slot 3 shows a gold `3 SELECTED` badge
+
+#### Scenario: A card is removed
+- **WHEN** the card in slot 2 of 4 is removed
+- **THEN** the remaining cards show slots 1 to 3 in insertion order
+
+### Requirement: Winner results use one responsive hierarchy
+The winner dialog SHALL present one emphasized winning region and one ranked results region. Wide viewports SHALL show those regions side by side, while portrait and narrow viewports SHALL stack them without clipping the full poster, identity, share, or any result row. The dialog SHALL reuse the existing glass, type, spacing, radius, and informational control recipes.
+
+#### Scenario: Wide reveal shows the full result
+- **WHEN** the winner dialog opens at a supported wide viewport
+- **THEN** the winning region and ranked summary are visible side by side
+- **AND** no result identity, vote count, or share is clipped
+
+#### Scenario: Narrow reveal stacks without loss
+- **WHEN** the winner dialog opens at a supported narrow or portrait viewport
+- **THEN** the winning region and ranked summary stack
+- **AND** the full 2:3 poster and every result row remain reachable by the dialog's scroll region
+
+### Requirement: Winner emphasis uses existing tokens
+Winner-only emphasis SHALL use the existing gold accent, pane, border, typography, radius, and motion tokens. The result surface SHALL NOT add application-authored emoji, confetti artwork, pictographic decoration, a new palette, or a new easing family. Reduced motion SHALL render the result without a reveal animation.
+
+#### Scenario: Result is emphasized
+- **WHEN** the completed winner tally is rendered
+- **THEN** the winning region is distinguished through the existing gold accent and typography system
+
+#### Scenario: Reduced motion is active
+- **WHEN** a visitor requests reduced motion and opens the winner dialog
+- **THEN** the result is visible immediately without rotation, translation, burst, or celebratory animation
+
+#### Scenario: Decoration stays absent
+- **WHEN** the repository inspects the winner component and styles
+- **THEN** no application-authored emoji, confetti artwork, or pictographic reveal decoration is present

@@ -35,6 +35,8 @@ export function replaceContent(parent: Node & ParentNode, ...nodes: Array<Node |
 
 /** The enabled, visible buttons, links, and inputs inside a container, in DOM order. */
 export function focusables(container: HTMLElement): HTMLElement[] {
-  return [...container.querySelectorAll<HTMLElement>("button:not([disabled]), a[href], input:not([disabled])")]
+  return [...container.querySelectorAll<HTMLElement>(
+    "button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex='-1'])",
+  )]
     .filter((element) => element.closest("[hidden]") === null);
 }

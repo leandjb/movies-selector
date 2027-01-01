@@ -36,7 +36,10 @@ services:
 
   # Runs Chromium-backed accessibility tests in the Playwright image; no host browser is needed.
   browser-test:
-    image: mcr.microsoft.com/playwright:v1.66.0-noble
+    image: movies-selector-browser-toolchain
+    build:
+      context: .
+      target: browser-toolchain
     working_dir: /app
     volumes:
       - .:/app
@@ -46,10 +49,13 @@ services:
     command:
       - sh
       - -c
-      - curl -fsSL https://get.pnpm.io/install.sh | env PNPM_VERSION=12.30.1 sh - >/dev/null 2>&1 && export PNPM_HOME=/root/.local/share/pnpm && export PATH=$$PNPM_HOME/bin:$$PATH && pnpm install --frozen-lockfile && pnpm test:a11y
+      - pnpm install --frozen-lockfile && pnpm test:a11y
 
   e2e:
-    image: mcr.microsoft.com/playwright:v1.66.0-noble
+    image: movies-selector-browser-toolchain
+    build:
+      context: .
+      target: browser-toolchain
     working_dir: /app
     volumes:
       - .:/app
@@ -59,7 +65,7 @@ services:
     command:
       - sh
       - -c
-      - curl -fsSL https://get.pnpm.io/install.sh | env PNPM_VERSION=12.30.1 sh - >/dev/null 2>&1 && export PNPM_HOME=/root/.local/share/pnpm && export PATH=$$PNPM_HOME/bin:$$PATH && pnpm install --frozen-lockfile && for engine in chromium firefox webkit; do E2E_ENGINE=$$engine pnpm test:e2e || exit 1; done
+      - pnpm install --frozen-lockfile && for engine in chromium firefox webkit; do E2E_ENGINE=$$engine pnpm test:e2e || exit 1; done
 
   e2e-legacy:
     build:
@@ -74,7 +80,7 @@ services:
     command:
       - sh
       - -c
-      - curl -fsSL https://get.pnpm.io/install.sh | env PNPM_VERSION=12.30.1 sh - >/dev/null 2>&1 && export PNPM_HOME=/root/.local/share/pnpm && export PATH=$$PNPM_HOME/bin:$$PATH && pnpm install --frozen-lockfile && E2E_ENGINE=chromium79 pnpm test:e2e:legacy
+      - pnpm install --frozen-lockfile && E2E_ENGINE=chromium79 pnpm test:e2e:legacy
 
   e2e-live:
     build:
@@ -91,10 +97,13 @@ services:
     command:
       - sh
       - -c
-      - curl -fsSL https://get.pnpm.io/install.sh | env PNPM_VERSION=12.30.1 sh - >/dev/null 2>&1 && export PNPM_HOME=/root/.local/share/pnpm && export PATH=$$PNPM_HOME/bin:$$PATH && pnpm install --frozen-lockfile && for engine in $$E2E_ENGINES; do E2E_ENGINE=$$engine pnpm test:e2e:live || exit 1; done
+      - pnpm install --frozen-lockfile && for engine in $$E2E_ENGINES; do E2E_ENGINE=$$engine pnpm test:e2e:live || exit 1; done
 
   e2e-record:
-    image: mcr.microsoft.com/playwright:v1.66.0-noble
+    image: movies-selector-browser-toolchain
+    build:
+      context: .
+      target: browser-toolchain
     working_dir: /app
     volumes:
       - .:/app
@@ -108,7 +117,7 @@ services:
     command:
       - sh
       - -c
-      - curl -fsSL https://get.pnpm.io/install.sh | env PNPM_VERSION=12.30.1 sh - >/dev/null 2>&1 && export PNPM_HOME=/root/.local/share/pnpm && export PATH=$$PNPM_HOME/bin:$$PATH && pnpm install --frozen-lockfile && pnpm fixtures:e2e:run
+      - pnpm install --frozen-lockfile && pnpm fixtures:e2e:run
 
   # Serves an immutable, production-like image of the site (built without a TMDB key).
   preview:

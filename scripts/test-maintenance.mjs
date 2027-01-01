@@ -11,8 +11,17 @@ import {
 import { dirname, join, relative, resolve } from "node:path";
 import ts from "typescript";
 
-const LEVELS = ["unit", "integration", "a11y"];
+const LEVELS = ["unit", "integration", "a11y", "compose", "toolchain", "e2e", "e2e-live", "regression"];
 const LEVEL_RANK = { unit: 0, integration: 1, a11y: 2 };
+const TEST_LEVELS = {
+  "tests/unit/": "unit",
+  "tests/integration/": "integration",
+  "tests/a11y/": "a11y",
+  "tests/compose/": "compose",
+  "tests/toolchain/": "toolchain",
+  "tests/e2e-live/": "e2e-live",
+  "tests/e2e/": "e2e",
+};
 const SCENARIO = /^####\s+Scenario:\s*(.+?)\s*$/;
 const REQUIREMENT = /^###\s+Requirement:\s*(.+?)\s*$/;
 const SECTION = /^##\s+(ADDED|MODIFIED|REMOVED)\s+Requirements\s*$/;
@@ -150,13 +159,8 @@ function collectTestTitles(root) {
         }
         if ((rootName === "it" || rootName === "test") && title) {
           const filePath = relative(root, file).replaceAll("\\", "/");
-          const level = filePath.startsWith("tests/unit/")
-            ? "unit"
-            : filePath.startsWith("tests/integration/")
-              ? "integration"
-              : filePath.startsWith("tests/a11y/")
-                ? "a11y"
-                : "repository";
+          const level = Object.entries(TEST_LEVELS)
+            .find(([prefix]) => filePath.startsWith(prefix))?.[1] ?? "repository";
           titles.push({ file: filePath, level, title });
         }
       }
@@ -178,6 +182,9 @@ function readOptionalJson(path, fallback) {
 function inventory(root, removalsPath, placementsPath, aliasesPath, prerequisitesPath) {
   const capabilities = capabilityState(root);
   const titles = collectTestTitles(root);
+  const requirementNames = new Set(
+    [...capabilities.values()].flatMap((requirements) => requirements.map((item) => item.name)),
+  );
   const placements = readOptionalJson(placementsPath, []);
   const aliases = readOptionalJson(aliasesPath, []);
   const prerequisites = readOptionalJson(prerequisitesPath, []);
@@ -216,6 +223,7 @@ function inventory(root, removalsPath, placementsPath, aliasesPath, prerequisite
             capability,
             requirement: requirement.name,
             level: test.level,
+            classification: placement?.classification ?? null,
             file: test.file,
             title: test.title,
             state: redundant ? "redundant" : "active",
@@ -248,6 +256,8 @@ function inventory(root, removalsPath, placementsPath, aliasesPath, prerequisite
     }
     if (!candidate.requirement) {
       errors.push(`${candidate.category}: missing superseding requirement`);
+    } else if (!requirementNames.has(candidate.requirement)) {
+      errors.push(`${candidate.category}: superseding requirement not found`);
     }
     if (!candidate.command) {
       errors.push(`${candidate.category}: missing cleanup command`);
@@ -262,7 +272,7 @@ function inventory(root, removalsPath, placementsPath, aliasesPath, prerequisite
     }
     const replacement = titles.find((test) =>
       test.file === candidate.replacement.file &&
-      normalize(test.title).includes(normalize(candidate.replacement.title)),
+      normalize(test.title) === normalize(candidate.replacement.title),
     );
     if (!replacement) {
       errors.push(`${candidate.category}: replacement test not found`);
@@ -278,10 +288,26 @@ function inventory(root, removalsPath, placementsPath, aliasesPath, prerequisite
     });
   }
 
+  const physicalLevels = Object.fromEntries(
+    [...new Set(Object.values(TEST_LEVELS))].map((level) => [
+      level,
+      { count: titles.filter((test) => test.level === level).length },
+    ]),
+  );
+  const levels = {
+    ...physicalLevels,
+    regression: {
+      count: rows.filter((row) => row.classification === "regression" && row.state !== "missing").length,
+    },
+  };
+  const scenarios = [...new Set([...capabilities.values()].flatMap((items) =>
+    items.flatMap((item) => item.scenarios),
+  ))].sort();
+
   return {
-    scenarioCount: [...new Set([...capabilities.values()].flatMap((items) =>
-      items.flatMap((item) => item.scenarios),
-    ))].length,
+    scenarioCount: scenarios.length,
+    scenarios,
+    levels,
     rows,
     missing: [...new Set(missing)].sort(),
     removals,
@@ -316,6 +342,13 @@ function runInventory(args) {
 function compareReports(before, after) {
   const errors = [];
   const levels = {};
+  const beforeScenarios = new Set(before.scenarios ?? []);
+  const afterScenarios = new Set(after.scenarios ?? []);
+  const coverageUnchanged = beforeScenarios.size === afterScenarios.size &&
+    [...beforeScenarios].every((scenario) => afterScenarios.has(scenario));
+  if (before.scenarios && after.scenarios && !coverageUnchanged) {
+    errors.push("active scenario coverage changed");
+  }
   const unchangedScenarios = after.scenarioCount === before.scenarioCount;
   for (const level of LEVELS) {
     const beforeLevel = before.levels[level];

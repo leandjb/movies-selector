@@ -10,3 +10,27 @@ export const POSTER_FALLBACK =
       `<text x="200" y="462" text-anchor="middle" font-family="sans-serif" font-size="15" fill="#fed7aa">the print hasn't arrived yet</text>` +
       `</svg>`,
   );
+
+const TMDB_IMAGE = "https://image.tmdb.org/t/p";
+
+/** Builds TMDB card poster variants from a poster URL or a TMDB poster path. */
+export function tmdbPosterSrcset(posterUrl: string): string | null {
+  const match = /^https:\/\/image\.tmdb\.org\/t\/p\/w(?:500|780|1280|original)(\/[^?#]+)$/.exec(posterUrl);
+  if (match) {
+    const path = match[1];
+    return `${TMDB_IMAGE}/w500${path} 500w, ${TMDB_IMAGE}/w780${path} 780w`;
+  }
+  if (/^\/[^?#]+$/.test(posterUrl)) {
+    return `${TMDB_IMAGE}/w500${posterUrl} 500w, ${TMDB_IMAGE}/w780${posterUrl} 780w`;
+  }
+  return null;
+}
+
+export const tmdbPosterVariants = tmdbPosterSrcset;
+
+export function posterPixelSizes(cardWidth: number | undefined): string {
+  const width = typeof cardWidth === "number" && Number.isFinite(cardWidth) && cardWidth > 0
+    ? Math.round(cardWidth)
+    : 498;
+  return `${width}px`;
+}

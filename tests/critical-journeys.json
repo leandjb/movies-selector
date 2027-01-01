@@ -172,17 +172,14 @@
       }
     },
     {
-      "id": "phone-landscape",
-      "title": "Phone landscape session",
-      "requirements": ["accessibility/Portrait mode provides an actionable landscape instruction", "e2e-verification/Phone sessions are proven in landscape with touch"],
+      "id": "phone-portrait",
+      "title": "Phone portrait session",
+      "requirements": ["accessibility/Short landscape viewports provide an actionable upright instruction", "movie-details/Portrait Details opens on the card back", "visual-theme/Portrait viewports render a snapping vertical feed", "e2e-verification/Phone sessions are proven in portrait with touch"],
       "tests": {
-        "unit": ["Portrait viewport is detected: provides a rotate state instead of a compressed board"],
-        "integration": [],
-        "a11y": ["Carousel capacity follows landscape width"],
-        "e2e": ["Phone in landscape", "Phone in portrait"]
-      },
-      "notApplicable": {
-        "integration": "Real layout and touch input require browser automation."
+        "unit": ["maps orientation and dimensions to feed, upright-notice, and board modes", "flips a centered card and only centers a peeking card"],
+        "integration": ["Snapping selects the centered card in portrait feed mode"],
+        "a11y": ["positions the portrait Details card back over the selected card", "Portrait card back keeps Details page reading, country popover, and Close routes"],
+        "e2e": ["Phone in portrait", "Phone in landscape"]
       }
     }
   ]

@@ -19,7 +19,7 @@ export const CRITICAL_JOURNEY_TITLES = [
   "Failure recovery",
   "Persistence and blocked storage",
   "TV remote session",
-  "Phone landscape session",
+  "Phone portrait session",
 ] as const;
 
 export const CRITICAL_JOURNEY_LEVELS = ["unit", "integration", "a11y", "e2e"] as const;

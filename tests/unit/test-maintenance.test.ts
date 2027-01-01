@@ -47,6 +47,70 @@ afterEach(() => {
 });
 
 describe("automated test maintenance", () => {
+  it("discovers every maintained test level and logical regression coverage", () => {
+    // Arrange
+    const root = fixture();
+    const scenarios = [
+      ["Unit scenario", "tests/unit/unit.test.ts", "unit"],
+      ["Integration scenario", "tests/integration/integration.test.ts", "integration"],
+      ["Accessibility scenario", "tests/a11y/accessibility.test.ts", "a11y"],
+      ["Regression scenario", "tests/unit/regression.test.ts", "unit"],
+      ["Compose scenario", "tests/compose/compose.test.ts", "compose"],
+      ["Toolchain scenario", "tests/toolchain/toolchain.test.ts", "toolchain"],
+      ["End-to-end scenario", "tests/e2e/journey.test.ts", "e2e"],
+      ["Live-smoke scenario", "tests/e2e-live/live.test.ts", "e2e-live"],
+    ] as const;
+    write(root, "openspec/specs/demo/spec.md", [
+      "### Requirement: Demo",
+      ...scenarios.flatMap(([scenario]) => [`#### Scenario: ${scenario}`, ""]),
+    ].join("\n"));
+    for (const [scenario, path, level] of scenarios) {
+      write(root, path, [
+        `it("${scenario}: retained ${level} proof", () => {`,
+        "  // Arrange",
+        "  // Act",
+        "  // Assert",
+        "});",
+      ].join("\n"));
+    }
+    write(root, "placements.json", JSON.stringify([
+      { scenario: "Regression scenario", classification: "regression" },
+    ]));
+    const output = join(root, "inventory.json");
+
+    // Act
+    const result = run(
+      "inventory",
+      "--root",
+      root,
+      "--output",
+      output,
+      "--placements",
+      join(root, "placements.json"),
+    );
+    const report = JSON.parse(readFileSync(output, "utf8"));
+
+    // Assert
+    expect(result.status).toBe(0);
+    expect(Object.keys(report.levels).sort()).toEqual([
+      "a11y",
+      "compose",
+      "e2e",
+      "e2e-live",
+      "integration",
+      "regression",
+      "toolchain",
+      "unit",
+    ]);
+    expect(report.levels.compose).toEqual({ count: 1 });
+    expect(report.levels.regression).toEqual({ count: 1 });
+    expect(report.rows).toContainEqual(expect.objectContaining({
+      scenario: "Regression scenario",
+      level: "unit",
+      classification: "regression",
+    }));
+  });
+
   it("Inventory is complete: maps every active scenario to a test file and level", () => {
     // Arrange
     const root = fixture();
@@ -208,7 +272,7 @@ describe("automated test maintenance", () => {
     write(root, "removals.json", JSON.stringify([
       {
         category: "old-route",
-        requirement: "Active mapping",
+        requirement: "Demo",
         command: "pnpm test:unit -- tests/unit/demo.test.ts",
         source: { file: "tests/integration/old.test.ts", title: "Old route renders" },
         replacement: { file: "tests/unit/demo.test.ts", title: "Active mapping: parser behavior" },
@@ -226,11 +290,34 @@ describe("automated test maintenance", () => {
       expect.objectContaining({
         category: "old-route",
         state: "obsolete",
-        requirement: "Active mapping",
+        requirement: "Demo",
         command: "pnpm test:unit -- tests/unit/demo.test.ts",
         replacement: expect.objectContaining({ file: "tests/unit/demo.test.ts" }),
       }),
     ]);
+  });
+
+  it("fails a replacement link that is only a partial test-title match", () => {
+    // Arrange
+    const root = fixture();
+    const output = join(root, "inventory.json");
+    write(root, "removals.json", JSON.stringify([
+      {
+        category: "partial-replacement",
+        requirement: "Demo",
+        command: "pnpm test:unit -- tests/unit/demo.test.ts",
+        source: { file: "tests/unit/removed.test.ts", title: "Removed proof" },
+        replacement: { file: "tests/unit/demo.test.ts", title: "Active mapping" },
+      },
+    ]));
+
+    // Act
+    const result = run("inventory", "--root", root, "--output", output, "--removals", join(root, "removals.json"));
+    const report = JSON.parse(readFileSync(output, "utf8"));
+
+    // Assert
+    expect(result.status).toBe(1);
+    expect(report.errors).toContain("partial-replacement: replacement test not found");
   });
 
   it("Cleanup is measured; A suite grows without new behavior: fails when a test level grows without new active scenarios", () => {
@@ -245,6 +332,11 @@ describe("automated test maintenance", () => {
         unit: { count: 1, durationMs: 100, passed: true },
         integration: { count: 2, durationMs: 200, passed: true },
         a11y: { count: 3, durationMs: 300, passed: true },
+        compose: { count: 3, durationMs: 300, passed: true },
+        toolchain: { count: 3, durationMs: 300, passed: true },
+        e2e: { count: 3, durationMs: 300, passed: true },
+        "e2e-live": { count: 3, durationMs: 300, passed: true },
+        regression: { count: 1, durationMs: 0, passed: true },
       },
     }));
     write(root, "after.json", JSON.stringify({
@@ -253,6 +345,11 @@ describe("automated test maintenance", () => {
         unit: { count: 1, durationMs: 90, passed: true },
         integration: { count: 2, durationMs: 180, passed: true },
         a11y: { count: 4, durationMs: 280, passed: true },
+        compose: { count: 3, durationMs: 280, passed: true },
+        toolchain: { count: 3, durationMs: 280, passed: true },
+        e2e: { count: 3, durationMs: 280, passed: true },
+        "e2e-live": { count: 3, durationMs: 280, passed: true },
+        regression: { count: 1, durationMs: 0, passed: true },
       },
     }));
 
@@ -289,6 +386,30 @@ describe("automated test maintenance", () => {
     expect(report.errors).toContain("prerequisite required is incomplete");
   });
 
+  it("Cleanup starts in order: accepts a completed declared predecessor", () => {
+    // Arrange
+    const root = fixture();
+    const output = join(root, "inventory.json");
+    write(root, "openspec/changes/required/tasks.md", "- [x] 1.1 Completed verification\n");
+    write(root, "prerequisites.json", JSON.stringify(["required"]));
+
+    // Act
+    const result = run(
+      "inventory",
+      "--root",
+      root,
+      "--output",
+      output,
+      "--prerequisites",
+      join(root, "prerequisites.json"),
+    );
+    const report = JSON.parse(readFileSync(output, "utf8"));
+
+    // Assert
+    expect(result.status).toBe(0);
+    expect(report.errors).toEqual([]);
+  });
+
   it("Cleanup finishes: accepts lower counts when every post-cleanup level passes", () => {
     // Arrange
     const root = fixture();
@@ -301,6 +422,11 @@ describe("automated test maintenance", () => {
         unit: { count: 3, durationMs: 300, passed: true },
         integration: { count: 4, durationMs: 400, passed: true },
         a11y: { count: 5, durationMs: 500, passed: true },
+        compose: { count: 3, durationMs: 300, passed: true },
+        toolchain: { count: 3, durationMs: 300, passed: true },
+        e2e: { count: 3, durationMs: 300, passed: true },
+        "e2e-live": { count: 3, durationMs: 300, passed: true },
+        regression: { count: 1, durationMs: 0, passed: true },
       },
     }));
     write(root, "after.json", JSON.stringify({
@@ -309,6 +435,11 @@ describe("automated test maintenance", () => {
         unit: { count: 2, durationMs: 250, passed: true },
         integration: { count: 3, durationMs: 350, passed: true },
         a11y: { count: 5, durationMs: 450, passed: true },
+        compose: { count: 2, durationMs: 250, passed: true },
+        toolchain: { count: 2, durationMs: 250, passed: true },
+        e2e: { count: 2, durationMs: 250, passed: true },
+        "e2e-live": { count: 2, durationMs: 250, passed: true },
+        regression: { count: 1, durationMs: 0, passed: true },
       },
     }));
 
@@ -318,6 +449,46 @@ describe("automated test maintenance", () => {
 
     // Assert
     expect(result.status).toBe(0);
+    expect(report.errors).toEqual([]);
+  });
+
+  it("preserves active scenario identities when physical level counts decrease", () => {
+    // Arrange
+    const root = fixture();
+    const before = join(root, "before.json");
+    const after = join(root, "after.json");
+    const output = join(root, "comparison.json");
+    const levels = {
+      unit: { count: 3, durationMs: 300, passed: true },
+      integration: { count: 3, durationMs: 300, passed: true },
+      a11y: { count: 3, durationMs: 300, passed: true },
+      compose: { count: 3, durationMs: 300, passed: true },
+      toolchain: { count: 3, durationMs: 300, passed: true },
+      e2e: { count: 3, durationMs: 300, passed: true },
+      "e2e-live": { count: 3, durationMs: 300, passed: true },
+      regression: { count: 1, durationMs: 0, passed: true },
+    };
+    write(root, "before.json", JSON.stringify({
+      scenarioCount: 2,
+      scenarios: ["Active mapping", "Regression mapping"],
+      levels,
+    }));
+    write(root, "after.json", JSON.stringify({
+      scenarioCount: 2,
+      scenarios: ["Active mapping", "Regression mapping"],
+      levels: {
+        ...levels,
+        unit: { count: 2, durationMs: 250, passed: true },
+      },
+    }));
+
+    // Act
+    const result = run("compare", "--before", before, "--after", after, "--output", output);
+    const report = JSON.parse(readFileSync(output, "utf8"));
+
+    // Assert
+    expect(result.status).toBe(0);
+    expect(report.beforeScenarioCount).toBe(report.afterScenarioCount);
     expect(report.errors).toEqual([]);
   });
 });

@@ -5,23 +5,23 @@
   "headers": {
     "access-control-allow-origin": "*",
     "access-control-expose-headers": "*",
-    "age": "1740",
+    "age": "2",
     "alt-svc": "h3=\":443\"; ma=86400",
-    "cache-control": "public, max-age=15799",
+    "cache-control": "public, max-age=5480",
     "content-encoding": "gzip",
     "content-type": "application/json;charset=utf-8",
-    "date": "Tue, 29 Dec 2026 17:31:21 GMT",
-    "etag": "W/\"7621eaef64b3c1a6fee2d7684db4bcc235ab0b47e41ecd8293134bcd4eba1823\"",
+    "date": "Fri, 01 Jan 2027 04:35:41 GMT",
+    "etag": "W/\"c461c4b9e15dbb49ba8185f82c22c79b4563c91610a8153fd49ec1a7e2b469bf\"",
     "server": "openresty",
-    "via": "1.1 7ef743b31ab731d2b00f0c27f6dc7dbe.cloudfront.net (CloudFront)",
-    "x-amz-cf-id": "-AetOJcZIlVtFFLXr7uX6fBKR8DweZDEDI3xdIMFVYU5CuzseO2e9Q==",
+    "via": "1.1 3c93de06449f6420eaa84a77e49d81ce.cloudfront.net (CloudFront)",
+    "x-amz-cf-id": "yitMUt48XqS3LG-KzxUxlVnkdGSiC6wFMuR8ubG468YH3sctOBbaDQ==",
     "x-amz-cf-pop": "MIA50-P7",
-    "x-az": "us-east-1c",
+    "x-az": "us-east-1a",
     "x-cache": "Hit from cloudfront",
     "x-gateway-cache-status": "HIT",
-    "x-task-id": "79864e35bfad41fbbb3166b84a137e95"
+    "x-task-id": "0b3b32b25a2549b8bd30fbdf61a491d7"
   },
-  "body": "{\"movie_results\":[{\"adult\":false,\"backdrop_path\":\"/5vDuLrjJXFS9PTF7Q1xzobmYKR9.jpg\",\"genre_ids\":[12,28,878],\"id\":1895,\"title\":\"Star Wars: Episode III - Revenge of the Sith\",\"original_language\":\"en\",\"original_title\":\"Star Wars: Episode III - Revenge of the Sith\",\"overview\":\"When the sinister Sith unveil a thousand-year-old plot to rule the galaxy, the Republic crumbles and from its ashes rises the evil Galactic Empire. Jedi hero Anakin Skywalker must choose a side.\",\"popularity\":14.0724,\"poster_path\":\"/xfSAoBEm9MNBjmlNcDYLvLSMlnq.jpg\",\"release_date\":\"2005-05-17\",\"softcore\":false,\"video\":false,\"vote_average\":7.5,\"vote_count\":15708,\"media_type\":\"movie\"}],\"person_results\":[],\"tv_results\":[],\"tv_episode_results\":[],\"tv_season_results\":[]}",
+  "body": "{\"movie_results\":[{\"adult\":false,\"backdrop_path\":\"/5vDuLrjJXFS9PTF7Q1xzobmYKR9.jpg\",\"genre_ids\":[12,28,878],\"id\":1895,\"title\":\"Star Wars: Episode III - Revenge of the Sith\",\"original_language\":\"en\",\"original_title\":\"Star Wars: Episode III - Revenge of the Sith\",\"overview\":\"When the sinister Sith unveil a thousand-year-old plot to rule the galaxy, the Republic crumbles and from its ashes rises the evil Galactic Empire. Jedi hero Anakin Skywalker must choose a side.\",\"popularity\":13.5881,\"poster_path\":\"/xfSAoBEm9MNBjmlNcDYLvLSMlnq.jpg\",\"release_date\":\"2005-05-17\",\"softcore\":false,\"video\":false,\"vote_average\":7.478,\"vote_count\":15719,\"media_type\":\"movie\"}],\"person_results\":[],\"tv_results\":[],\"tv_episode_results\":[],\"tv_season_results\":[]}",
   "sourceUrl": "https://leandjb.github.io/movies-selector/",
-  "recordedAt": "2026-12-29T18:00:22.181Z"
+  "recordedAt": "2027-01-01T04:35:42.833Z"
 }

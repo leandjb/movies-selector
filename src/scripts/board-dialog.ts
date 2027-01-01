@@ -98,6 +98,37 @@ export class BoardDialogController {
 
   private readonly onKey = (event: KeyboardEvent): void => {
     const key = normalizeRemoteKey(event);
+    const active = this.document.activeElement as HTMLElement | null;
+    const close = this.closeControl();
+    const firstScreenControl = this.firstScreenControl();
+    if (close && active === close && event.target === close) {
+      if (key === "Enter" || key === "Escape" || key === "Back") {
+        event.preventDefault();
+        event.stopPropagation();
+        this.close();
+        return;
+      }
+      if (key === "ArrowDown" || key === "ArrowLeft") {
+        event.preventDefault();
+        event.stopPropagation();
+        firstScreenControl?.focus();
+        return;
+      }
+    }
+    const textEditing = active?.matches(
+      "input, textarea, select, [contenteditable='true'], [role='option']",
+    );
+    if (
+      key === "ArrowUp"
+      && active
+      && !textEditing
+      && (active === firstScreenControl || !this.currentScreen())
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      close?.focus();
+      return;
+    }
     if (key === "Escape") {
       event.preventDefault();
       this.close();
@@ -109,7 +140,6 @@ export class BoardDialogController {
       return;
     }
     if (key === "ArrowUp" || key === "ArrowDown") {
-      const active = this.document.activeElement as HTMLElement | null;
       if (!active || active.matches(
         "input, textarea, select, [contenteditable='true'], [role='option']",
       )) return;
@@ -141,4 +171,20 @@ export class BoardDialogController {
       first.focus();
     }
   };
+
+  private currentScreen(): HTMLElement | null {
+    return this.stack[this.stack.length - 1]?.screen ?? null;
+  }
+
+  private closeControl(): HTMLElement | null {
+    return this.root.querySelector<HTMLElement>(
+      "button[data-close], a[data-close], [role='button'][data-close]",
+    );
+  }
+
+  private firstScreenControl(): HTMLElement | null {
+    const close = this.closeControl();
+    const scope = this.currentScreen() ?? this.root;
+    return focusables(scope).find((item) => item !== close) ?? null;
+  }
 }

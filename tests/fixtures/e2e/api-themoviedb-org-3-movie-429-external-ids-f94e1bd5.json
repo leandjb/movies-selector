@@ -5,21 +5,22 @@
   "headers": {
     "access-control-allow-origin": "*",
     "access-control-expose-headers": "*",
-    "age": "1760",
+    "age": "21",
     "alt-svc": "h3=\":443\"; ma=86400",
     "cache-control": "public, max-age=13671",
     "content-encoding": "gzip",
     "content-type": "application/json;charset=utf-8",
-    "date": "Tue, 29 Dec 2026 17:31:23 GMT",
+    "date": "Fri, 01 Jan 2027 04:35:43 GMT",
     "etag": "W/\"968443aeca62d88e0e9ca48dbcc937f1d2c7ad323c70cd2a33c02f494b6e127c\"",
     "server": "openresty",
-    "via": "1.1 7ef743b31ab731d2b00f0c27f6dc7dbe.cloudfront.net (CloudFront)",
-    "x-amz-cf-id": "7mGzioAeDZc_B7EJpdDGy3frwaz6Zb3PvPah3ftH8V7L5rIxJKoK0g==",
+    "vary": "Accept-Encoding",
+    "via": "1.1 3c93de06449f6420eaa84a77e49d81ce.cloudfront.net (CloudFront)",
+    "x-amz-cf-id": "Nl7xJXcO_Sycx3Xw-_KuI3BOupk7vVHI09zYezoramA8zdGKJPEgCQ==",
     "x-amz-cf-pop": "MIA50-P7",
     "x-cache": "Hit from cloudfront",
     "x-gateway-cache-status": "HIT"
   },
   "body": "{\"id\":429,\"imdb_id\":\"tt0060196\",\"wikidata_id\":\"Q41483\",\"facebook_id\":\"GoodBadUglyMovie\",\"instagram_id\":null,\"twitter_id\":null}",
   "sourceUrl": "https://leandjb.github.io/movies-selector/",
-  "recordedAt": "2026-12-29T18:00:22.181Z"
+  "recordedAt": "2027-01-01T04:35:42.833Z"
 }

@@ -72,6 +72,55 @@ async function addLinkWithKeyboard(page: Page, link: string, id: string) {
 }
 
 describe("keyboard operation", () => {
+  it("Portrait card back keeps Details page reading, country popover, and Close routes", async () => {
+    // Arrange
+    movieFixtures(1);
+    world.providers.set("movie-1001", {
+      CO: { flatrate: [{ provider_id: 8, provider_name: "Netflix" }], rent: [] },
+    });
+    const session = await openSession({ storage: savedSession(1) });
+    await session.page.setViewportSize({ width: 390, height: 844 });
+    await session.page.goto(sites().keyed);
+    await settle(session.page);
+    const card = session.page.locator(`[data-id="${imdbId(1)}"]`);
+
+    // Act
+    await card.press("Enter");
+    await session.page.waitForSelector("#details-panel:not([hidden])");
+    const enteredAt = await active(session.page);
+    await session.page.locator("#details-tab-watch").press("ArrowDown");
+    const pageReadingTarget = await active(session.page);
+    await session.page.click("#country-control");
+    const popover = await session.page.evaluate(() => {
+      const body = document.getElementById("details-watch-panel")!.getBoundingClientRect();
+      const panel = document.getElementById("country-selector")!.getBoundingClientRect();
+      const head = document.querySelector<HTMLElement>(".details-panel__head")!;
+      return {
+        inside: panel.left >= body.left && panel.right <= body.right
+          && panel.top >= body.top && panel.bottom <= body.bottom,
+        headerVisible: head.getBoundingClientRect().height > 0,
+      };
+    });
+    await session.page.keyboard.press("Escape");
+    const canceledAt = await active(session.page);
+    await session.page.locator("#details-tab-watch").focus();
+    await session.page.keyboard.press("ArrowUp");
+    const closeTarget = await active(session.page);
+    await session.page.keyboard.press("Enter");
+    await session.page.waitForSelector("#details-panel", { state: "hidden" });
+    const returned = await session.page.evaluate(() =>
+      document.activeElement === document.querySelector(".menu__card--selected"));
+    await session.close();
+
+    // Assert
+    expect(enteredAt).toBe("button#details-tab-watch");
+    expect(pageReadingTarget).toBe("section#details-watch-panel");
+    expect(popover).toEqual({ inside: true, headerVisible: true });
+    expect(canceledAt).toBe("button#country-control");
+    expect(closeTarget).toBe("button#details-close");
+    expect(returned).toBe(true);
+  });
+
   it("Adding by TMDB link is keyboard-only and returns visible focus", async () => {
     // Arrange
     movieFixtures(1);
@@ -407,7 +456,7 @@ describe("keyboard operation", () => {
     // Act
     for (const viewport of [
       { name: "desktop", width: 1280, height: 800 },
-      { name: "mobile-landscape", width: 844, height: 390 },
+      { name: "mobile-portrait", width: 390, height: 844 },
     ]) {
       const session = await openSession({ storage: savedSession(1) });
       await session.page.setViewportSize({ width: viewport.width, height: viewport.height });
@@ -417,10 +466,9 @@ describe("keyboard operation", () => {
       await session.page.waitForSelector("#details-panel:not([hidden])");
       await session.page.waitForSelector(".provider-chip");
       const enteredAt = await active(session.page);
-      await session.page.keyboard.press("ArrowDown");
-      await session.page.keyboard.press("ArrowDown");
-      await session.page.keyboard.press("ArrowDown");
-      await session.page.keyboard.press("ArrowDown");
+      for (let step = 0; step < 120 && await active(session.page) !== "a#details-panel-source"; step += 1) {
+        await session.page.keyboard.press("ArrowDown");
+      }
       const watchSource = await active(session.page);
       await session.page.keyboard.press("ArrowUp");
       const watchReturn = await active(session.page);
@@ -482,6 +530,148 @@ describe("keyboard operation", () => {
         returned: "li",
       });
     }
+  });
+
+  it("About pages through thirty paragraphs before focusing the trailer at 1280x720", async () => {
+    // Arrange
+    movieFixtures(1);
+    const session = await openSession({ storage: savedSession(1) });
+    await session.page.setViewportSize({ width: 1280, height: 720 });
+    await session.page.goto(sites().keyed);
+    await settle(session.page);
+    await session.page.locator('[data-id="tt0000001"]').press("Enter");
+    await session.page.waitForSelector("#details-panel:not([hidden])");
+    await session.page.click("#details-tab-about");
+    await session.page.locator("#details-about-content").evaluate((content) => {
+      content.replaceChildren();
+      for (let paragraph = 0; paragraph < 30; paragraph += 1) {
+        const row = document.createElement("p");
+        row.className = "details-panel__overview test-overview-paragraph";
+        row.dataset.paragraph = String(paragraph);
+        row.textContent = `Overview paragraph ${paragraph + 1}.`;
+        row.style.minHeight = "1rem";
+        row.style.marginBottom = "1rem";
+        content.append(row);
+      }
+      const trailer = document.createElement("a");
+      trailer.id = "test-trailer";
+      trailer.className = "details-panel__trailer";
+      trailer.href = "https://www.youtube.com/watch?v=abc123";
+      trailer.textContent = "Watch trailer";
+      content.append(trailer);
+    });
+
+    // Act
+    await session.page.locator("#details-tab-about").focus();
+    await session.page.keyboard.press("ArrowDown");
+    const seen = new Set<number>();
+    for (let step = 0; step < 80; step += 1) {
+      const visible = await session.page.evaluate(() => {
+        const body = document.getElementById("details-about-panel")!;
+        const viewport = body.getBoundingClientRect();
+        return [...document.querySelectorAll<HTMLElement>(".test-overview-paragraph")]
+          .filter((paragraph) => {
+            const rect = paragraph.getBoundingClientRect();
+            return rect.top >= viewport.top - 1 && rect.bottom <= viewport.bottom + 1;
+          })
+          .map((paragraph) => Number(paragraph.dataset.paragraph));
+      });
+      visible.forEach((paragraph) => seen.add(paragraph));
+      if (await active(session.page) === "a#test-trailer") break;
+      await session.page.keyboard.press("ArrowDown");
+    }
+    const result = {
+      focused: await active(session.page),
+      seenParagraphs: seen.size,
+      remainingScroll: await session.page.evaluate(() => {
+        const body = document.getElementById("details-about-panel")!;
+        return body.scrollHeight - body.scrollTop - body.clientHeight;
+      }),
+    };
+    await session.close();
+
+    // Assert
+    expect(result.focused).toBe("a#test-trailer");
+    expect(result.seenParagraphs).toBe(30);
+    expect(result.remainingScroll).toBeGreaterThanOrEqual(0);
+  });
+
+  it("Watch shows the complete attribution plate before Source and reads upward at 1280x720", async () => {
+    // Arrange
+    movieFixtures(1);
+    world.providers.set("movie-1001", {
+      CO: {
+        flatrate: Array.from({ length: 12 }, (_, index) => ({
+          provider_id: 100 + index,
+          provider_name: `Streaming Provider ${index + 1}`,
+        })),
+        rent: Array.from({ length: 12 }, (_, index) => ({
+          provider_id: 200 + index,
+          provider_name: `Rent Provider ${index + 1}`,
+        })),
+      },
+    });
+    const session = await openSession({ storage: savedSession(1) });
+    await session.page.setViewportSize({ width: 1280, height: 720 });
+    await session.page.goto(sites().keyed);
+    await settle(session.page);
+
+    // Act
+    await session.page.locator('[data-id="tt0000001"]').press("Enter");
+    await session.page.waitForSelector("#details-panel:not([hidden])");
+    await session.page.waitForFunction(() => document.querySelectorAll(".provider-chip").length === 24);
+    await session.page.locator("#details-tab-watch").focus();
+    await session.page.keyboard.press("ArrowDown");
+    let plateShownBeforeSource = false;
+    for (let step = 0; step < 120; step += 1) {
+      const plate = await session.page.evaluate(() => {
+        const body = document.getElementById("details-watch-panel")!;
+        const attribution = document.querySelector<HTMLElement>(".watch-availability__attribution")!;
+        const viewport = body.getBoundingClientRect();
+        const rect = attribution.getBoundingClientRect();
+        const x = Math.max(viewport.left, Math.min(innerWidth - 1, rect.left + rect.width / 2));
+        const y = Math.max(viewport.top, Math.min(innerHeight - 1, rect.top + rect.height / 2));
+        return {
+          fullyVisible: rect.top >= viewport.top - 1 && rect.bottom <= viewport.bottom + 1,
+          unobscured: document.elementsFromPoint(x, y)
+            .some((element) => element.closest(".watch-availability__attribution") === attribution),
+        };
+      });
+      const beforeSource = await active(session.page) !== "a#details-panel-source";
+      plateShownBeforeSource ||= beforeSource && plate.fullyVisible && plate.unobscured;
+      if (!beforeSource) break;
+      await session.page.keyboard.press("ArrowDown");
+    }
+    const downward = await session.page.evaluate(() => {
+      const body = document.getElementById("details-watch-panel")!;
+      return {
+        focused: document.activeElement?.id,
+        scrollTop: body.scrollTop,
+        maxScroll: body.scrollHeight - body.clientHeight,
+      };
+    });
+    const scrollPositions = [downward.scrollTop];
+    for (let step = 0; step < 160; step += 1) {
+      if (await active(session.page) === "button#details-tab-watch") break;
+      await session.page.keyboard.press("ArrowUp");
+      scrollPositions.push(await session.page.evaluate(() =>
+        document.getElementById("details-watch-panel")!.scrollTop));
+    }
+    const upward = {
+      focused: await active(session.page),
+      reachedTop: scrollPositions.includes(0),
+      scrollMovedUp: scrollPositions.some((position, index) =>
+        index > 0 && position < scrollPositions[index - 1]!),
+    };
+    await session.close();
+
+    // Assert
+    expect(downward.focused).toBe("details-panel-source");
+    expect(downward.scrollTop).toBeCloseTo(downward.maxScroll, 0);
+    expect(plateShownBeforeSource).toBe(true);
+    expect(upward.focused).toBe("button#details-tab-watch");
+    expect(upward.reachedTop).toBe(true);
+    expect(upward.scrollMovedUp).toBe(true);
   });
 
   it("Details tab, scroll, country, provider, Close, and stale-selection paths are D-pad equivalent", async () => {
@@ -588,7 +778,7 @@ describe("keyboard operation", () => {
       rel: "noopener noreferrer",
       outsideTablist: true,
     });
-    expect(aboutVisible).toBe(true);
+    expect(aboutVisible).toBe(false);
     expect(geometry.before).toEqual(geometry.after);
     expect(geometry.overflow).toBe("auto");
     expect(geometry.panelOverflow).toBe("hidden");
@@ -712,12 +902,12 @@ describe("keyboard operation", () => {
     expect(tabAfterControlEscape).toBe("button#details-tab-watch");
     expect(aboutTop).toEqual({ activeId: "details-tab-about", boardAfter: 0, boardBefore: 0 });
     expect(sourceControl).toEqual({
-      activeId: "country-control",
+      activeId: "details-about-panel",
       sourceId: "details-panel-source",
       text: "Open on TMDB",
       outsideTablist: true,
     });
-    expect(tabAfterSourceEscape).toBe("button#details-tab-watch");
+    expect(tabAfterSourceEscape).toBe("button#details-tab-about");
     expect(returnedCard).toBe("li");
   });
 
@@ -798,6 +988,7 @@ describe("keyboard operation", () => {
     await session.page.waitForFunction(() => document.getElementById("country-control")?.textContent === "Russia (RU)");
     await session.page.waitForFunction(() => (document.activeElement as HTMLElement | null)?.id === "country-control");
     await session.page.waitForFunction(() => (document.getElementById("country-selector") as HTMLElement | null)?.hidden === true);
+    await session.page.waitForFunction(() => document.getElementById("watch-status")?.textContent === "Watch availability updated.");
     const russia = await session.page.evaluate(() => ({
       control: document.getElementById("country-control")?.textContent,
       activeId: (document.activeElement as HTMLElement | null)?.id,
@@ -821,7 +1012,7 @@ describe("keyboard operation", () => {
     expect(russia.control).toBe("Russia (RU)");
     expect(russia.activeId).toBe("country-control");
     expect(russia.hidden).toBe(true);
-    expect(russia.live).toContain("Russia (RU)");
+    expect(russia.live).toBe("Watch availability updated.");
     expect(spain.control).toBe("Spain (ES)");
     expect(spain.activeId).toBe("country-control");
     expect(spain.hidden).toBe(true);
@@ -1173,20 +1364,22 @@ describe("keyboard operation", () => {
     await tabTo(page, "#clear-all");
     await page.keyboard.press("Enter");
     await page.waitForSelector("#clear-modal:not([hidden])");
-    const confirmFocus = await active(page);
+    const initialFocusOnCancel = await page.locator("#clear-modal .modal__cancel")
+      .evaluate((element) => element === document.activeElement);
     await page.keyboard.press("Escape");
     await page.waitForSelector("#clear-modal", { state: "hidden" });
     const cancelFocus = await active(page);
     await tabTo(page, "#clear-all");
     await page.keyboard.press("Enter");
     await page.waitForSelector("#clear-modal:not([hidden])");
+    await page.keyboard.press("Tab");
     await page.keyboard.press("Enter");
     await page.waitForSelector("#movie-grid .menu__empty");
     const returned = await active(page);
     await close();
 
     // Assert
-    expect(confirmFocus).toBe("button#clear-confirm");
+    expect(initialFocusOnCancel).toBe(true);
     expect(cancelFocus).toBe("button#clear-all");
     expect(returned).toBe("button#add-movies");
   });

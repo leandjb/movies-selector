@@ -234,7 +234,7 @@ describe("prequel seed voting and details", () => {
 
     // Assert
     expect(initial).toEqual({ readiness: "4 votes left", votes: ["0", "0", "0"] });
-    expect(page.$("winner-hero").textContent).toContain("Episode I");
+    expect(page.$("winner-title").textContent).toBe("Episode I");
   });
 
   it("Votes can be distributed across the trilogy; a seeded card fails while loading and readiness returns after hydration", async () => {

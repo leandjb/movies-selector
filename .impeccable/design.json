@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-25T02:37:15.284Z",
+  "generatedAt": "2026-12-31T17:55:00.000Z",
   "title": "Design System: The Shortlist",
   "extensions": {
     "colorMeta": {
@@ -167,12 +167,20 @@
       "separation": "2px dark contrasting layer",
       "gutter": "Reserved component gutter",
       "clipping": "Scroll and overflow containers SHALL add internal scroll or focus padding so all four sides remain visible.",
-      "geometry": "Complete four sides: top, right, bottom, and left visibility at desktop and Mobile landscape viewports",
+      "geometry": "Complete four sides: top, right, bottom, and left visibility at desktop, TV, and portrait feed viewports",
       "floorFallback": "Engines without :focus-visible SHALL use a detected focus fallback with declarations identical to the modern focus rule.",
       "layoutFallbacks": "Floor-only equivalents SHALL preserve flex gap spacing and aspect-ratio geometry without changing modern rendering.",
       "enhancementOnly": "scrollbar-width, corner-shape, and backdrop-filter MAY degrade on unsupported engines while their scrollbar, border-radius, and opaque-pane fallbacks preserve interaction and contrast."
     },
     "interactionRecipes": {
+      "affordanceRecipe": {
+        "interactive": "Dark well fill with control-border, cream text, pointer cursor, and a complete gold focus ring.",
+        "informational": "Light control-fill with control-border, cream text, no pointer cursor, and no tabindex.",
+        "primaryOrActive": "Gold fill and gold accent states remain reserved for live decisions.",
+        "destructive": "Danger fill and danger ink remain reserved for Remove and Clear all.",
+        "disabled": "Disabled interactive controls keep the dark recipe at reduced emphasis.",
+        "passiveReadiness": "X votes left uses the informational light recipe; ready Show winner uses gold."
+      },
       "initialFocus": {
         "firstLoad": "On first load, after board state is known, focus SHALL move without pointer input or a prerequisite Tab activation.",
         "target": "A populated board targets the selected or first card; an empty board targets Add movies."
@@ -189,7 +197,8 @@
         }
       },
       "addDialogText": "Add dialog headings and choice labels SHALL remain transparent; only the outer modal pane MAY use the opaque fallback when backdrop filters are unavailable.",
-      "detailsLayout": "A selector-independent state SHALL place the carousel and Details in separate non-overlapping right-side columns."
+      "detailsLayout": "A selector-independent state SHALL use separate right-side carousel and Details columns with bounded panel scroll on PC and TV and SHALL place the same single Details panel on the selected card's back in portrait.",
+      "controlScale": "Larger text-first controls and a fixed readiness status retain 48px portrait targets and predictable 64x56px desktop/TV geometry."
     },
     "shadows": [
       {
@@ -223,28 +232,33 @@
         "name": "toast-in",
         "value": "0.28s (opacity 0 to 1, translateY 8px to 0)",
         "purpose": "Toasts sliding into the corner."
+      },
+      {
+        "name": "card-flip",
+        "value": "0.28s (rotateY on, rotateY off)",
+        "purpose": "The centered portrait card reveals the reused Details panel; reduced motion uses an opacity cross-fade with no rotation."
       }
     ],
     "breakpoints": [
       {
         "name": "wide",
-        "value": "1120px",
-        "purpose": "Container max-width."
+        "value": "2400px",
+        "purpose": "Maximum shared shell, status bar, and command rail width."
       },
       {
-        "name": "lg",
-        "value": "1020px",
-        "purpose": "Board 3 to 2 columns; hero and details stack."
+        "name": "card",
+        "value": "780px",
+        "purpose": "Maximum card and Details panel slot width."
       },
       {
-        "name": "sm",
-        "value": "640px",
-        "purpose": "Board 2 to 1 column; tagline hides; board tools stack."
+        "name": "portrait-feed",
+        "value": "520px maximum column",
+        "purpose": "Portrait phones, tablets, and rotated monitors use one centered snapping feed column with 48px bar controls."
       },
       {
-        "name": "compact-landscape",
-        "value": "900px",
-        "purpose": "Hide rail labels while preserving accessible names and 48px vote targets."
+        "name": "upright-notice",
+        "value": "landscape height <= 500px",
+        "purpose": "Short landscape viewports withhold board actions and show the geometric upright-device instruction."
       }
     ]
   },
@@ -261,42 +275,42 @@
       "name": "Secondary Button",
       "kind": "button",
       "refersTo": "button-secondary",
-      "description": "Control fill with a visible border.",
+      "description": "Dark interactive fill with a visible border.",
       "html": "<button class=\"ds-secondary\" type=\"button\">Import</button>",
-      "css": ".ds-secondary{padding:.7rem 1.3rem;border-radius:6px;border:1px solid rgba(255, 237, 213, 0.6);background:rgba(255, 237, 213, 0.1);color:#fff7ed;font:700 .82rem Sora,sans-serif;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}"
+      "css": ".ds-secondary{padding:.7rem 1.3rem;border-radius:6px;border:1px solid rgba(255, 237, 213, 0.6);background:rgba(28, 10, 2, 0.55);color:#fff7ed;font:700 .82rem Sora,sans-serif;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}"
     },
     {
       "name": "Vote Button",
       "kind": "button",
       "refersTo": "button-vote",
-      "description": "A 64x56px desktop/TV target or 48x48px Mobile target on a pane; disabled controls fade.",
+      "description": "A 64x56px desktop/TV target or 48x48px portrait-feed target on a dark well; disabled controls fade.",
       "html": "<button class=\"ds-vote\" type=\"button\" aria-label=\"Add a vote\"><span aria-hidden=\"true\">+</span></button>",
-      "css": ".ds-vote{width:64px;height:56px;padding:0;display:grid;place-items:center;font:600 1.2rem Sora,sans-serif;color:#fff7ed;background:rgba(255, 237, 213, 0.1);border:1px solid rgba(255, 237, 213, 0.6);border-radius:6px;cursor:pointer}@media(orientation:landscape) and (max-width:900px){.ds-vote{width:48px;height:48px}}"
+      "css": ".ds-vote{width:64px;height:56px;padding:0;display:grid;place-items:center;font:600 1.2rem Sora,sans-serif;color:#fff7ed;background:rgba(28, 10, 2, 0.55);border:1px solid rgba(255, 237, 213, 0.6);border-radius:6px;cursor:pointer}html[data-layout=feed] .ds-vote{width:48px;height:48px}"
     },
     {
       "name": "Badge",
       "kind": "badge",
       "refersTo": "badge",
-      "description": "Year, score, and link chips on a well.",
+      "description": "Year, score, duration, genre, and count chips use light control-fill; link and provider actions use dark interactive well.",
       "html": "<span class=\"ds-badge\">1995</span>",
-      "css": ".ds-badge{display:inline-flex;padding:.24rem .6rem;border-radius:6px;border:1px solid rgba(255, 237, 213, 0.6);background:rgba(28, 10, 2, 0.55);color:#fff7ed;font:600 .8rem Sora,sans-serif}"
+      "css": ".ds-badge{display:inline-flex;padding:.24rem .6rem;border-radius:6px;border:1px solid rgba(255, 237, 213, 0.6);background:rgba(255, 237, 213, 0.1);color:#fff7ed;font:600 .8rem Sora,sans-serif;cursor:default}"
     },
     {
       "name": "Movie Card",
       "kind": "card",
       "refersTo": "card-pane",
-      "description": "A poster-first liquid-glass card with title, year, score, and selected state; PC/TV uses 2/3 while Mobile landscape uses 16/7.",
-      "html": "<article class=\"ds-card\"><div class=\"ds-poster\"></div><h3>Heat</h3><p>1995 · 8.3</p></article>",
-      "css": ".ds-card{padding:.8rem;border-radius:12px;border:1px solid rgba(255, 237, 213, 0.22);background:linear-gradient(135deg,rgba(255, 237, 213, 0.12),transparent 40%),linear-gradient(180deg,rgba(28, 10, 2, 0.42),rgba(28, 10, 2, 0.5));backdrop-filter:blur(20px) saturate(160%) brightness(0.7);color:#fff7ed;box-shadow:inset 0 1px 0 rgba(255, 237, 213, 0.18),0 18px 40px rgba(28, 10, 2, 0.45)}.ds-poster{aspect-ratio:2/3}@media(orientation:landscape) and (max-width:900px){.ds-poster{aspect-ratio:16/7}}"
+      "description": "A poster-first liquid-glass card with the complete 2/3 poster, a two-line clamped title, bottom-right score and year badges, and a top-left slot badge that merges with selection. Portrait cards are height-derived within the centered feed.",
+      "html": "<article class=\"ds-card\"><span class=\"ds-slot\">3 SELECTED</span><div class=\"ds-poster\"></div><div class=\"ds-meta\"><h3>Harry Potter and the Philosopher's Stone</h3><div class=\"ds-badges\"><span>TMDB 7.9</span><span>2001</span></div></div></article>",
+      "css": ".ds-card{position:relative;padding:.8rem;border-radius:12px;border:1px solid rgba(255,237,213,.22);background:linear-gradient(135deg,rgba(255,237,213,.12),transparent 40%),linear-gradient(180deg,rgba(28,10,2,.42),rgba(28,10,2,.5));backdrop-filter:blur(20px) saturate(160%) brightness(.7);color:#fff7ed;box-shadow:inset 0 1px 0 rgba(255,237,213,.18),0 18px 40px rgba(28,10,2,.45)}.ds-poster{aspect-ratio:2/3}.ds-slot{position:absolute;top:1.1rem;left:1.1rem;padding:.2rem .5rem;border:1px solid rgba(255,237,213,.6);border-radius:6px;background:#ffc857;color:#241300;font:600 .8rem Sora,sans-serif}.ds-meta{display:grid;grid-template-rows:2.53rem auto;row-gap:.7rem;padding-top:.8rem}.ds-meta h3{display:-webkit-box;height:2.53rem;margin:0;overflow:hidden;font:700 1.1rem/1.15 Sora,sans-serif;-webkit-box-orient:vertical;-webkit-line-clamp:2}.ds-badges{display:flex;justify-content:flex-end;align-self:end;gap:.5rem}.ds-badges span{padding:.24rem .6rem;border:1px solid rgba(255,237,213,.6);border-radius:6px;background:rgba(255,237,213,.1);color:#fff7ed;font:600 .8rem Sora,sans-serif}"
     },
     {
       "name": "Add Dialog",
       "kind": "dialog",
       "description": "A two-level Add movies dialog with exactly Search by title and Advanced imports on the main level, transparent headings and choice labels, and one active route on sublevels.",
       "html": "<div class=\"ds-add-dialog\"><header><h2>Add movies</h2><button aria-label=\"Close\" type=\"button\">x</button></header><main><button>Search by title</button><button>Advanced imports</button></main></div>",
-      "css": ".ds-add-dialog{width:min(40rem,100%);max-height:calc(100vh - 3rem);display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden;border-radius:12px;border:1px solid rgba(255,237,213,.22);background:rgba(28,10,2,.5)}@media(orientation:landscape) and (max-width:900px){.ds-add-dialog main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}}",
+      "css": ".ds-add-dialog{width:min(40rem,100%);max-height:calc(100vh - 3rem);display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden;border-radius:12px;border:1px solid rgba(255,237,213,.22);background:rgba(28,10,2,.5)}html[data-layout=feed] .ds-add-dialog{width:calc(100vw - 1rem)}html[data-layout=feed] .ds-add-dialog main{display:grid;grid-template-columns:1fr}",
       "a11y": {
-        "navigation": "Keyboard and D-pad equivalents reach choices, routes, inputs, results, Back, and Close; Enter activates; Escape closes; Back moves up one level.",
+        "navigation": "Keyboard and D-pad equivalents reach choices, routes, inputs, results, Back, and Close; Up from the first navigational control reaches Close and Down or Left returns, while text inputs retain arrow ownership. Enter activates or closes Close; Escape closes; Back moves up one level or closes from Close.",
         "focus": "Complete four-side 3px gold indicator with a dark separation layer and reserved gutter; Back restores focus to the choice that opened the subflow; x Close restores focus to #add-movies.",
         "remote": "LG WebOS remote arrows 37/38/39/40, Enter 13, and Back 461 share the standardized key flow.",
         "surface": "Headings and choice labels remain transparent; only the outer modal pane uses the opaque fallback for unsupported backdrop filters.",
@@ -305,17 +319,32 @@
       }
     },
     {
+      "name": "Winner Results",
+      "kind": "dialog",
+      "description": "A responsive result surface with one gold winning feature, a complete 2 / 3 poster, vote count and share, and every tallied movie in a ranked summary. The same DOM is side by side on wide screens and stacked in portrait.",
+      "html": "<div class=\"ds-winner\"><header><h2>Tonight's winner</h2><button aria-label=\"Close the results\">x</button></header><div class=\"ds-winner-body\" role=\"region\" tabindex=\"0\"><section class=\"ds-winner-feature\"><p>Winner</p><div class=\"ds-winner-poster\"><img alt=\"Heat poster\" width=\"400\" height=\"600\"></div><h3>Heat</h3><p>1995</p><dl><div><dt>Votes</dt><dd>4 votes</dd></div><div><dt>Share</dt><dd>100%</dd></div></dl></section><section><h3>Ranked results</h3><ol><li>1 <span>Heat</span><span>4 votes</span><span>100%</span></li></ol></section></div></div>",
+      "css": ".ds-winner{width:min(72rem,100%);max-height:calc(100vh - 3rem);display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}.ds-winner-body{display:grid;grid-template-columns:minmax(18rem,.9fr) minmax(0,1.1fr);gap:1.25rem;overflow-y:auto}.ds-winner-feature{display:grid;justify-items:center;padding:1.1rem;border:1px solid #ffc857;border-radius:10px;background:#3b1606;color:#fff7ed}.ds-winner-poster{width:min(100%,14rem);aspect-ratio:2/3;overflow:hidden;border-radius:8px}html[data-layout=feed] .ds-winner{width:calc(100vw - 1rem)}html[data-layout=feed] .ds-winner-body{grid-template-columns:1fr}",
+      "a11y": {
+        "navigation": "Opening focuses Close; Tab reaches the labeled scroll body; Up and Down scroll it; Enter activates Close; Escape, Back, Close, and the backdrop cancel and return focus to #show-winner",
+        "focus": "Close and the result body use the complete four-edge 3px gold indicator with the shared dark separation and reserved gutter",
+        "semantics": "The dialog names Tonight's winner, the scroll body is a labeled region, and ranked rows remain informational without artificial tab stops",
+        "motion": "A 0.28s opacity-only reveal uses the existing ease token; reduced motion has no animation or transform",
+        "decoration": "No emoji, confetti, radial celebration, pictographic artwork, new palette, or new easing family",
+        "states": ["closed", "open"]
+      }
+    },
+    {
       "name": "Board Shell",
       "kind": "layout",
-      "description": "One shared-width sticky status bar owns brand, count, direct budget controls, vote readiness, and winner reveal; the horizontal poster-first carousel and no-wrap three-zone command rail remain below it.",
-      "html": "<section class=\"ds-board-shell\"><header class=\"ds-status\"><h1>Shortlist</h1><span>0 / 9</span><button class=\"ds-readiness\" disabled>4 votes left</button></header><div class=\"ds-carousel\"></div><nav class=\"ds-command-rail\"></nav></section>",
-      "css": ":root{--shell-width:1120px}.ds-board-shell{width:min(var(--shell-width),calc(100% - 3rem));display:grid;gap:1rem}.ds-status,.ds-command-rail{position:sticky;display:grid;grid-template-columns:1fr 2fr 1fr;align-items:center;white-space:nowrap;border-radius:10px;border:1px solid rgba(255,237,213,.22);background:rgba(28,10,2,.5)}"
+      "description": "A slot-derived shared shell owns the PC/TV carousel or the portrait feed. Landscape cards cap at 780px, the shell caps at 2400px, and Details removes one visible slot. Portrait uses one centered feed column no wider than 520px and fixed 48px-control bars.",
+      "html": "<section class=\"ds-board-shell\" data-layout=\"feed\"><header class=\"ds-status\"><button aria-label=\"Clear all\">x</button><button aria-label=\"Set the number of voters\">VOTERS: 4</button><button class=\"ds-readiness\" disabled>4 votes left</button></header><div class=\"ds-feed\"><article class=\"ds-card\"></article></div><nav class=\"ds-command-rail\"><button>Add movies</button><button>Details</button><span>- 0 +</span></nav></section>",
+      "css": ":root{--card-width:498px;--shell-width:2400px}.ds-board-shell{width:min(var(--shell-width),calc(100% - 3rem));height:100vh;display:grid;grid-template-rows:minmax(0,1fr) auto}.ds-status{position:sticky;top:0;display:grid;grid-template-columns:1fr 2fr 1fr;align-items:center}.ds-carousel{height:var(--row-height)}.ds-command-rail{position:relative;display:grid;grid-template-columns:minmax(8rem,1fr) minmax(22rem,2fr) minmax(8rem,1fr);align-items:center;white-space:nowrap}html[data-layout=feed] .ds-board-shell{width:min(520px,calc(100% - 1rem));display:block}.ds-feed{height:100%;overflow-y:auto;scroll-snap-type:y mandatory}.ds-feed>*{scroll-snap-align:center}"
     },
     {
       "name": "Sticky Status Bar",
       "kind": "navigation",
-      "description": "The one sticky status bar owns brand, count, budget control, fixed readiness status, and the reveal action.",
-      "html": "<header class=\"ds-status\"><strong>Shortlist</strong><span>0 / 9</span><button>Vote budget: 4</button><button class=\"ds-readiness\" disabled>4 votes left</button></header>",
+      "description": "The one status bar owns brand and count on PC/TV; in portrait it rearranges the same controls as Clear all, VOTERS, and readiness or reveal.",
+      "html": "<header class=\"ds-status\"><strong>Shortlist</strong><span>0 / 9</span><button aria-label=\"Set the number of voters\">VOTERS: 4</button><button class=\"ds-readiness\" disabled>4 votes left</button></header>",
       "css": ".ds-status{position:sticky;top:0;display:grid;grid-template-columns:1fr 2fr 1fr;align-items:center;min-height:4rem;padding:.7rem 1rem;border-radius:10px;border:1px solid rgba(255,237,213,.22);background:rgba(28,10,2,.5)}"
     },
     {
@@ -333,9 +362,9 @@
     {
       "name": "Selected Action Rail",
       "kind": "navigation",
-      "description": "Three equal-height outer zones with selected-movie actions in the center and destructive red endpoints; icons and English labels compact to icons on Mobile landscape.",
-      "html": "<nav class=\"ds-command-rail\"><button aria-label=\"Add movies\">Add movies</button><button aria-label=\"Details\">Details</button><button aria-label=\"Remove a vote\">-</button><span>0</span><button aria-label=\"Add a vote\">+</button><button aria-label=\"Remove selected movie\">Remove</button></nav>",
-      "css": ".ds-command-rail{display:grid;grid-template-columns:minmax(8rem,1fr) minmax(22rem,2fr) minmax(8rem,1fr);gap:.7rem;white-space:nowrap}@media(orientation:landscape) and (max-width:900px){.ds-command-rail__label{display:none}}"
+      "description": "PC and TV use three equal-height outer zones. Portrait uses a fixed bottom bar with Add movies, Details, and the vote stepper; Clear all moves to the top bar and Remove from board lives only on the card back.",
+      "html": "<nav class=\"ds-command-rail\"><button aria-label=\"Add movies\">Add movies</button><button aria-label=\"Details\">Details</button><button aria-label=\"Remove a vote\">-</button><span>0</span><button aria-label=\"Add a vote\">+</button></nav>",
+      "css": ".ds-command-rail{display:grid;grid-template-columns:minmax(8rem,1fr) minmax(22rem,2fr) minmax(8rem,1fr);gap:.7rem;white-space:nowrap}html[data-layout=feed] .ds-command-rail{position:fixed;inset:auto auto .35rem 50%;width:min(520px,calc(100% - 1rem));grid-template-columns:auto 1fr;transform:translateX(-50%)}"
     },
     {
       "name": "Title Search",
@@ -354,24 +383,35 @@
     {
       "name": "Responsive Modal",
       "kind": "dialog",
-      "description": "A centered 40rem PC, 45rem ultrawide, or near-viewport Mobile landscape modal with a fixed header and internally scrolling body.",
+      "description": "A centered 40rem PC, 45rem ultrawide, or near-viewport portrait modal with a fixed header and internally scrolling body.",
       "html": "<div class=\"modal__dialog\"><header class=\"modal__header\"><h2>Title</h2><button class=\"modal__x\">Close</button></header><div class=\"modal__body\">Content</div></div>",
-      "css": ".modal__dialog{width:min(40rem,100%);max-height:calc(100vh - 3rem);display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}@media(min-width:1800px){.modal__dialog{width:min(45rem,100%)}}@media(orientation:landscape) and (max-width:900px){.modal__dialog{width:calc(100vw - 1.5rem);max-height:calc(100vh - 1.5rem)}}",
+      "css": ".modal__dialog{width:min(40rem,100%);max-height:calc(100vh - 3rem);display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}@media(min-width:1800px){.modal__dialog{width:min(45rem,100%)}}html[data-layout=feed] .modal__dialog{width:calc(100vw - 1rem);max-height:calc(100vh - 1rem)}",
       "a11y": {
-        "navigation": "Close remains visible; Tab is trapped; Escape closes; body scroll is the only scroll region",
+        "navigation": "Close remains visible; Up from the first navigational level reaches Close and Down or Left returns; Enter or Back on Close closes; Tab is trapped; Escape closes; body scroll is the only scroll region",
         "states": ["closed", "open"]
       }
     },
     {
       "name": "Details Side Panel",
       "kind": "dialog",
-      "description": "A text-first 34%-width selector-independent right-side Details panel with separate carousel and panel columns, a fixed head, identity, geometric x Close control, and exactly two tabs plus one internally scrolling active tab body.",
-      "html": "<aside class=\"details-panel\"><div class=\"details-panel__head\"><span>Details</span><button class=\"details-panel__close\" aria-label=\"Close\">x</button></div><div class=\"details-panel__identity\"><h2>Heat</h2></div><div class=\"details-panel__tabs\"><button aria-selected=\"true\">Watch</button><button>About</button></div><div class=\"details-panel__tab-panel\">Watch content</div></aside>",
-      "css": ".details-panel{width:34%;height:100%;align-self:stretch;padding:1rem;display:grid;grid-template-rows:auto auto auto minmax(0,1fr);overflow:hidden;border-radius:10px;border:1px solid rgba(255,237,213,.22);background:rgba(28,10,2,.5)}.details-panel__head{grid-row:1;display:flex;justify-content:space-between;align-items:center}.details-panel__close{min-width:3.2rem;min-height:3.2rem}.details-panel__tab-panel{grid-row:4;overflow-y:auto;overscroll-behavior:contain}",
+      "description": "One selector-independent Details panel: a right-side card slot on PC/TV or the selected card's exact rectangle in portrait. The fixed Watch/About header, two-line title, bounded body, source action, and red feed-only Remove action remain one DOM identity.",
+      "html": "<aside class=\"details-panel\" aria-labelledby=\"details-full-title\"><span id=\"details-full-title\" class=\"sr-only\">Full title</span><div class=\"details-panel__head\"><div class=\"details-panel__tabs\" role=\"tablist\"><button role=\"tab\" aria-selected=\"true\">Watch</button><button role=\"tab\">About</button></div><button class=\"details-panel__close\" aria-label=\"Close details\">x</button></div><h2 class=\"details-panel__title\">Full title</h2><div class=\"details-panel__tab-panel\">Watch content</div><a class=\"details-panel__source\">Open on TMDB</a><div class=\"details-panel__remove\" hidden><button>Remove from board</button></div></aside>",
+      "css": ".details-panel{width:var(--card-width);height:var(--row-height);min-width:0;align-self:center;padding:1rem;display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto auto;overflow:hidden;border-radius:var(--radius-card);border:1px solid var(--control-border);background:var(--pane-glass)}.details-panel__head{grid-row:1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.7rem}.details-panel__title{grid-row:2;height:2lh;display:-webkit-box;overflow:hidden;text-overflow:ellipsis;-webkit-line-clamp:2;-webkit-box-orient:vertical}.details-panel__tab-panel{grid-row:4;min-height:0;overflow-y:auto;overscroll-behavior:contain}html[data-layout=feed] .details-panel--card-back{position:fixed;backface-visibility:hidden;animation:card-back-flip .28s ease both}",
       "a11y": {
-        "status": "aria-live polite in the active Watch body",
-        "navigation": "Left/Right changes Watch/About tabs; Down enters the active body; Escape/Back leaves the selector before closing; the complete four-side accent indicator remains visible",
-        "states": ["watch", "about", "loading", "error"]
+        "status": "The hidden full-title node names the panel; Watch uses a visually hidden polite status without making it the only visible state",
+        "navigation": "Details tabs are linear: Left on Watch stays; Right on Watch selects About; Left on About selects Watch; Right on About reaches Close. Up from either tab also reaches Close; Down or Left returns to the active tab; Enter or Back on Close closes. Down enters the body; Escape/Back ascends before closing; the complete four-side accent indicator remains visible",
+        "states": ["watch", "about", "loading", "empty", "error", "keyless"]
+      }
+    },
+    {
+      "name": "Details Focus Navigation",
+      "kind": "navigation",
+      "description": "Page reading for Watch and About that advances 75 percent of the body before focusing an off-screen next control.",
+      "html": "<button id=\"details-tab-watch\">Watch</button><section class=\"details-panel__tab-panel\" tabindex=\"0\"><p>Long text</p><a href=\"#trailer\">Watch trailer</a></section><a class=\"details-panel__source\">Open source</a>",
+      "css": ".details-panel__tab-panel{overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}.details-panel__tab-panel :is(button,a[href]){scroll-margin-block:.5rem}",
+      "a11y": {
+        "navigation": "Down enters the body. Up/Down focuses only a fully visible next control; otherwise the body pages 75 percent. At the top Up returns to the tab, and at the bottom Down reaches the source after all content. Left/Right and Back/Escape return to the tab. If focus falls to the body, the next arrow or Enter SHALL only restore the highest-priority surviving surface target without activation.",
+        "states": ["tab", "close", "body", "control", "source"]
       }
     },
     {
@@ -388,12 +428,12 @@
     {
       "name": "Country and Provider Chips",
       "kind": "navigation",
-      "description": "A pane-safe country control and bounded text-only Streaming/Rent provider chips.",
-      "html": "<section class=\"watch-availability\"><button class=\"watch-availability__country-control\">CO</button><div role=\"listbox\" hidden></div><h3>Streaming</h3><a class=\"provider-chip\">Netflix</a><h3>Rent</h3><a class=\"provider-chip\">Apple TV</a></section>",
-      "css": ".watch-availability__country-control,.provider-chip{min-height:2.5rem;border-radius:6px;border:1px solid rgba(255,237,213,.6);background:rgba(28,10,2,.55);color:#fff7ed}",
+      "description": "A full-row country control opens a Watch-body custom listbox containing every supported region. The visible height is bounded by native vertical scrolling; a fixed heading, clipped country name, fixed ISO/chevron, separated Streaming/Rent states, and optional TMDB/JustWatch plate preserve the surrounding recipe.",
+      "html": "<section class=\"watch-availability\"><button class=\"watch-availability__country-control\" aria-label=\"Country: Colombia (CO)\"><span class=\"watch-availability__country-name\">Colombia</span><span class=\"watch-availability__country-code\"> (CO)</span><svg class=\"watch-availability__country-chevron\" aria-hidden=\"true\"></svg></button><div class=\"watch-availability__selector\"><h3 id=\"country-selector-heading\">Choose country</h3><ul class=\"watch-availability__list\" role=\"listbox\" aria-labelledby=\"country-selector-heading\"><li role=\"option\" aria-selected=\"true\" tabindex=\"0\">Colombia (CO)</li><li role=\"option\" aria-selected=\"false\" tabindex=\"-1\">Zambia (ZM)</li></ul></div><p id=\"watch-status\" class=\"sr-only\" role=\"status\">Watch availability updated.</p><section><h3>Streaming</h3><a class=\"provider-chip\">Netflix</a></section><div class=\"watch-availability__separator\" aria-hidden=\"true\"></div><section><h3>Rent</h3><p>None listed in this country.</p></section><p class=\"watch-availability__attribution\"><span><img src=\"attribution/tmdb.svg\" alt=\"\" />TMDB</span> and <span><img src=\"attribution/justwatch.svg\" alt=\"\" />JustWatch</span></p></section>",
+      "css": ".watch-availability__country-control{width:100%;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto auto;white-space:nowrap}.watch-availability__country-name{overflow:hidden;text-overflow:ellipsis}.watch-availability__selector{position:absolute;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden;background:var(--pane-fallback)}.watch-availability__list{min-height:0;overflow-y:auto;overscroll-behavior:contain;scroll-padding:6px}.provider-chip{min-height:2.5rem;border-radius:var(--radius-control);border:1px solid var(--control-border);background:var(--well);color:var(--text)}.watch-availability__attribution{padding:.65rem .75rem;border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--control-fill)}.watch-availability__brand img{height:1em;width:auto}",
       "a11y": {
-        "status": "aria-live polite",
-        "navigation": "Up/Down changes country focus; Enter applies; Escape/Back cancels; provider chips keep visible focus",
+        "status": "The visually hidden polite status announces loading, success, one failure message, or keyless state; visible category states remain separate",
+        "navigation": "The custom listbox renders every normalized supported region once, up to the central DOM limit, and uses native vertical scrolling. Up/Down wraps, Enter applies, Escape/Back cancels, letters search by prefix, and Left/Right are inert. The selected option starts centered and movement keeps the complete focus ring visible. A native select is not allowed. Provider chips follow page reading and retain visible focus. The attribution marks are decorative and non-focusable.",
         "states": ["loading", "ready", "empty", "error", "keyless", "region-error"]
       }
     },
@@ -407,12 +447,12 @@
   ],
   "narrative": {
     "northStar": "Glass Over Orange Dusk",
-    "overview": "A footerless movie-night shortlist rendered as liquid-glass panes over an orange vertical gradient that darkens toward the bottom. The board uses one sticky status bar with direct budget controls and automatic readiness, larger text-first controls, a full two-tab Details side panel, geometric x Close controls, bounded panel scroll, and a Source action. All application-authored copy is English plain-language copy and no-emoji by design.",
+    "overview": "A footerless movie-night shortlist rendered as liquid-glass panes over an orange vertical gradient that darkens toward the bottom. PC and TV use one status bar, a height-derived carousel, and a right-side two-tab Details panel. Portrait uses the same controls in two fixed bars around a snapping feed; tapping the centered card flips to the reused Details panel, while short landscape shows an upright instruction. All application-authored copy is English plain-language copy and no-emoji by design.",
     "keyCharacteristics": [
       "Orange vertical gradient ground that never carries text.",
       "Liquid-glass panes: tint, 20px blur with saturation, light border on four sides, specular lip, neutral shadow.",
       "One gold accent with dark ink; cream text.",
-      "Symmetric borders, one squircle-inspired radius progression with a rounded fallback, equal-width carousel cards and three-zone rail.",
+      "Symmetric borders, one squircle-inspired radius progression with a rounded fallback, equal-width landscape carousel cards, and a centered portrait feed with complete 2/3 posters.",
       "A footerless board shell with source, author, and copyright attribution represented in head metadata or structured data.",
       "Complete four-side focus indicators remain visible inside every scroll and overflow surface.",
       "One sticky status bar owns board count, direct budget controls, vote readiness, and reveal; feedback is transient toasts.",
@@ -435,7 +475,7 @@
       },
       {
         "name": "The One Light Rule",
-        "body": "Gold appears only where a decision is live: an active vote, the winner, focus, the CTA, the reveal, and the missing-votes pill.",
+        "body": "Gold appears only where a decision is live: an active vote, the winner, focus, the CTA, the reveal, readiness, and the selected card's merged slot badge. No other gold selection marker is painted on a card.",
         "section": "colors"
       },
       {

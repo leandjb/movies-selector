@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { WatchRegionService, watchRegionsUrl } from "../../src/lib/watch-region";
@@ -47,6 +47,46 @@ describe("watch network allowlist", () => {
 });
 
 describe("watch static deployment guards", () => {
+  it("Attribution assets exist locally and record official source URLs", () => {
+    // Arrange
+    const directory = join(process.cwd(), "public/attribution");
+    const files = ["tmdb.svg", "justwatch.svg", "SOURCES.md"];
+
+    // Act
+    const present = files.map((file) => existsSync(join(directory, file)));
+    const sources = existsSync(join(directory, "SOURCES.md"))
+      ? readFileSync(join(directory, "SOURCES.md"), "utf8")
+      : "";
+
+    // Assert
+    expect(present).toEqual([true, true, true]);
+    expect(sources).toContain("https://www.themoviedb.org/about/logos-attribution");
+    expect(sources).toContain("https://www.justwatch.com/");
+  });
+
+  it("Provider logo paths are never rendered as provider images", () => {
+    // Arrange
+    const controller = readFileSync(join(process.cwd(), "src/scripts/watch-panel-controller.ts"), "utf8");
+    const component = readFileSync(join(process.cwd(), "src/components/WatchAvailability.astro"), "utf8");
+    const provider = readFileSync(join(process.cwd(), "src/lib/watch-provider.ts"), "utf8");
+
+    // Act
+    const contract = {
+      controllerUsesLogoPath: controller.includes("logo_path"),
+      controllerCreatesImage: controller.includes('createElement("img")'),
+      componentHasProviderImage: /provider-chip[\s\S]{0,400}<img/u.test(component),
+      providerResultKeepsLogo: provider.includes("logoPath"),
+    };
+
+    // Assert
+    expect(contract).toEqual({
+      controllerUsesLogoPath: false,
+      controllerCreatesImage: false,
+      componentHasProviderImage: false,
+      providerResultKeepsLogo: false,
+    });
+  });
+
   it("Only the Watch panel controller owns country-control click handling", () => {
     // Arrange
     const board = readFileSync(join(process.cwd(), "src/scripts/board-page.ts"), "utf8");
@@ -77,7 +117,9 @@ describe("watch static deployment guards", () => {
       tabs: detailsPanel.includes("details-tab-watch") &&
         detailsPanel.includes("details-tab-about") &&
         !detailsPanel.includes("details-tab-links"),
-      disclosure: watch.includes("Provider data and links are provided by TMDB"),
+      disclosure: watch.includes("Data from ") &&
+        watch.includes("TMDB") &&
+        watch.includes("JustWatch"),
       persistence: storage.includes('watchRegion: "watchRegion.v1"'),
     };
 
@@ -85,20 +127,43 @@ describe("watch static deployment guards", () => {
     expect(found).toEqual({ panel: true, tabs: true, disclosure: true, persistence: true });
   });
 
-  it("Country DOM contract: uses Name (ISO), with Colombia fallback and no ISO-only initial label", () => {
+  it("Country control exposes a full accessible name without a separate visible label", () => {
     // Arrange
     const watch = readFileSync(join(process.cwd(), "src/components/WatchAvailability.astro"), "utf8");
-    const controller = readFileSync(join(process.cwd(), "src/scripts/country-selector-controller.ts"), "utf8");
+    const selector = readFileSync(join(process.cwd(), "src/scripts/country-selector-controller.ts"), "utf8");
+    const controller = readFileSync(join(process.cwd(), "src/scripts/watch-panel-controller.ts"), "utf8");
 
     // Act
-    const fallback = watch.includes("Colombia (CO)") && watch.includes('aria-label="Colombia (CO)"');
-    const options = controller.includes('${region.name} (${region.code})');
+    const fallback = watch.includes("Colombia (CO)") &&
+      watch.includes('aria-label="Country: Colombia (CO)"');
+    const visibleLabel = /class="watch-availability__label"/u.test(watch);
+    const nameSlot = watch.includes("watch-availability__country-name");
+    const codeSlot = watch.includes("watch-availability__country-code");
+    const chevron = watch.includes("watch-availability__country-chevron");
+    const accessibleName = controller.includes('`Country: ${label}`');
+    const options = selector.includes('${region.name} (${region.code})');
     const isoOnlyInitialLabel = /<button[^>]*id="country-control"[^>]*>CO<\/button>/u.test(watch);
 
     // Assert
-    expect(fallback).toBe(true);
-    expect(options).toBe(true);
-    expect(isoOnlyInitialLabel).toBe(false);
+    expect({
+      fallback,
+      visibleLabel,
+      nameSlot,
+      codeSlot,
+      chevron,
+      accessibleName,
+      options,
+      isoOnlyInitialLabel,
+    }).toEqual({
+      fallback: true,
+      visibleLabel: false,
+      nameSlot: true,
+      codeSlot: true,
+      chevron: true,
+      accessibleName: true,
+      options: true,
+      isoOnlyInitialLabel: false,
+    });
   });
 
   it("Provider network policy: title snapshots, stale invalidation, and bounded cache are documented", () => {

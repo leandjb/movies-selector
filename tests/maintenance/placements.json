@@ -2,5 +2,10 @@
   {
     "scenario": "Locale variants are duplicates of the same movie",
     "minimumLevel": "unit"
+  },
+  {
+    "scenario": "Legacy engine is really Chromium 79",
+    "minimumLevel": "e2e",
+    "classification": "regression"
   }
 ]

@@ -1,12 +1,11 @@
 [
-  "update-reference-contracts",
-  "polish-tv-board-shell",
-  "coordinate-network-requests",
-  "complete-details-sidepanel",
-  "stabilize-title-search",
-  "seed-prequel-trilogy",
-  "update-interface-reference-contracts",
-  "polish-minimal-board-shell",
-  "simplify-add-dialog-controls",
-  "refine-details-panel-surface"
+  "update-agent-guide-and-toolchain",
+  "polish-board-controls",
+  "stabilize-board-geometry",
+  "redesign-movie-card",
+  "refine-details-panel",
+  "harden-dpad-focus",
+  "fix-country-selector-full-list",
+  "add-portrait-mobile-feed",
+  "redesign-winner-reveal"
 ]

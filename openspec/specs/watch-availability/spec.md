@@ -92,7 +92,7 @@ Loading, supported-country, no-provider, request-error, keyless-build, and retry
 - **THEN** the panel shows Retry and keeps the selected country
 
 ### Requirement: Country and provider controls are D-pad operable
-The country selector SHALL support Up/Down, Enter, Escape/Back, and keyboard letter search where supported. Provider chips SHALL be reachable in visual order with visible focus.
+The country selector SHALL support Up/Down, Enter, Escape/Back, and keyboard letter search where supported. Provider chips SHALL be reachable in visual order with visible focus through Up and Down page reading. Left and Right from a provider chip SHALL return to the active tab.
 
 #### Scenario: Select a country with D-pad
 - **WHEN** the country list is open and the visitor moves Down then Enter
@@ -103,11 +103,12 @@ The country selector SHALL support Up/Down, Enter, Escape/Back, and keyboard let
 - **THEN** the selector closes and the previously selected country remains unchanged
 
 #### Scenario: Navigate provider chips
-- **WHEN** provider chips are available
-- **THEN** Left/Right follows their visual row and Enter opens the bounded provider destination or details action
+- **WHEN** provider chips are available and the visitor presses Down from the country control
+- **THEN** focus follows the chips in visual order and Enter opens the bounded provider destination
+- **AND** Left or Right from a chip returns focus to the active tab
 
 ### Requirement: Country control shows name and ISO code
-The country control SHALL display the selected country's English name and uppercase ISO 3166-1 code together. The initial known fallback SHALL be `Colombia (CO)`, including when region loading fails.
+The country control SHALL display the selected country's English name and uppercase ISO 3166-1 code together without a separate visible label. It SHALL span the full width of its row at a constant size, SHALL truncate only the name with an ellipsis, and SHALL always show the ISO code and a decorative chevron. Its accessible name SHALL be `Country: <name> (<ISO>)`. The initial known fallback SHALL be `Colombia (CO)`, including when region loading fails.
 
 #### Scenario: Spain is selected
 - **WHEN** the visitor selects Spain
@@ -123,6 +124,11 @@ The country control SHALL display the selected country's English name and upperc
 - **WHEN** supported-region loading fails without a valid saved country
 - **THEN** the control displays `Colombia (CO)`
 - **AND** the region error and Retry state remain visible
+
+#### Scenario: Long names keep the control size
+- **WHEN** the selection changes from `Cuba (CU)` to `Democratic Republic of the Congo (Kinshasa) (CD)`
+- **THEN** the control rectangle is unchanged, stays on one line, and still shows `(CD)` and the chevron
+- **AND** its accessible name is `Country: Democratic Republic of the Congo (Kinshasa) (CD)`
 
 ### Requirement: Country selection closes deterministically
 The country popover SHALL have one persistent controller and SHALL close immediately after pointer, touch, keyboard, or D-pad confirmation. Selecting a country MUST NOT remount duplicate listeners or reopen the popover as a side effect of provider loading.
@@ -161,22 +167,22 @@ After confirmation, the application SHALL persist the ISO code, clear old provid
 - **AND** stale title/country work is canceled or invalidated
 
 ### Requirement: Each provider category distinguishes empty data
-Streaming and Rent SHALL render independent empty messages after a successful response that lacks entries for that category. An empty category SHALL retain the selected country in its message and SHALL NOT display Retry.
+Streaming and Rent SHALL render independent empty messages after a successful response that lacks entries for that category. Each empty category SHALL read `None listed in this country.` and SHALL NOT display Retry. Both categories SHALL remain rendered when both are empty, and the selected country SHALL remain visible in the country control.
 
 #### Scenario: Streaming is empty but Rent is populated
 - **WHEN** Spain returns no streaming entries and one or more Rent entries
-- **THEN** Streaming shows `No streaming services are listed for Spain (ES).`
+- **THEN** Streaming shows `None listed in this country.`
 - **AND** Rent renders its provider chips without a failure state
 
 #### Scenario: Rent is empty but Streaming is populated
 - **WHEN** Russia returns no rent entries and one or more Streaming entries
-- **THEN** Rent shows `No rental services are listed for Russia (RU).`
+- **THEN** Rent shows `None listed in this country.`
 - **AND** Streaming renders its provider chips
 
 #### Scenario: Both categories are empty
 - **WHEN** the selected country has neither Streaming nor Rent entries
-- **THEN** both category-specific empty messages render
-- **AND** the selected country remains visible
+- **THEN** both category headings render, each with `None listed in this country.`
+- **AND** the selected country remains visible in the country control
 
 ### Requirement: Provider failure is not an empty result
 A failed provider request SHALL show a country-specific error and Retry action, clear stale providers, and preserve the selected country. Retry SHALL use the same current title and country.
@@ -201,3 +207,38 @@ Automated acceptance coverage SHALL verify Spain and Russia for a movie and a se
 #### Scenario: Series is checked in both countries
 - **WHEN** acceptance tests load a series and select Spain, then Russia
 - **THEN** the same observable guarantees hold for the series provider endpoint
+
+### Requirement: Watch never repeats visible status text
+The Watch body SHALL NOT display the same sentence more than once. The live status region SHALL be visually hidden, SHALL announce loading, empty, error, and success states to assistive technology, and SHALL NOT be the only place where a visible state appears. A request error SHALL replace both categories with one visible message and Retry.
+
+#### Scenario: United Arab Emirates has no providers
+- **WHEN** Watch renders a successful empty response for United Arab Emirates (AE)
+- **THEN** no visible sentence appears twice and the country name is visible only in the country control
+- **AND** the hidden status region contains the empty-state announcement
+
+#### Scenario: United Kingdom has streaming only
+- **WHEN** Watch renders Disney Plus for Streaming and no Rent entries for United Kingdom (GB)
+- **THEN** Rent shows `None listed in this country.` once and no other visible text repeats it
+
+#### Scenario: Provider request fails
+- **WHEN** the provider request fails
+- **THEN** one visible failure message and Retry replace both categories
+
+### Requirement: Country list renders every supported region
+The open country popover SHALL render every normalized TMDB-supported region, up to the 250-entry limit, as options in one natively scrollable listbox. It SHALL NOT render only a window of regions around the selection. Regions outside the TMDB-supported list SHALL NOT be offered.
+
+#### Scenario: First and last regions are reachable by pointer
+- **WHEN** the popover opens with Colombia selected and the 139-region list
+- **THEN** options for `Argentina (AR)`, `Zambia (ZM)`, and `Zimbabwe (ZW)` exist in the listbox
+- **AND** scrolling to the top and the bottom exposes them for click and touch selection
+
+#### Scenario: Pointer selects Zambia
+- **WHEN** the visitor scrolls to Zambia and clicks or taps it
+- **THEN** Zambia is applied and persisted, the popover closes, and focus returns to the country control
+
+### Requirement: Left and Right are inert in the country popover
+While the country popover is open, Left and Right SHALL be consumed without effect: focus, the active option, the selected country, and the Details panel state SHALL remain unchanged.
+
+#### Scenario: Visitor presses Left and Right
+- **WHEN** the popover is open on Colombia and the visitor presses Left, then Right
+- **THEN** the active option stays Colombia, focus stays on that option, the popover stays open, and Details stays open

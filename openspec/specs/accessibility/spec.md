@@ -82,12 +82,16 @@ Remove and Clear all SHALL communicate destructive meaning through text, accessi
 - **WHEN** Remove or Clear all is focused over glass and the SVG ground pattern
 - **THEN** text, border, and focus outline meet AA contrast thresholds
 
-### Requirement: Portrait mode provides an actionable landscape instruction
-At unsupported portrait sizes, the application SHALL provide a legible instruction to rotate the device and SHALL NOT expose clipped or partially reachable board actions behind it.
+### Requirement: Short landscape viewports provide an actionable upright instruction
+Landscape viewports at most 500px tall SHALL show a legible instruction reading "Turn your phone upright to use the board." with a geometric upright-device shape and no emoji. Board actions SHALL be withheld until a supported orientation returns, and votes, selection, and an open card back SHALL be preserved.
 
-#### Scenario: Portrait viewport is detected
-- **WHEN** a portrait PC-style or phone viewport falls below the landscape support threshold
-- **THEN** the page shows a rotate-to-landscape state and all primary board interactions are withheld until a supported landscape state is available
+#### Scenario: Phone is turned sideways
+- **WHEN** an 844x390 viewport renders the page
+- **THEN** the upright instruction is visible and no board action is reachable by pointer, touch, keyboard, or D-pad
+
+#### Scenario: Phone returns upright
+- **WHEN** the same session returns to 390x844 after showing the instruction
+- **THEN** the feed shows the same selection, votes, and card face as before rotation
 
 ### Requirement: Details panel has a complete focus lifecycle
 Opening the side panel SHALL move focus to its first meaningful tab or control, closing it SHALL return focus to the selected card or originating Details control, and selecting a different card while the panel is closed SHALL not leave stale focus.
@@ -101,7 +105,7 @@ Opening the side panel SHALL move focus to its first meaningful tab or control, 
 - **THEN** the panel closes and focus returns to a still-visible board target
 
 ### Requirement: Country selector is keyboard and D-pad operable
-The country selector SHALL use a visible listbox or native select equivalent with deterministic Up/Down selection, Enter apply, Escape/Back cancel, and optional letter-based search on PC.
+The country selector SHALL use a visible custom listbox, not a native select, with deterministic Up/Down selection that wraps at both ends, Enter apply, Escape/Back cancel, and letter-based search on physical keyboards.
 
 #### Scenario: Country list navigation
 - **WHEN** the selector is open and Down is activated
@@ -110,6 +114,15 @@ The country selector SHALL use a visible listbox or native select equivalent wit
 #### Scenario: Country selection cancel
 - **WHEN** the selector is closed without Enter
 - **THEN** the previous region and provider results remain unchanged
+
+#### Scenario: D-pad reaches the ends of the list
+- **WHEN** Colombia is active and the visitor presses Up repeatedly
+- **THEN** focus reaches Albania, then wraps to Zimbabwe and continues to Zambia
+- **AND** Enter applies Zambia
+
+#### Scenario: Letter search reaches Argentina
+- **WHEN** a physical keyboard user types `a` then `r`
+- **THEN** focus moves to Argentina
 
 ### Requirement: Provider chips expose text and focus
 Streaming and rent providers SHALL be text-labeled focusable controls or informative list items with visible focus where actionable. Provider meaning SHALL not depend on a logo, background image, color, or hover tooltip.
@@ -456,18 +469,20 @@ Back or Escape from a body control or the body SHALL return focus to the active 
 - **THEN** only the popover closes
 - **AND** focus returns to the country control
 
-### Requirement: Actionable body controls have spatial navigation
-Up and Down in Watch or Links SHALL move through actionable controls while keeping the focused control visible. Enter SHALL activate the focused link or control, and Left, Right, or Back SHALL return to the active tab.
+### Requirement: Details bodies use page reading
+In the Watch and About bodies, Down SHALL focus the next actionable control only when that control is already fully visible inside the body. Otherwise Down SHALL advance the body by about 75% of its visible height. Up SHALL behave symmetrically and SHALL return focus to the active tab at the top. Enter SHALL activate the focused control. Left, Right, and Back SHALL return to the active tab.
 
-#### Scenario: Watch controls are traversed
-- **WHEN** focus enters the Watch body and the visitor presses Down repeatedly
-- **THEN** focus follows country, Retry when present, Streaming providers, and Rent providers in order
-- **AND** each active control scrolls into view
+#### Scenario: Long About text is read before the trailer
+- **WHEN** About shows a thirty-paragraph overview and a trailer, and the visitor presses Down repeatedly from the tab
+- **THEN** every part of the overview becomes visible before focus reaches the trailer
 
-#### Scenario: Links controls are traversed
-- **WHEN** focus enters the Links body and the visitor presses Down repeatedly
-- **THEN** focus follows Trailer, TMDB, and IMDb links in their rendered order
-- **AND** Enter activates the focused link
+#### Scenario: Watch attribution is always shown
+- **WHEN** Watch has twelve Streaming and twelve Rent chips at 1280x720 and the visitor presses Down from the last chip
+- **THEN** the attribution plate is fully visible and unobscured before focus reaches the source action
+
+#### Scenario: Reading upward returns to the tab
+- **WHEN** the visitor presses Up repeatedly from the source action
+- **THEN** the body moves upward through the same content and focus returns to the active tab at the top
 
 ### Requirement: Internal navigation consumes its own close event
 When Details resolves a Back or Escape event internally, the event SHALL be consumed so no document-level listener closes the panel during the same action.
@@ -477,19 +492,64 @@ When Details resolves a Back or Escape event internally, the event SHALL be cons
 - **THEN** the panel remains open
 - **AND** no global close handler runs for that event
 
+### Requirement: Close controls are reachable by D-pad on every surface
+Details, Add movies, Erase everything, and Show winner SHALL let a D-pad visitor reach their Close control. Up from the surface's first navigation level SHALL move focus to Close, and in Details Right from the About tab SHALL also reach it. Down or Left from Close SHALL return to the first level. Enter or Back on Close SHALL close the surface and return focus to its origin.
+
+#### Scenario: Details Close is reached from a tab
+- **WHEN** focus is on the Watch or About tab and the visitor presses Up
+- **THEN** focus moves to the Details Close control with a complete focus indicator
+
+#### Scenario: Details Close is reached laterally
+- **WHEN** focus is on the About tab and the visitor presses Right
+- **THEN** focus moves to the Details Close control
+
+#### Scenario: Add movies Close is reached
+- **WHEN** focus is on the first control of the current Add screen and the visitor presses Up
+- **THEN** focus moves to the dialog Close control, and Down returns to that first control
+
+#### Scenario: Erase everything Close is reached
+- **WHEN** focus is on Cancel or Erase and the visitor presses Up
+- **THEN** focus moves to the dialog Close control
+
+#### Scenario: Close is activated
+- **WHEN** a D-pad visitor presses Enter on any Close control
+- **THEN** the surface closes and focus returns to the control or card that opened it
+
+### Requirement: Focused elements are never obscured
+A focused element SHALL NOT be covered, fully or partly, by the top status bar, the bottom rail, a panel, or a dialog. When focus moves to an element that is partly hidden, the owning scroll container SHALL bring it fully into view first.
+
+#### Scenario: Focus sweep finds no obscured element
+- **WHEN** browser automation moves focus through the board, Details Watch and About, Add movies, Erase everything, and Show winner with D-pad keys at every geometry matrix viewport
+- **THEN** at every step `elementFromPoint` at the focused element's center and four inset corners returns that element or a descendant
+
+### Requirement: Lost focus recovers on the next key
+When focus rests on the document body, the next arrow key or Enter SHALL only place focus, without activating anything. Focus SHALL move to the active tab when Details is open, the first control of the current screen when Add movies is open, Close when Show winner is open, Cancel when Erase everything is open, and otherwise the selected card, or Add movies on an empty board.
+
+#### Scenario: Focused element is removed inside Details
+- **WHEN** the focused Details control is removed from the document and the visitor presses Down
+- **THEN** focus moves to the active Details tab and no action runs
+
+#### Scenario: Focus is lost inside Erase everything
+- **WHEN** focus falls to the body while Erase everything is open and the visitor presses Enter
+- **THEN** focus moves to Cancel and the board is not erased
+
+#### Scenario: Focus is lost on the board
+- **WHEN** focus falls to the body with no surface open and the visitor presses Right
+- **THEN** focus moves to the selected card, or to Add movies when the board is empty, and votes and selection are unchanged
+
 ### Requirement: Two-tab Details navigation is spatially explicit
-Left and Right SHALL move only between Watch and About. Down SHALL enter the active body, Up or lateral navigation SHALL return to the active tab as declared, and Enter SHALL activate actionable controls.
+Left and Right SHALL move between Watch and About without wraparound, and Right from About SHALL move to the Details Close control. Down SHALL enter the active body, Up from a tab SHALL move to Close, lateral navigation from a body SHALL return to the active tab as declared, and Enter SHALL activate actionable controls.
 
 #### Scenario: Tabs are traversed
 - **WHEN** a keyboard or D-pad visitor uses Left or Right on a Details tab
-- **THEN** focus moves between Watch and About only
+- **THEN** focus moves from Watch to About, from About to Close, or from About back to Watch, and Left on Watch keeps focus on Watch
 
 #### Scenario: Source action is independent
 - **WHEN** a visitor reaches and activates the fixed source action
 - **THEN** the external URL opens and the active tab remains unchanged
 
 ### Requirement: Country popover does not retain hidden focus or reflow
-Opening the country list SHALL create a bounded overlay above the Watch body. Cancel and apply SHALL close it, return focus to the country control, and prevent provider loading from changing the panel height.
+Opening the country list SHALL create an overlay that fills the Watch body below the fixed Details header, with a `Choose country` heading and the current country centered. The active option SHALL always be fully visible with a complete focus indicator. Cancel and apply SHALL close it, return focus to the country control, and prevent provider loading from changing the panel height.
 
 #### Scenario: Country selection is applied
 - **WHEN** a country is confirmed by pointer, touch, keyboard, or D-pad
@@ -498,6 +558,14 @@ Opening the country list SHALL create a bounded overlay above the Watch body. Ca
 #### Scenario: Country selection is canceled
 - **WHEN** Escape or Back is activated inside the open popover
 - **THEN** the prior country remains selected and focus returns to the visible country control
+
+#### Scenario: Popover fills the Watch body
+- **WHEN** the popover opens at 1280x720, 1920x1080, and 2560x1440
+- **THEN** its rectangle equals the Watch body rectangle, the Details header stays visible, and the current country is centered
+
+#### Scenario: Active option stays visible
+- **WHEN** the visitor moves the active option with Up, Down, or a letter key
+- **THEN** the active option is fully inside the listbox viewport with all four focus edges visible
 
 ### Requirement: Fixed panel regions retain complete focus
 The Details Close, tabs, body controls, provider chips, trailer action, and fixed source action SHALL retain complete focus indicators while only the active body scrolls.
@@ -616,3 +684,42 @@ The Details workspace SHALL keep panel and carousel focus targets within their o
 #### Scenario: Back closes TV Details
 - **WHEN** Back or Escape closes the panel at the tab level
 - **THEN** focus returns to the still-visible selected card or its surviving Details action
+
+### Requirement: Card accessible names include slot and metadata
+Each card's accessible name SHALL state its slot, the board size, the complete title, the year or `No year`, and the score or `No score`, as in "Slot 3 of 6, Heat, 1995, TMDB score 8.0". Visual badges SHALL be hidden from assistive technology so nothing is announced twice. Selection SHALL remain exposed through `aria-selected`.
+
+#### Scenario: A truncated title is announced in full
+- **WHEN** assistive technology reads a card whose visible title is truncated
+- **THEN** the accessible name contains the complete title, slot, year, and score
+
+#### Scenario: Axe audit passes
+- **WHEN** the axe-core audit runs on a board with selected, unselected, scored, and unscored cards
+- **THEN** it reports no violations
+
+### Requirement: Winner dialog has equivalent input navigation
+The winner dialog SHALL support pointer, keyboard, touch, and remote-control navigation. Opening it SHALL focus Close, Enter SHALL activate the visible Close control, Escape or Back SHALL cancel the dialog, and cancellation SHALL return focus to the Show winner control that opened it.
+
+#### Scenario: Keyboard opens and cancels the reveal
+- **WHEN** a keyboard or D-pad visitor activates Show winner after full allocation
+- **THEN** the results dialog opens with focus on Close
+- **AND** Escape or Back closes it and returns focus to Show winner
+
+#### Scenario: Close is activated
+- **WHEN** Enter is activated while Close is focused
+- **THEN** the results dialog closes and focus returns to Show winner
+
+### Requirement: Winner results remain readable and focus-safe
+The dialog's result body SHALL support directional page reading without obscuring focused elements beneath fixed dialog chrome. A focused control SHALL show a complete visible indicator on all four sides, and the dialog SHALL report its label and current scrollable result region to assistive technology.
+
+#### Scenario: D-pad reads a long result list
+- **WHEN** a remote-control visitor moves Up or Down through results that exceed the available dialog height
+- **THEN** the visible scroll region moves to keep the current reading position visible
+- **AND** focused controls remain fully visible
+
+#### Scenario: Focus indicator is complete
+- **WHEN** Close or another focusable result control is focused at any supported viewport
+- **THEN** a complete indicator is visible on its top, right, bottom, and left sides
+
+#### Scenario: Screen reader receives the dialog structure
+- **WHEN** assistive technology enters the winner dialog
+- **THEN** it announces the winner dialog label and the ranked results region without relying on decorative animation or color alone

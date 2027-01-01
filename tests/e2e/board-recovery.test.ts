@@ -119,17 +119,12 @@ it("TMDB failure falls back to IMDb", async () => {
     "tt0113277",
   );
   const title = await journey.page.text('[data-id="tt0113277"] .menu__title');
-  const scoreHidden = await journey.page.evaluate(
-    () =>
-      (document.querySelector(
-        '[data-id="tt0113277"] .badge--score',
-      ) as HTMLElement).hidden,
-  );
+  const score = await journey.page.text('[data-id="tt0113277"] .badge--score');
   await journey.close();
 
   // Assert
   expect(title).toBe("Heat");
-  expect(scoreHidden).toBe(true);
+  expect(score).toBe("No score");
 });
 
 it("Total metadata failure frees votes", async () => {

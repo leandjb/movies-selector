@@ -2,6 +2,7 @@ import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
 import { BoardDialogController } from "../../src/scripts/board-dialog";
 import { CommandRailController } from "../../src/scripts/command-rail";
+import { createModal } from "../../src/scripts/modal";
 
 describe("board command rail", () => {
   it("Select another movie and Stale control activation is ignored: binds actions and count only to the selected movie; Remove aligns with selected-card actions; Destructive control is not color-only", () => {
@@ -56,6 +57,128 @@ describe("board command rail", () => {
 });
 
 describe("board dialog controller", () => {
+  it("moves from an Add screen's first control to Close and back without activating", () => {
+    // Arrange
+    const dom = new JSDOM(`
+      <button id="trigger"></button>
+      <div id="dialog" hidden>
+        <button id="close" data-close>Close</button>
+        <section id="screen">
+          <div id="choices">
+            <button id="first">Search</button>
+            <button id="second">Advanced</button>
+          </div>
+        </section>
+      </div>
+    `);
+    const doc = dom.window.document;
+    const trigger = doc.getElementById("trigger") as HTMLElement;
+    const dialog = doc.getElementById("dialog") as HTMLElement;
+    const screen = doc.getElementById("screen") as HTMLElement;
+    const choices = doc.getElementById("choices") as HTMLElement;
+    const first = doc.getElementById("first") as HTMLElement;
+    const close = doc.getElementById("close") as HTMLElement;
+    trigger.focus();
+    const controller = new BoardDialogController({
+      document: doc,
+      window: dom.window as unknown as Window,
+      root: dialog,
+      choiceGroups: [choices],
+    });
+
+    // Act
+    controller.open(first, [screen]);
+    first.dispatchEvent(new dom.window.KeyboardEvent("keydown", {
+      key: "ArrowUp",
+      bubbles: true,
+      cancelable: true,
+    }));
+    const closeAfterUp = doc.activeElement?.id;
+    close.dispatchEvent(new dom.window.KeyboardEvent("keydown", {
+      key: "ArrowDown",
+      bubbles: true,
+      cancelable: true,
+    }));
+    const firstAfterDown = doc.activeElement?.id;
+
+    // Assert
+    expect([closeAfterUp, firstAfterDown]).toEqual(["close", "first"]);
+    expect(dialog.hidden).toBe(false);
+  });
+
+  it("moves from either Erase action to Close and closes with Enter or Back", () => {
+    // Arrange
+    const dom = new JSDOM(`
+      <button id="trigger"></button>
+      <div id="dialog" hidden>
+        <button id="close" data-close>Close</button>
+        <button id="cancel" data-close>Cancel</button>
+        <button id="erase">Erase</button>
+      </div>
+    `);
+    const doc = dom.window.document;
+    const trigger = doc.getElementById("trigger") as HTMLElement;
+    const dialog = doc.getElementById("dialog") as HTMLElement;
+    const close = doc.getElementById("close") as HTMLElement;
+    const cancel = doc.getElementById("cancel") as HTMLElement;
+    const erase = doc.getElementById("erase") as HTMLElement;
+    trigger.focus();
+    const controller = new BoardDialogController({
+      document: doc,
+      window: dom.window as unknown as Window,
+      root: dialog,
+    });
+
+    // Act
+    controller.open(cancel);
+    cancel.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+    const fromCancel = doc.activeElement?.id;
+    erase.focus();
+    erase.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+    const fromErase = doc.activeElement?.id;
+    close.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    const enterClosed = dialog.hidden;
+    controller.open(cancel);
+    close.focus();
+    close.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Back", bubbles: true }));
+    const backClosed = dialog.hidden;
+
+    // Assert
+    expect([fromCancel, fromErase, enterClosed, backClosed]).toEqual([
+      "close",
+      "close",
+      true,
+      true,
+    ]);
+    expect(doc.activeElement).toBe(trigger);
+  });
+
+  it("closes Show winner through Close with Enter or Back", () => {
+    // Arrange
+    const dom = new JSDOM(`
+      <button id="trigger"></button>
+      <div id="dialog" hidden><button id="close" data-close>Close</button></div>
+    `);
+    const doc = dom.window.document;
+    const trigger = doc.getElementById("trigger") as HTMLElement;
+    const dialog = doc.getElementById("dialog") as HTMLElement;
+    const close = doc.getElementById("close") as HTMLElement;
+    trigger.focus();
+    const modal = createModal(doc, dialog);
+
+    // Act
+    modal.open(close);
+    close.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    const enterClosed = dialog.hidden;
+    modal.open(close);
+    close.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Back", bubbles: true }));
+    const backClosed = dialog.hidden;
+
+    // Assert
+    expect([enterClosed, backClosed]).toEqual([true, true]);
+    expect(doc.activeElement).toBe(trigger);
+  });
+
   it("Back cancels a dialog screen: Search moves to the prior screen; traps focus, navigates screens backward, and returns focus", () => {
     // Arrange
     const dom = new JSDOM(`

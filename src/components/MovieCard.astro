@@ -4,12 +4,13 @@
 
 <template id="movie-card-template">
   <li class="menu__card" data-id="" tabindex="0" role="option" aria-selected="false">
-    <div class="menu__poster-wrap"></div>
+    <span class="menu__slot" aria-hidden="true"></span>{" "}
+    <div class="menu__poster-wrap"></div>{" "}
     <div class="menu__meta">
-      <h3 class="menu__title"></h3>
-      <div class="menu__badges">
+      <h3 class="menu__title"></h3>{" "}
+      <div class="menu__badges" aria-hidden="true">
+        <span class="badge badge--score"></span>{" "}
         <span class="badge badge--year"></span>
-        <span class="badge badge--score" hidden></span>
       </div>
     </div>
   </li>

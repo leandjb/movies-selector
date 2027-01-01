@@ -110,15 +110,100 @@ describe("AGENTS.md", () => {
 
       // Act
       const missing = [
-        "update-interface-reference-contracts",
-        "polish-minimal-board-shell",
-        "simplify-add-dialog-controls",
-        "refine-details-panel-surface",
-        "prune-obsolete-ui-and-tests",
+        "update-agent-guide-and-toolchain",
+        "polish-board-controls",
+        "stabilize-board-geometry",
+        "redesign-movie-card",
+        "refine-details-panel",
+        "harden-dpad-focus",
+        "fix-country-selector-full-list",
+        "add-portrait-mobile-feed",
+        "redesign-winner-reveal",
+        "prune-obsolete-tests-and-docker-artifacts",
       ].filter((term) => !guide.includes(term));
 
       // Assert
       expect(missing).toEqual([]);
+    });
+
+    it("Requires Arrange Act Assert at every test level", () => {
+      // Arrange
+      const section = getSection(readGuide(), "Test-Driven Development");
+
+      // Act
+      const levels = [
+        "unit",
+        "integration",
+        "accessibility",
+        "end-to-end",
+        "live smoke",
+        "Compose smoke",
+        "toolchain smoke",
+      ].filter((level) => !section.toLowerCase().includes(level.toLowerCase()));
+      const phases = ["Arrange", "Act", "Assert"].filter((phase) => !section.includes(phase));
+
+      // Assert
+      expect(levels).toEqual([]);
+      expect(phases).toEqual([]);
+    });
+
+    it("Documents Docker-only suites without host commands", () => {
+      // Arrange
+      const guide = readFileSync(join(ROOT, "AGENTS.md"), "utf8");
+      const readme = readFileSync(join(ROOT, "README.md"), "utf8");
+      const commands = [
+        "docker compose run --rm browser-test",
+        "docker compose run --rm e2e",
+        "docker compose run --rm e2e-live",
+        "docker compose run --rm e2e-record",
+      ];
+
+      // Act
+      const missing = [guide, readme].map((content) =>
+        commands.filter((command) => !content.includes(command)),
+      );
+      const documentsHostCommands = [guide, readme].map(
+        (content) =>
+          /^-\s+`(?:pnpm test:a11y|pnpm test:e2e(?:\:(?:live|legacy))?|pnpm fixtures:e2e:run)`/m.test(
+            content,
+          ),
+      );
+
+      // Assert
+      expect(missing).toEqual([[], []]);
+      expect(documentsHostCommands).toEqual([false, false]);
+    });
+
+    it("Documents the single pinned package-manager bootstrap", () => {
+      // Arrange
+      const guide = readGuide();
+
+      // Act
+      const sources = [".node-version", "scripts/toolchain.env", "scripts/bootstrap-toolchain.sh"].filter(
+        (source) => !guide.includes(source),
+      );
+      const forbidsNodePackageCommands = /npm[^.\n]*MUST NOT|MUST NOT[^.\n]*npm|npx[^.\n]*MUST NOT|MUST NOT[^.\n]*npx/i.test(
+        guide,
+      );
+
+      // Assert
+      expect(sources).toEqual([]);
+      expect(forbidsNodePackageCommands).toBe(true);
+    });
+
+    it("Requires each change to reconcile the reference sources it makes stale", () => {
+      // Arrange
+      const guide = readGuide();
+
+      // Act
+      const references = ["PRODUCT.md", "DESIGN.md", ".impeccable/design.json", ".impeccable/config.json", "README.md"];
+      const missing = references.filter((reference) => !guide.includes(reference));
+      const requiresPerChangeReconciliation =
+        /each (?:dependent )?change shall reconcile/i.test(guide) && guide.includes("in the same change");
+
+      // Assert
+      expect(missing).toEqual([]);
+      expect(requiresPerChangeReconciliation).toBe(true);
     });
 
     it("English plain-language and no-emoji contributor rules are documented: A visitor reads an action; Authored controls render; Meaning remains available", () => {

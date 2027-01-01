@@ -8,6 +8,18 @@ permissions:
   contents: read
 
 jobs:
+  toolchain-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - run: |
+          ./scripts/bootstrap-toolchain.sh
+          pnpm install --frozen-lockfile
+          pnpm test:toolchain
+
   # Lints this workflow, then runs the unit and integration levels in the pinned Node image.
   unit-integration:
     runs-on: ubuntu-latest
@@ -15,9 +27,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version-file: .node-version
       - run: |
-          corepack enable
+          ./scripts/bootstrap-toolchain.sh
           pnpm install --frozen-lockfile
           pnpm test:unit
           pnpm test:integration
@@ -30,19 +42,12 @@ jobs:
         with:
           args: -color
 
-  # The accessibility level needs Chromium; the Playwright image ships the browser matching the pinned playwright version.
+  # The accessibility level runs through the same browser-toolchain image as local runs.
   a11y:
     runs-on: ubuntu-latest
-    container: mcr.microsoft.com/playwright:v1.66.0-noble
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - run: |
-          corepack enable
-          pnpm install --frozen-lockfile
-          pnpm test:a11y
+      - run: docker compose run --rm browser-test
 
   # The Compose smoke suite needs Docker, so it runs on the bare runner.
   compose:
@@ -51,30 +56,23 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version-file: .node-version
       - run: |
-          corepack enable
+          ./scripts/bootstrap-toolchain.sh
           pnpm install --frozen-lockfile
           pnpm test:compose
 
   e2e:
     runs-on: ubuntu-latest
-    container: mcr.microsoft.com/playwright:v1.66.0-noble
-    env:
-      HOME: /root
     strategy:
       fail-fast: false
       matrix:
         engine: [chromium, firefox, webkit]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - run: |
-          corepack enable
-          pnpm install --frozen-lockfile
-          E2E_ENGINE="${{ matrix.engine }}" pnpm test:e2e
+      - run: docker compose run --rm e2e
+        env:
+          E2E_ENGINES: ${{ matrix.engine }}
 
   e2e-legacy:
     runs-on: ubuntu-latest
@@ -85,15 +83,15 @@ jobs:
   # Main only: the production build, with the TMDB key from a repository secret, never from the tree.
   build:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [lint-workflows, unit-integration, a11y, compose, e2e, e2e-legacy]
+    needs: [lint-workflows, toolchain-smoke, unit-integration, a11y, compose, e2e, e2e-legacy]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version-file: .node-version
       - run: |
-          corepack enable
+          ./scripts/bootstrap-toolchain.sh
           pnpm install --frozen-lockfile
           pnpm build
         env:
@@ -105,7 +103,7 @@ jobs:
   # Main only, and only when every test job and the build passed.
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [lint-workflows, unit-integration, a11y, compose, e2e, e2e-legacy, build]
+    needs: [lint-workflows, toolchain-smoke, unit-integration, a11y, compose, e2e, e2e-legacy, build]
     runs-on: ubuntu-latest
     permissions:
       pages: write

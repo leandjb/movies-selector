@@ -25,15 +25,20 @@ describe("interface reference contracts", () => {
     expect(references.slice(1).every(([path]) => guide.includes(path))).toBe(true);
   });
 
-  it("defines the five-change reference-first sequence and governing rules", () => {
+  it("defines the ten-change reference-first sequence and governing rules", () => {
     // Arrange
     const guide = readFileSync(join(ROOT, "AGENTS.md"), "utf8");
     const terms = [
-      "update-interface-reference-contracts",
-      "polish-minimal-board-shell",
-      "simplify-add-dialog-controls",
-      "refine-details-panel-surface",
-      "prune-obsolete-ui-and-tests",
+      "update-agent-guide-and-toolchain",
+      "polish-board-controls",
+      "stabilize-board-geometry",
+      "redesign-movie-card",
+      "refine-details-panel",
+      "harden-dpad-focus",
+      "fix-country-selector-full-list",
+      "add-portrait-mobile-feed",
+      "redesign-winner-reveal",
+      "prune-obsolete-tests-and-docker-artifacts",
     ];
 
     // Act
@@ -42,6 +47,7 @@ describe("interface reference contracts", () => {
     // Assert
     expect(positions.every((position) => position >= 0)).toBe(true);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    expect(guide.lastIndexOf(terms.at(-1)!)).toBeGreaterThan(positions.at(-2)!);
     expect(guide).toContain("Impeccable");
     expect(guide).toContain("Docker");
     expect(guide).toContain("mcr.microsoft.com/playwright:v1.66.0-noble");
@@ -161,6 +167,27 @@ describe("interface reference contracts", () => {
     expect(transparentTerms).toEqual([true, true, true]);
   });
 
+  it("pairs the responsive Winner Results contract across product and design references", () => {
+    // Arrange
+    const product = readFileSync(join(ROOT, "PRODUCT.md"), "utf8");
+    const markdown = readFileSync(join(ROOT, "DESIGN.md"), "utf8");
+    const design = readFileSync(join(ROOT, ".impeccable/design.json"), "utf8");
+
+    // Act
+    const references = [product, markdown, design].map((content) => content.toLowerCase());
+    const winnerTerms = references.map((content) =>
+      content.includes("winner") &&
+      content.includes("2 / 3") &&
+      content.includes("ranked") &&
+      (content.includes("side by side") || content.includes("side-by-side")) &&
+      content.includes("stack") &&
+      content.includes("reduced motion"),
+    );
+
+    // Assert
+    expect(winnerTerms).toEqual([true, true, true]);
+  });
+
   it("pairs selector-independent right-side Details geometry", () => {
     // Arrange
     const product = readFileSync(join(ROOT, "PRODUCT.md"), "utf8");
@@ -259,8 +286,9 @@ describe("interface reference contracts", () => {
 
   it("defines a dedicated Docker browser-test service", () => {
     // Arrange
+    const dockerfile = readFileSync(join(ROOT, "Dockerfile"), "utf8");
     const compose = parse(readFileSync(join(ROOT, "compose.yaml"), "utf8")) as {
-      services: Record<string, { image?: string; command?: string[] }>;
+      services: Record<string, { build?: { target?: string }; command?: string[] }>;
     };
 
     // Act
@@ -268,7 +296,8 @@ describe("interface reference contracts", () => {
 
     // Assert
     expect(service).toBeDefined();
-    expect(service?.image).toBe("mcr.microsoft.com/playwright:v1.66.0-noble");
+    expect(service?.build?.target).toBe("browser-toolchain");
+    expect(dockerfile).toContain("FROM mcr.microsoft.com/playwright:v1.66.0-noble AS browser-toolchain");
     expect(JSON.stringify(service?.command ?? [])).toContain("pnpm test:a11y");
   });
 });

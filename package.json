@@ -1,22 +1,23 @@
 {
   "name": "movies-selector",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "packageManager": "pnpm@12.30.1",
   "description": "Movie shortlist voting system",
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "test": "vitest run --project unit --project integration --project a11y",
+    "test": "vitest run --project unit --project integration",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
+    "test:toolchain": "vitest run --project toolchain",
     "test:a11y": "vitest run --project a11y",
     "test:e2e": "vitest run --project e2e",
     "test:e2e:legacy": "E2E_ENGINE=chromium79 vitest run --project e2e",
     "test:e2e:live": "vitest run --project e2e-live",
     "fixtures:e2e": "docker compose run --rm e2e-record",
     "fixtures:e2e:run": "E2E_RECORD=1 vitest run --project e2e tests/e2e/record.test.ts",
-    "test:maintenance": "node scripts/test-maintenance.mjs inventory --root . --output /tmp/movies-selector-test-maintenance-inventory.json --aliases tests/maintenance/aliases.json --prerequisites tests/maintenance/prerequisites.json --placements tests/maintenance/placements.json --removals tests/maintenance/removals.json",
+    "test:maintenance": "node scripts/test-maintenance.mjs inventory --root . --output /tmp/movies-selector-test-maintenance-inventory.json --aliases tests/maintenance/aliases.json --prerequisites tests/maintenance/prerequisites.json --placements tests/maintenance/placements.json --removals tests/maintenance/removals.json && docker compose config --format json > /tmp/movies-selector-compose.json && node scripts/docker-maintenance.mjs audit --root . --compose /tmp/movies-selector-compose.json --output /tmp/movies-selector-docker-maintenance.json",
     "test:compose": "vitest run --project compose"
   },
   "keywords": [

@@ -33,6 +33,39 @@ const votesOf = (page: BoardHarness, n: number) => cardView(page.card(imdbId(n))
 const readinessStatus = (page: BoardHarness) => page.$("show-winner").textContent;
 
 describe("vote budget", () => {
+  it("renders a VOTERS stepper with direct names, no dialog, and immediate trim", async () => {
+    // Arrange
+    const page = await boardOf(2);
+    const minus = page.$<HTMLButtonElement>("budget-minus");
+    const plus = page.$<HTMLButtonElement>("budget-plus");
+    const group = page.document.querySelector<HTMLElement>(".budget-control")!;
+
+    // Act
+    const before = {
+      label: page.$("budget-label").textContent?.trim(),
+      groupName: group.getAttribute("aria-label"),
+      minusName: minus.getAttribute("aria-label"),
+      plusName: plus.getAttribute("aria-label"),
+      modal: page.document.getElementById("budget-modal"),
+    };
+    for (let i = 0; i < 6; i += 1) page.click(plus);
+    for (let i = 0; i < 6; i += 1) page.click(inc(page, 1));
+    for (let i = 0; i < 4; i += 1) page.click(inc(page, 2));
+    for (let i = 0; i < 5; i += 1) page.click(minus);
+    const trimmed = [votesOf(page, 1), votesOf(page, 2)];
+
+    // Assert
+    expect(before).toEqual({
+      label: "VOTERS",
+      groupName: "Set the number of voters",
+      minusName: "Fewer voters",
+      plusName: "More voters",
+      modal: null,
+    });
+    expect(page.$("budget-value").textContent).toBe("5");
+    expect(trimmed).toEqual(["2", "3"]);
+  });
+
   it("disables Add movies at nine cards and rejects pointer activation", async () => {
     // Arrange
     const page = await boardOf(9);

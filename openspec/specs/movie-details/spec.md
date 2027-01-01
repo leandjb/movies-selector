@@ -51,15 +51,15 @@ The side panel SHALL show whether the selected title is on the board and SHALL e
 - **THEN** the panel offers Add to board through the existing add pipeline
 
 ### Requirement: Panel reflows the carousel without losing selection
-Opening or closing the panel SHALL recalculate the visible-card count and SHALL keep the selected title on screen.
+Opening or closing the panel SHALL change the visible-card count by exactly one, SHALL keep every card's size unchanged, and SHALL keep the selected title on screen.
 
 #### Scenario: Details opens on 16:9
-- **WHEN** the panel opens in a 16:9 viewport
-- **THEN** the carousel shows two cards beside the panel, including the selected card
+- **WHEN** the panel opens in a 16:9 viewport showing three cards
+- **THEN** the carousel shows two cards beside the panel, including the selected card, at their unchanged size
 
 #### Scenario: Details opens on ultrawide
-- **WHEN** the panel opens in a wide viewport
-- **THEN** up to the configured maximum number of cards remains visible and the selected card keeps its insertion position
+- **WHEN** the panel opens in a wide viewport showing N cards
+- **THEN** N minus one cards remain visible at their unchanged size and the selected card keeps its insertion position
 
 ### Requirement: Full Details live in the selected card side panel
 The board SHALL render complete movie or series Details in one side panel with About, Watch, and Links tabs. About SHALL show every available title, year, score, runtime, genre, overview, poster, and top-cast field without navigating to another page.
@@ -259,3 +259,37 @@ Opening or closing Details SHALL recalculate the visible-card count and SHALL sc
 #### Scenario: Last selected card remains visible
 - **WHEN** the selected card is near the end of the carousel and Details opens
 - **THEN** the selected card remains visible beside the panel and retains its insertion index
+
+### Requirement: Details header keeps a fixed layout
+The Details header SHALL place the Watch and About tabs and the Close control on one row, with Close at the right edge, and SHALL render the title below that row in exactly two reserved lines that end longer titles with an ellipsis. Switching titles SHALL NOT move the tabs, the Close control, or the body.
+
+#### Scenario: Short and long titles share geometry
+- **WHEN** Details switches from "Up" to "Harry Potter and the Philosopher's Stone (Extended)" at the narrowest supported panel width
+- **THEN** the tabs, Close control, and body top keep their positions within one pixel
+
+#### Scenario: The full title stays available
+- **WHEN** a title is truncated in the header
+- **THEN** the panel's accessible name and the first line of About contain the complete title
+
+### Requirement: Portrait Details opens on the card back
+In portrait, activating the centered card SHALL flip it to show Details on its back, at the card's own size. Activating a peeking card SHALL only center and select it. The card SHALL flip back through Close, Back, Escape, or scrolling another card to the center, and focus SHALL return to the card. The card back SHALL use the same Details content, states, and navigation as the side panel.
+
+#### Scenario: Tap on the centered card
+- **WHEN** the visitor taps the centered card
+- **THEN** the card flips and its back shows the Details header, Watch, and About
+- **AND** focus moves to the active tab
+
+#### Scenario: Tap on a peeking card
+- **WHEN** the visitor taps a card that is not centered
+- **THEN** that card snaps to the center and becomes selected without flipping
+
+#### Scenario: Scrolling away flips back
+- **WHEN** a card shows its back and the visitor scrolls another card to the center
+- **THEN** the first card flips back to its front and the new card is selected
+
+### Requirement: Card back offers Remove from board
+The portrait card back SHALL end with a red `Remove from board` action, visually separated from the attribution and source action. Activating it SHALL remove the movie immediately without a confirmation dialog and SHALL move selection and focus to the next card, the previous card, or Add movies.
+
+#### Scenario: Remove from the card back
+- **WHEN** the visitor activates Remove from board on the third of five cards
+- **THEN** the movie and its votes are removed without a dialog and the next card is centered, selected, and focused

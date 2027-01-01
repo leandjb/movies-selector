@@ -5,23 +5,23 @@
   "headers": {
     "access-control-allow-origin": "*",
     "access-control-expose-headers": "*",
-    "age": "1760",
+    "age": "21",
     "alt-svc": "h3=\":443\"; ma=86400",
-    "cache-control": "public, max-age=12691",
+    "cache-control": "public, max-age=16702",
     "content-encoding": "gzip",
     "content-type": "application/json;charset=utf-8",
-    "date": "Tue, 29 Dec 2026 17:31:23 GMT",
-    "etag": "W/\"668d6b80306249bfe4fd5d6730075e4b4c1e54617bc9506a1a4b0e16c478a17b\"",
+    "date": "Fri, 01 Jan 2027 04:35:44 GMT",
+    "etag": "W/\"500c3a414f70773c4d3cb9a61a3d85db357f6d77100e19142b27a9b6305382cf\"",
     "server": "openresty",
-    "via": "1.1 7ef743b31ab731d2b00f0c27f6dc7dbe.cloudfront.net (CloudFront)",
-    "x-amz-cf-id": "mJ-_GnDVdF-bl3Qliq-SJdaO2aQuZbHKaTU-hfQwRYRJUVywiAlbWw==",
+    "via": "1.1 3c93de06449f6420eaa84a77e49d81ce.cloudfront.net (CloudFront)",
+    "x-amz-cf-id": "r3plA2uLeK9rnq26hqjd2cdA3qt8mgSKFIr8Yyh033SZLRs_5odj2A==",
     "x-amz-cf-pop": "MIA50-P7",
     "x-az": "us-east-1a",
     "x-cache": "Hit from cloudfront",
     "x-gateway-cache-status": "HIT",
     "x-task-id": "a5345c0c43274328b750b41079aef0ac"
   },
-  "body": "{\"movie_results\":[{\"adult\":false,\"backdrop_path\":\"/8SEb8rEZ9DYqBT7U3FI5nBOS1lV.jpg\",\"genre_ids\":[16,14,18,28],\"id\":1679730,\"title\":\"THE RIBBON HERO\",\"original_language\":\"ja\",\"original_title\":\"THE RIBBON HERO リボンヒーロー\",\"overview\":\"When the monstrous Nergal devastates her kingdom, Princess Sapphire reawakens as the Ribbon Hero and fights to save her new home from the same dark fate.\",\"popularity\":5.8265,\"poster_path\":\"/nUCkV0iODxbULZQ5vRN1sDjPrpk.jpg\",\"release_date\":\"2026-08-07\",\"softcore\":false,\"video\":false,\"vote_average\":6.578,\"vote_count\":32,\"media_type\":\"movie\"}],\"person_results\":[],\"tv_results\":[],\"tv_episode_results\":[],\"tv_season_results\":[]}",
+  "body": "{\"movie_results\":[{\"adult\":false,\"backdrop_path\":\"/8SEb8rEZ9DYqBT7U3FI5nBOS1lV.jpg\",\"genre_ids\":[16,14,18,28],\"id\":1679730,\"title\":\"THE RIBBON HERO\",\"original_language\":\"ja\",\"original_title\":\"THE RIBBON HERO リボンヒーロー\",\"overview\":\"When the monstrous Nergal devastates her kingdom, Princess Sapphire reawakens as the Ribbon Hero and fights to save her new home from the same dark fate.\",\"popularity\":4.5301,\"poster_path\":\"/nUCkV0iODxbULZQ5vRN1sDjPrpk.jpg\",\"release_date\":\"2026-08-07\",\"softcore\":false,\"video\":false,\"vote_average\":6.578,\"vote_count\":32,\"media_type\":\"movie\"}],\"person_results\":[],\"tv_results\":[],\"tv_episode_results\":[],\"tv_season_results\":[]}",
   "sourceUrl": "https://leandjb.github.io/movies-selector/",
-  "recordedAt": "2026-12-29T18:00:22.181Z"
+  "recordedAt": "2027-01-01T04:35:42.833Z"
 }

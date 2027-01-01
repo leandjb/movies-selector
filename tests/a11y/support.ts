@@ -7,6 +7,21 @@ export const DESKTOP = { width: 1280, height: 800 } as const;
 export const MOBILE = { width: 390, height: 844 } as const;
 export const VIEWPORTS = { desktop: DESKTOP, mobile: MOBILE } as const;
 export type ViewportName = keyof typeof VIEWPORTS;
+export const GEOMETRY_VIEWPORTS = [
+  { width: 1280, height: 720 },
+  { width: 1366, height: 768 },
+  { width: 1440, height: 900 },
+  { width: 1512, height: 982 },
+  { width: 1680, height: 1050 },
+  { width: 1920, height: 1080 },
+  { width: 1920, height: 1200 },
+  { width: 2560, height: 1080 },
+  { width: 2560, height: 1440 },
+  { width: 2560, height: 1600 },
+  { width: 2880, height: 1800 },
+  { width: 3440, height: 1440 },
+  { width: 3840, height: 2160 },
+] as const;
 
 export const sites = () => inject("a11ySites");
 
@@ -25,6 +40,7 @@ export async function closeBrowser(): Promise<void> {
 
 export interface PageSetup {
   viewport?: ViewportName;
+  deviceScaleFactor?: number;
   storage?: Record<string, string>;
   seed?: boolean;
   reducedMotion?: "reduce" | "no-preference";
@@ -51,6 +67,7 @@ export async function openSession(setup: PageSetup = {}): Promise<Session> {
   }
   const context = await (await launch()).newContext({
     viewport: VIEWPORTS[setup.viewport ?? "desktop"],
+    deviceScaleFactor: setup.deviceScaleFactor,
     reducedMotion: setup.reducedMotion ?? "no-preference",
     hasTouch: setup.hasTouch ?? false,
     serviceWorkers: "block",

@@ -79,6 +79,8 @@ export const posterUrl = (path: unknown, size = "w500"): string | null => {
   const p = str(path);
   return p ? `${TMDB_IMAGE}/${size}${p}` : null;
 };
+export const posterW500Url = (path: unknown): string | null => posterUrl(path, "w500");
+export const posterW780Url = (path: unknown): string | null => posterUrl(path, "w780");
 export const backdropUrl = (path: unknown): string | null => posterUrl(path, "w1280");
 
 export const tmdbPageUrl = (type: MediaType, tmdbId: number): string => `https://www.themoviedb.org/${type}/${tmdbId}`;

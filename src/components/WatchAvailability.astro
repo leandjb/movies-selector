@@ -1,22 +1,28 @@
+---
+const base = import.meta.env.BASE_URL;
+---
+
 <section class="watch-availability" id="watch-availability" aria-label="Watch availability">
   <div class="watch-availability__country">
-    <span class="watch-availability__label">Country</span>
-    <button class="watch-availability__country-control" id="country-control" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Colombia (CO)">Colombia (CO)</button>
+    <button class="watch-availability__country-control" id="country-control" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Country: Colombia (CO)"><span class="watch-availability__country-name">Colombia</span><span class="watch-availability__country-code"> (CO)</span><svg class="watch-availability__country-chevron" viewBox="0 0 16 10" aria-hidden="true" focusable="false"><path d="m2 2 6 6 6-6" /></svg></button>
   </div>
   <div class="watch-availability__selector" id="country-selector" hidden>
-    <ul class="watch-availability__list" id="country-list" role="listbox" aria-label="Supported countries"></ul>
+    <h3 class="watch-availability__selector-heading" id="country-selector-heading">Choose country</h3>
+    <ul class="watch-availability__list" id="country-list" role="listbox" aria-labelledby="country-selector-heading"></ul>
   </div>
-  <p class="watch-availability__status" id="watch-status" role="status" aria-live="polite">Loading watch availability…</p>
+  <p class="watch-availability__status sr-only" id="watch-status" role="status" aria-live="polite">Loading watch availability.</p>
+  <p class="watch-availability__message" id="watch-message" hidden></p>
   <button class="watch-availability__retry" id="watch-retry" type="button" hidden>Retry</button>
   <section class="watch-availability__category" aria-labelledby="watch-streaming-heading">
     <h3 class="watch-availability__heading" id="watch-streaming-heading">Streaming</h3>
     <div class="watch-availability__chips" id="watch-streaming"></div>
   </section>
+  <div class="watch-availability__separator" aria-hidden="true"></div>
   <section class="watch-availability__category" aria-labelledby="watch-rent-heading">
     <h3 class="watch-availability__heading" id="watch-rent-heading">Rent</h3>
     <div class="watch-availability__chips" id="watch-rent"></div>
   </section>
   <p class="watch-availability__attribution">
-    Provider data and links are provided by TMDB. Availability can change; no provider logos are shown.
+    Data from <span class="watch-availability__brand"><img src={`${base}attribution/tmdb.svg`} alt="" height="16" />TMDB</span> and <span class="watch-availability__brand"><img src={`${base}attribution/justwatch.svg`} alt="" height="16" />JustWatch</span>. This product uses the TMDB API but is not endorsed or certified by TMDB.
   </p>
 </section>

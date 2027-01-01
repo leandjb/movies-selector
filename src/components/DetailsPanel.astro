@@ -2,20 +2,21 @@
 import WatchAvailability from "./WatchAvailability.astro";
 ---
 
-<aside class="details-panel glass" id="details-panel" aria-labelledby="details-panel-title" aria-describedby="details-dpad-guidance" hidden>
+<aside class="details-panel glass" id="details-panel" aria-labelledby="details-panel-full-title" aria-describedby="details-dpad-guidance" hidden>
+  <span class="sr-only" id="details-panel-full-title"></span>
   <div class="details-panel__head">
-    <h2 id="details-panel-title" class="details-panel__title"></h2>
+    <div class="details-panel__tabs" role="tablist" aria-label="Details views">
+      <button id="details-tab-watch" type="button" role="tab" aria-selected="true" tabindex="0">Watch</button>
+      <button id="details-tab-about" type="button" role="tab" aria-selected="false" tabindex="-1">About</button>
+    </div>
     <button class="details-panel__close" id="details-close" type="button" aria-label="Close details">
       <span aria-hidden="true">x</span>
     </button>
   </div>
+  <h2 id="details-panel-title" class="details-panel__title"></h2>
   <div id="details-legacy-context" hidden>
     <p>This title is not on your board.</p>
     <button id="details-legacy-add" class="details-panel__add" type="button">Add to board</button>
-  </div>
-  <div class="details-panel__tabs" role="tablist" aria-label="Details views">
-    <button id="details-tab-watch" type="button" role="tab" aria-selected="true" tabindex="0">Watch</button>
-    <button id="details-tab-about" type="button" role="tab" aria-selected="false" tabindex="-1">About</button>
   </div>
   <p class="sr-only" id="details-dpad-guidance">Use Down to enter the active body. Use Up, Left, or Right to return to the active tab. Use Back or Escape to move up one level.</p>
   <section class="details-panel__tab-panel" id="details-watch-panel" role="tabpanel" aria-labelledby="details-tab-watch" tabindex="0">
@@ -25,4 +26,7 @@ import WatchAvailability from "./WatchAvailability.astro";
     <div id="details-about-content"></div>
   </section>
   <a id="details-panel-source" class="details-panel__source" hidden></a>
+  <div class="details-panel__remove" id="details-remove-zone" hidden>
+    <button id="details-remove" class="details-panel__remove-button" type="button" hidden>Remove from board</button>
+  </div>
 </aside>

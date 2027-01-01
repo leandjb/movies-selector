@@ -115,15 +115,20 @@ The root guide SHALL require every retained, consolidated, or rewritten Vitest t
 - **THEN** they mention Arrange, Act, Assert and prohibit test cleanup without automated full-suite proof
 
 ### Requirement: Reference contracts lead dependent changes
-`AGENTS.md`, `PRODUCT.md`, `DESIGN.md`, `.impeccable/design.json`, `.impeccable/config.json`, and `README.md` SHALL be updated to the approved behavior before dependent implementation changes are applied. A later change MUST NOT silently define a product or visual contract that conflicts with these sources.
+`AGENTS.md` SHALL be updated to the approved contributor workflow before dependent implementation changes are applied. Every later change SHALL reconcile the `PRODUCT.md`, `DESIGN.md`, `.impeccable/design.json`, `.impeccable/config.json`, and `README.md` statements that its own scope makes stale, in the same change as the code and tests that satisfy them. A change MUST NOT be archived while a reference source still contradicts the behavior it ships.
 
 #### Scenario: Reference change is the first implementation prerequisite
 - **WHEN** the planned UI and behavior work is split into multiple dependent changes
-- **THEN** the reference-contract change is complete before any dependent implementation change starts
+- **THEN** the contributor-guide change is complete before any dependent implementation change starts
 
 #### Scenario: A conflict is detected
 - **WHEN** a proposed implementation contract disagrees with a reference source
 - **THEN** the implementation is blocked until the proposal or reference source is reconciled through OpenSpec
+
+#### Scenario: A dependent change ships a new contract
+- **WHEN** a dependent change alters a product, visual, or interaction rule described in a reference source
+- **THEN** the same change updates that reference source before it is archived
+- **AND** paired readable and machine-readable design statements change together
 
 ### Requirement: Reference sources stay synchronized
 The referenced product, design, detector, and contributor documents SHALL describe the same active route model, interaction hierarchy, test policy, language policy, and cleanup order. Automated guards SHALL detect missing source coverage and invalid reference paths.
@@ -135,6 +140,32 @@ The referenced product, design, detector, and contributor documents SHALL descri
 #### Scenario: A required reference is missing
 - **WHEN** a reference file or tracked reference path is absent
 - **THEN** the automated repository guard fails and names the missing path
+
+### Requirement: Guide requires Arrange-Act-Assert at every test level
+`AGENTS.md` SHALL require every test body at every level to mark its Arrange, Act, and Assert phases with ordered comments. The levels are unit, integration, accessibility, end-to-end, live smoke, Compose smoke, and toolchain smoke. The repository guard SHALL check every `*.test.ts` file under `tests/`.
+
+#### Scenario: Every level is named
+- **WHEN** the automated guard reads the Test-Driven Development section
+- **THEN** it finds each test level name together with `Arrange`, `Act`, and `Assert`
+
+#### Scenario: A test at any level omits a phase
+- **WHEN** a test body under any `tests/` level lacks an ordered `// Act` or `// Assert` comment
+- **THEN** the AAA guard fails and names the file, line, and test title
+
+### Requirement: Guide mandates Docker-only browser and end-to-end execution
+`AGENTS.md` and `README.md` SHALL state that accessibility, end-to-end, live-smoke, and fixture-recording suites MUST run only through the documented Docker Compose services. They SHALL NOT document a host `pnpm` command as a supported way to run those suites.
+
+#### Scenario: Docker commands are documented
+- **WHEN** the guide and README are checked for browser and end-to-end instructions
+- **THEN** each suite names its `docker compose run --rm <service>` command
+- **AND** no host invocation is presented as supported
+
+### Requirement: Guide pins the package-manager bootstrap
+`AGENTS.md` SHALL state that the exact Node version, the exact Corepack version, and the pnpm version are pinned in committed sources. It SHALL state that every environment bootstraps pnpm through the single repository bootstrap script and that `npm` and `npx` MUST NOT be used, including for installing Corepack.
+
+#### Scenario: Toolchain rule is documented
+- **WHEN** the automated guard reads the guide
+- **THEN** it finds the pinned Node and Corepack sources, the bootstrap script path, and the rule forbidding `npm` and `npx`
 
 ### Requirement: Change artifacts use English RFC 2119 language
 OpenSpec proposals, specs, designs, tasks, and implementation-facing documentation SHALL be written in English. Normative behavior SHALL use RFC 2119 and RFC 8174 keywords in uppercase when the meaning is intended to be normative.
@@ -203,11 +234,15 @@ Obsolete-test removal SHALL occur only after all preceding behavior changes pass
 - **THEN** obsolete tests are removed without manual verification or active-scenario loss
 
 ### Requirement: Guide enforces the reference-first interface sequence
-`AGENTS.md` SHALL define `update-interface-reference-contracts` as the first implementation prerequisite and SHALL list `polish-minimal-board-shell`, `simplify-add-dialog-controls`, `refine-details-panel-surface`, and `prune-obsolete-ui-and-tests` in that dependency order.
+`AGENTS.md` SHALL define `update-agent-guide-and-toolchain` as the first implementation prerequisite and SHALL list `polish-board-controls`, `stabilize-board-geometry`, `redesign-movie-card`, `refine-details-panel`, `harden-dpad-focus`, `fix-country-selector-full-list`, `add-portrait-mobile-feed`, `redesign-winner-reveal`, and `prune-obsolete-tests-and-docker-artifacts` in that dependency order.
 
 #### Scenario: The change order is documented
 - **WHEN** an automated repository guard reads the reference sequence
-- **THEN** it finds all five change names in the declared order
+- **THEN** it finds all ten change names in the declared order
+
+#### Scenario: The final change is the cleanup change
+- **WHEN** an automated repository guard reads the reference sequence
+- **THEN** `prune-obsolete-tests-and-docker-artifacts` is the last listed change
 
 ### Requirement: Guide requires Impeccable-first UI work
 `AGENTS.md` SHALL require the reference contracts and Impeccable component recipes to be updated before UI implementation, and SHALL require the impeccable detector to pass before a UI task is complete.
@@ -229,3 +264,36 @@ The final cleanup change SHALL remove obsolete components and tests only after a
 #### Scenario: Obsolete tests are inventoried
 - **WHEN** the cleanup planning task identifies a test for removal
 - **THEN** the task records the replacement scenario and proves the full suite remains green before removal
+
+### Requirement: Cleanup is the tenth and final dependency
+`prune-obsolete-tests-and-docker-artifacts` SHALL be the last listed implementation change and SHALL start only after the preceding nine changes are archived or otherwise proven complete with their required automated commands. The cleanup change MUST own obsolete component, test, and Docker-artifact removal exclusively.
+
+#### Scenario: Cleanup starts in order
+- **WHEN** a contributor starts the final cleanup
+- **THEN** every predecessor change in the approved sequence is complete and its focused suites are green
+
+#### Scenario: Cleanup starts before its predecessor
+- **WHEN** a predecessor change remains incomplete or failing
+- **THEN** cleanup SHALL stop before removing files or Docker configuration
+
+### Requirement: Cleanup decisions are automated and recorded
+The guide SHALL require a before inventory, per-candidate superseding requirement, retained replacement proof, after inventory, and full post-removal command evidence for every removed test or Docker artifact. Human inspection SHALL NOT replace those automated gates.
+
+#### Scenario: Removal decision is complete
+- **WHEN** a candidate is removed
+- **THEN** the maintenance record identifies its category, superseding requirement, replacement, focused command, and post-cleanup result
+
+#### Scenario: Manual inspection is proposed alone
+- **WHEN** a cleanup task depends only on reading files or manually opening a browser
+- **THEN** the task is incomplete and SHALL add an automated inventory or verification command
+
+### Requirement: Cleanup preserves English and AAA policy
+All cleanup-authored documentation, configuration, scripts, and test bodies SHALL be English. Every retained, moved, or rewritten test SHALL use explicit Arrange, Act, and Assert phase comments, and every normative cleanup rule SHALL use RFC 2119 keywords consistently in uppercase.
+
+#### Scenario: Cleanup adds a test
+- **WHEN** cleanup adds or rewrites an automated test
+- **THEN** its comments identify Arrange, Act, and Assert in order and its contract wording is English
+
+#### Scenario: Cleanup documentation is checked
+- **WHEN** repository guards inspect changed planning and contributor documentation
+- **THEN** normative requirements use uppercase RFC 2119 keywords and no cleanup-specific non-English prose is introduced

@@ -16,6 +16,31 @@ export function createModal(doc: Document, root: HTMLElement, onClose?: () => vo
 
   const onKey = (event: KeyboardEvent): void => {
     const key = normalizeRemoteKey(event);
+    const active = doc.activeElement as HTMLElement | null;
+    const closeControl = root.querySelector<HTMLElement>(
+      "button[data-close], a[data-close], [role='button'][data-close]",
+    );
+    const firstControl = focusables(root).find((item) => item !== closeControl) ?? null;
+    if (active === closeControl && event.target === closeControl) {
+      if (key === "Enter" || key === "Escape" || key === "Back") {
+        event.preventDefault();
+        event.stopPropagation();
+        close();
+        return;
+      }
+      if (key === "ArrowDown" || key === "ArrowLeft") {
+        event.preventDefault();
+        event.stopPropagation();
+        firstControl?.focus();
+        return;
+      }
+    }
+    if (key === "ArrowUp" && active === firstControl) {
+      event.preventDefault();
+      event.stopPropagation();
+      closeControl?.focus();
+      return;
+    }
     if (key === "Escape" || key === "Back") {
       event.preventDefault();
       close();

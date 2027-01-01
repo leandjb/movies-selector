@@ -41,15 +41,22 @@ describe("winner reveal", () => {
 
     // Assert
     expect(winnerOpen(page)).toBe(true);
-    expect(page.$("winner-hero").textContent).toContain("Movie 2");
-    expect(page.$("winner-hero").textContent).toContain("2002 · 2 votes");
-    expect(page.$("winner-hero").querySelector(".winner-hero__pct")?.textContent).toBe("50%");
+    expect(page.$("winner-label").textContent).toBe("Winner");
+    expect(page.$<HTMLImageElement>("winner-poster").src).toContain("p1002.jpg");
+    expect(page.$("winner-poster").getAttribute("alt")).toBe("Movie 2 poster");
+    expect(page.$("winner-title").textContent).toBe("Movie 2");
+    expect(page.$("winner-year").textContent).toBe("2002");
+    expect(page.$("winner-votes").textContent).toBe("2 votes");
+    expect(page.$("winner-share").textContent).toBe("50%");
     expect(rows(page)).toEqual([
       ["Movie 2", "2 votes", "50%"],
       ["Movie 1", "1 vote", "25%"],
       ["Movie 3", "1 vote", "25%"],
     ]);
-    expect(page.$("winner-modal").classList.contains("celebrating")).toBe(true);
+    expect(page.$("winner-modal").classList.contains("is-revealing")).toBe(true);
+    expect(page.$("winner-modal").classList.contains("celebrating")).toBe(false);
+    expect(page.$("winner-modal").querySelector("[data-pictographic]")).toBeNull();
+    expect(page.$("winner-modal").textContent).not.toMatch(/[🎉🎊🏆⭐]/u);
   });
 
   it("Tie is broken by order added", async () => {
@@ -62,7 +69,7 @@ describe("winner reveal", () => {
     page.click("show-winner");
 
     // Assert
-    expect(page.$("winner-hero").textContent).toContain("Movie 2");
+    expect(page.$("winner-title").textContent).toBe("Movie 2");
     expect(rows(page).map((r) => r[0])).toEqual(["Movie 2", "Movie 3", "Movie 1"]);
   });
 
@@ -151,7 +158,7 @@ describe("winner reveal", () => {
     expect(page.toasts()).toEqual(["Add some movies to the board first."]);
   });
 
-  it("Modal closes and can be re-opened with a fresh tally, via the button, Escape, and the backdrop", async () => {
+  it("Modal closes and can be re-opened with a fresh tally, via Close, Enter, Escape, Back, and the backdrop", async () => {
     // Arrange
     const page = await boardOf(2, 2);
     vote(page, 1, 2);
@@ -160,26 +167,38 @@ describe("winner reveal", () => {
 
     // Act
     page.click("show-winner");
-    const focusedInside = page.$("winner-modal").contains(page.document.activeElement);
+    const focusedOnClose = page.document.activeElement?.id === "winner-close";
     page.click(page.document.querySelector("#winner-modal .modal__x")!);
-    const afterButton = [winnerOpen(page), page.document.activeElement === reveal];
+    const afterClose = [winnerOpen(page), page.document.activeElement === reveal];
+    page.click("show-winner");
+    page.press("winner-close", "Enter");
+    const afterEnter = [winnerOpen(page), page.document.activeElement === reveal];
     page.click("show-winner");
     page.press(page.document, "Escape");
     const afterEscape = [winnerOpen(page), page.document.activeElement === reveal];
+    page.click("show-winner");
+    page.press(page.document, "Back");
+    const afterBack = [winnerOpen(page), page.document.activeElement === reveal];
+    page.click("show-winner");
+    page.click(page.document.querySelector("#winner-modal .modal__scrim")!);
+    const afterBackdrop = [winnerOpen(page), page.document.activeElement === reveal];
     page.click(page.card(imdbId(1)));
     for (let i = 0; i < 2; i += 1) page.click("rail-vote-dec");
     vote(page, 2, 2);
     page.click("show-winner");
-    const recalculated = page.$("winner-hero").textContent;
+    const recalculated = page.$("winner-title").textContent;
     page.click(page.document.querySelector("#winner-modal .modal__scrim")!);
 
     // Assert
-    expect(focusedInside).toBe(true);
-    expect(afterButton).toEqual([false, true]);
+    expect(focusedOnClose).toBe(true);
+    expect(afterClose).toEqual([false, true]);
+    expect(afterEnter).toEqual([false, true]);
     expect(afterEscape).toEqual([false, true]);
-    expect(recalculated).toContain("Movie 2");
+    expect(afterBack).toEqual([false, true]);
+    expect(afterBackdrop).toEqual([false, true]);
+    expect(recalculated).toBe("Movie 2");
     expect(winnerOpen(page)).toBe(false);
-    expect(page.$("winner-modal").classList.contains("celebrating")).toBe(false);
+    expect(page.$("winner-modal").classList.contains("is-revealing")).toBe(false);
   });
 
   it("traps Tab inside the results dialog", async () => {
@@ -188,11 +207,15 @@ describe("winner reveal", () => {
     vote(page, 1);
     page.click("show-winner");
     const close = page.document.querySelector<HTMLElement>("#winner-modal .modal__x")!;
+    const body = page.$("winner-results-body");
 
     // Act
     page.press(close, "Tab", { shiftKey: true });
+    const backward = page.document.activeElement;
+    page.press(body, "Tab");
 
     // Assert
+    expect(backward).toBe(body);
     expect(page.document.activeElement).toBe(close);
   });
 });
@@ -209,20 +232,45 @@ describe("clear all", () => {
     expect(page.$<HTMLButtonElement>("clear-all").disabled).toBe(true);
   });
 
-  it("Clear all confirms before erasing cards and restores focus after cancel or confirm", async () => {
+  it("Clear all opens on Cancel, preserves the board for every cancel route, and focuses Add after confirm", async () => {
     // Arrange
     const page = await boardOf(3, 4);
     vote(page, 1, 2);
 
     // Act
     page.click("clear-all");
-    const opened = [page.$("clear-modal").hidden, page.document.activeElement?.id];
-    page.click(page.document.querySelector<HTMLElement>("#clear-modal [data-close]")!);
-    const canceled = [
+    const openedOnCancel = page.document.activeElement?.classList.contains("modal__cancel");
+    page.click(page.document.querySelector<HTMLElement>("#clear-modal .modal__cancel")!);
+    const canceledByButton = [
       page.$("clear-modal").hidden,
       page.document.activeElement === page.$("clear-all"),
       page.cards().length,
     ];
+
+    page.click("clear-all");
+    page.click(page.document.querySelector<HTMLElement>("#clear-modal .modal__x")!);
+    const canceledByClose = [
+      page.$("clear-modal").hidden,
+      page.document.activeElement === page.$("clear-all"),
+      page.cards().length,
+    ];
+
+    page.click("clear-all");
+    page.press(page.document.activeElement!, "Escape");
+    const canceledByEscape = [
+      page.$("clear-modal").hidden,
+      page.document.activeElement === page.$("clear-all"),
+      page.cards().length,
+    ];
+
+    page.click("clear-all");
+    page.press(page.document.activeElement!, "Back");
+    const canceledByBack = [
+      page.$("clear-modal").hidden,
+      page.document.activeElement === page.$("clear-all"),
+      page.cards().length,
+    ];
+
     page.click("clear-all");
     page.click("clear-confirm");
     const confirmed = [
@@ -232,8 +280,11 @@ describe("clear all", () => {
     ];
 
     // Assert
-    expect(opened).toEqual([false, "clear-confirm"]);
-    expect(canceled).toEqual([true, true, 3]);
+    expect(openedOnCancel).toBe(true);
+    expect(canceledByButton).toEqual([true, true, 3]);
+    expect(canceledByClose).toEqual([true, true, 3]);
+    expect(canceledByEscape).toEqual([true, true, 3]);
+    expect(canceledByBack).toEqual([true, true, 3]);
     expect(confirmed).toEqual([true, true, 0]);
     expect(page.document.querySelector(".menu__empty")).not.toBeNull();
     expect(page.window.localStorage.getItem("shortlistBoard.v1")).toBeNull();

@@ -5,23 +5,23 @@
   "headers": {
     "access-control-allow-origin": "*",
     "access-control-expose-headers": "*",
-    "age": "1760",
+    "age": "20",
     "alt-svc": "h3=\":443\"; ma=86400",
-    "cache-control": "public, max-age=19400",
+    "cache-control": "public, max-age=11523",
     "content-encoding": "gzip",
     "content-type": "application/json;charset=utf-8",
-    "date": "Tue, 29 Dec 2026 17:31:23 GMT",
-    "etag": "W/\"1f2bb4b83c6d289e0eaf513af21e43284874652cf8621e9d79323a57ffefb468\"",
+    "date": "Fri, 01 Jan 2027 04:35:45 GMT",
+    "etag": "W/\"89c29da6cae624207a0c536dada36f33860f232b4482eca044602a459c91b521\"",
     "server": "openresty",
-    "via": "1.1 7ef743b31ab731d2b00f0c27f6dc7dbe.cloudfront.net (CloudFront)",
-    "x-amz-cf-id": "LvlLCd2hz9icEUlZkzE5-OebXddV0n--gJioBJibXITP8noMHDKJRQ==",
+    "via": "1.1 3c93de06449f6420eaa84a77e49d81ce.cloudfront.net (CloudFront)",
+    "x-amz-cf-id": "GcAYO9GVz8IGpZigzKYftU3cMLihvDOhuC_CFVSAXybK5Hsf__LwsQ==",
     "x-amz-cf-pop": "MIA50-P7",
-    "x-az": "us-east-1a",
+    "x-az": "us-east-1b",
     "x-cache": "Hit from cloudfront",
     "x-gateway-cache-status": "HIT",
-    "x-task-id": "787f00082ccc4161b68fab92d1085a21"
+    "x-task-id": "9bc32744820e46bfb040cd52aede419c"
   },
-  "body": "{\"movie_results\":[],\"person_results\":[],\"tv_results\":[{\"adult\":false,\"backdrop_path\":\"/4rBugdmBu7ZgrWnh5Gp5qgwvdQ.jpg\",\"genre_ids\":[80,18,35],\"id\":296244,\"origin_country\":[\"US\"],\"original_language\":\"en\",\"original_name\":\"Frisco King\",\"overview\":\"New Orleans gangster Russell Lee Washington Jr. lands in Frisco, Texas, where he transforms small hustles into big business, with the help of an ambitious protégé, a loyal driver, and a growing network of eccentric partners.\",\"popularity\":72.3075,\"poster_path\":\"/9wNdTWthGpTZZaOBKlO07pK77pU.jpg\",\"first_air_date\":\"2026-12-18\",\"softcore\":false,\"name\":\"Frisco King\",\"vote_average\":8.2,\"vote_count\":34,\"media_type\":\"tv\"}],\"tv_episode_results\":[],\"tv_season_results\":[]}",
+  "body": "{\"movie_results\":[],\"person_results\":[],\"tv_results\":[{\"adult\":false,\"backdrop_path\":\"/4rBugdmBu7ZgrWnh5Gp5qgwvdQ.jpg\",\"genre_ids\":[80,18,35],\"id\":296244,\"origin_country\":[\"US\"],\"original_language\":\"en\",\"original_name\":\"Frisco King\",\"overview\":\"New Orleans gangster Russell Lee Washington Jr. lands in Frisco, Texas, where he transforms small hustles into big business, with the help of an ambitious protégé, a loyal driver, and a growing network of eccentric partners.\",\"popularity\":63.8034,\"poster_path\":\"/9wNdTWthGpTZZaOBKlO07pK77pU.jpg\",\"first_air_date\":\"2026-12-18\",\"softcore\":false,\"name\":\"Frisco King\",\"vote_average\":8.3,\"vote_count\":36,\"media_type\":\"tv\"}],\"tv_episode_results\":[],\"tv_season_results\":[]}",
   "sourceUrl": "https://leandjb.github.io/movies-selector/",
-  "recordedAt": "2026-12-29T18:00:22.181Z"
+  "recordedAt": "2027-01-01T04:35:42.833Z"
 }

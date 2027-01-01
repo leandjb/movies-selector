@@ -29,6 +29,7 @@ export class DetailsPanelController {
   private active: DetailsTab = "watch";
   private origin: HTMLElement | null = null;
   private focusLevel: DetailsFocusLevel = "tab";
+  private readonly closeButton: HTMLElement | null;
   private readonly onTabChange?: (tab: DetailsTab) => void;
   private readonly onClose?: () => void;
 
@@ -43,13 +44,17 @@ export class DetailsPanelController {
       const button = this.document.getElementById(`details-tab-${tab}`);
       button?.addEventListener("click", () => this.setTab(tab));
     }
-    const close = options.closeButtonId
+    this.closeButton = options.closeButtonId
       ? this.document.getElementById(options.closeButtonId)
       : this.document.getElementById("details-close");
-    close?.addEventListener("click", () => this.close());
+    this.closeButton?.addEventListener("click", () => this.close());
     this.panel.addEventListener("keydown", (event) => {
       if (this.isCountryPopoverOpen()) return;
       const target = event.target as HTMLElement | null;
+      if (target === this.closeButton) {
+        this.handleCloseKey(event);
+        return;
+      }
       if (target?.getAttribute("role") === "tab" || target?.id?.startsWith("details-tab-")) {
         this.handleTabKey(event);
         return;
@@ -139,15 +144,29 @@ export class DetailsPanelController {
   }
 
   private handleTabKey(event: KeyboardEvent): void {
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      event.stopPropagation();
+      this.focusLevel = "tab";
+      this.closeButton?.focus();
+      return;
+    }
     if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       event.preventDefault();
       event.stopPropagation();
-      const tabs: DetailsTab[] = ["watch", "about"];
-      const index = tabs.indexOf(this.active);
-      const delta = event.key === "ArrowRight" ? 1 : -1;
-      const next = tabs[(index + delta + tabs.length) % tabs.length]!;
-      this.setTab(next);
-      this.document.getElementById(`details-tab-${next}`)?.focus();
+      if (event.key === "ArrowLeft") {
+        if (this.active === "about") {
+          this.setTab("watch");
+          this.document.getElementById("details-tab-watch")?.focus();
+        }
+        return;
+      }
+      if (this.active === "watch") {
+        this.setTab("about");
+        this.document.getElementById("details-tab-about")?.focus();
+      } else {
+        this.closeButton?.focus();
+      }
       return;
     }
     if (event.key === "ArrowDown") {
@@ -162,6 +181,20 @@ export class DetailsPanelController {
       return;
     }
     if (event.key === "Escape" || event.key === "Back") {
+      event.preventDefault();
+      event.stopPropagation();
+      this.close();
+    }
+  }
+
+  private handleCloseKey(event: KeyboardEvent): void {
+    if (event.key === "ArrowDown" || event.key === "ArrowLeft") {
+      event.preventDefault();
+      event.stopPropagation();
+      this.focusTab();
+      return;
+    }
+    if (event.key === "Enter" || event.key === "Back") {
       event.preventDefault();
       event.stopPropagation();
       this.close();
@@ -184,24 +217,13 @@ export class DetailsPanelController {
     if (event.key === "ArrowDown") {
       event.preventDefault();
       event.stopPropagation();
-      const controls = this.visibleControls(body);
-      if (controls.length > 0) {
-        this.focusControl(controls[0]!);
-      } else if (!this.atLowerScrollBoundary(body)) {
-        this.scrollBody(body, 48);
-      } else {
-        this.focusSourceOrTab();
-      }
+      this.pageBody(body, "down");
       return;
     }
     if (event.key === "ArrowUp") {
       event.preventDefault();
       event.stopPropagation();
-      if (body.scrollTop <= 0) {
-        this.focusTab();
-      } else {
-        this.scrollBody(body, -48);
-      }
+      this.pageBody(body, "up");
     }
   }
 
@@ -220,22 +242,8 @@ export class DetailsPanelController {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       event.stopPropagation();
-      const index = controls.indexOf(control);
-      if (event.key === "ArrowDown") {
-        if (index >= 0 && index + 1 < controls.length) {
-          this.focusControl(controls[index + 1]!);
-        } else {
-          this.focusSourceOrTab();
-        }
-      } else if (index > 0) {
-        this.focusControl(controls[index - 1]!);
-      } else {
-        const body = this.activeBody();
-        if (body) {
-          body.focus();
-          this.focusLevel = "body";
-        }
-      }
+      const body = this.activeBody();
+      if (body) this.pageBody(body, event.key === "ArrowDown" ? "down" : "up", control, controls);
     }
   }
 
@@ -251,16 +259,7 @@ export class DetailsPanelController {
       event.preventDefault();
       event.stopPropagation();
       const body = this.activeBody();
-      if (body) {
-        const controls = this.visibleControls(body);
-        const last = controls[controls.length - 1];
-        if (last) {
-          this.focusControl(last);
-        } else {
-          body.focus();
-          this.focusLevel = "body";
-        }
-      }
+      if (body) this.pageFromSource(body);
     }
   }
 
@@ -292,6 +291,86 @@ export class DetailsPanelController {
   private atLowerScrollBoundary(body: HTMLElement): boolean {
     const maxScroll = Math.max(0, body.scrollHeight - body.clientHeight);
     return body.scrollTop >= maxScroll - 1;
+  }
+
+  private atUpperScrollBoundary(body: HTMLElement): boolean {
+    return body.scrollTop <= 1;
+  }
+
+  private pageBody(
+    body: HTMLElement,
+    direction: "down" | "up",
+    current?: HTMLElement,
+    controls = this.visibleControls(body),
+  ): void {
+    if (direction === "up" && !current && this.atUpperScrollBoundary(body)) {
+      this.focusTab();
+      return;
+    }
+
+    const next = this.nextControlInDirection(body, controls, direction, current);
+    if (next && this.isFullyVisible(body, next)) {
+      this.focusControl(next);
+      return;
+    }
+
+    const canMove = direction === "down"
+      ? !this.atLowerScrollBoundary(body)
+      : !this.atUpperScrollBoundary(body);
+    if (canMove) {
+      const step = Math.max(1, body.clientHeight * 0.75);
+      this.scrollBody(body, direction === "down" ? step : -step);
+      return;
+    }
+    if (direction === "down") {
+      this.focusSourceOrTab();
+    } else {
+      this.focusTab();
+    }
+  }
+
+  private pageFromSource(body: HTMLElement): void {
+    const controls = this.visibleControls(body);
+    const previous = controls[controls.length - 1];
+    if (previous && this.isFullyVisible(body, previous)) {
+      this.focusControl(previous);
+      return;
+    }
+    if (!this.atUpperScrollBoundary(body)) {
+      this.scrollBody(body, -Math.max(1, body.clientHeight * 0.75));
+      return;
+    }
+    this.focusTab();
+  }
+
+  private nextControlInDirection(
+    body: HTMLElement,
+    controls: HTMLElement[],
+    direction: "down" | "up",
+    current?: HTMLElement,
+  ): HTMLElement | undefined {
+    const index = current ? controls.indexOf(current) : -1;
+    if (current) {
+      return direction === "down" ? controls[index + 1] : controls[index - 1];
+    }
+
+    const viewport = body.getBoundingClientRect();
+    if (direction === "down") {
+      return controls.find((control) =>
+        control.getBoundingClientRect().bottom >= viewport.top);
+    }
+    for (let candidate = controls.length - 1; candidate >= 0; candidate -= 1) {
+      if (controls[candidate]!.getBoundingClientRect().top <= viewport.bottom) {
+        return controls[candidate];
+      }
+    }
+    return undefined;
+  }
+
+  private isFullyVisible(body: HTMLElement, control: HTMLElement): boolean {
+    const viewport = body.getBoundingClientRect();
+    const rect = control.getBoundingClientRect();
+    return rect.top >= viewport.top - 1 && rect.bottom <= viewport.bottom + 1;
   }
 
   private focusSourceOrTab(): void {

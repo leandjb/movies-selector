@@ -80,6 +80,7 @@ export class WatchPanelController {
       policy: this.policy,
     });
     this.onStateChange = options.onStateChange;
+    if (!/^[0-9a-f]{32}$/i.test(this.tmdbKey)) this.removeAttribution();
 
     this.document.getElementById("country-control")?.addEventListener("click", () => {
       if (!this.countrySelector) this.mountCountrySelector(this.regions);
@@ -108,6 +109,7 @@ export class WatchPanelController {
     }
 
     this.setState("loading-regions");
+    this.renderLoading();
     const generation = ++this.generation;
     let regions: WatchRegion[] = [];
     try {
@@ -175,6 +177,7 @@ export class WatchPanelController {
       return;
     }
     this.setState("loading-regions");
+    this.renderLoading();
     const regions = await this.regionService.load(force);
     this.regions = regions;
     this.country = regions.length > 0 ? this.regionPolicy.resolve(regions) : "CO";
@@ -243,76 +246,66 @@ export class WatchPanelController {
     const control = this.document.getElementById("country-control");
     if (!control) return;
     const label = this.countryLabel();
-    control.textContent = label;
-    control.setAttribute("aria-label", label);
+    const name = control.querySelector<HTMLElement>(".watch-availability__country-name");
+    const code = control.querySelector<HTMLElement>(".watch-availability__country-code");
+    if (name && code) {
+      name.textContent = this.countryName();
+      code.textContent = ` (${this.country})`;
+    } else {
+      control.textContent = label;
+    }
+    control.setAttribute("aria-label", `Country: ${label}`);
   }
 
   private renderLoading(): void {
-    const status = this.document.getElementById("watch-status");
-    if (status) status.textContent = `Loading watch availability for ${this.countryLabel()}…`;
+    this.setStatus("Loading watch availability.");
+    this.hideMessage();
     this.hideRetry();
     this.setCountryExpanded(false);
-    this.clearProviders();
+    this.showCategories();
+    this.renderCategoryState("watch-streaming", "Loading…");
+    this.renderCategoryState("watch-rent", "Loading…");
   }
 
   private renderKeyless(): void {
-    const status = this.document.getElementById("watch-status");
-    if (status) status.textContent = "Watch availability is unavailable in this build.";
+    const message = "Watch availability is unavailable in this build.";
+    this.setStatus(message);
+    this.showMessage(message);
     this.hideRetry();
     this.setCountryExpanded(false);
-    this.clearProviders();
+    this.hideCategories();
+    this.removeAttribution();
   }
 
   private renderRegionError(): void {
-    const status = this.document.getElementById("watch-status");
-    if (status) status.textContent = "Country information could not be loaded. Colombia (CO) remains selected.";
+    const message = "Country information could not be loaded. Colombia (CO) remains selected.";
+    this.setStatus(message);
+    this.showMessage(message);
     this.showRetry();
+    this.hideCategories();
   }
 
   private renderError(): void {
-    const status = this.document.getElementById("watch-status");
-    if (status) status.textContent = `Watch availability could not be loaded for ${this.countryLabel()}.`;
+    const message = "Watch availability could not be loaded. Try again.";
+    this.setStatus(message);
+    this.showMessage(message);
     this.showRetry();
-    this.renderCategoryError("watch-streaming", "streaming");
-    this.renderCategoryError("watch-rent", "rental");
-  }
-
-  private renderCategoryError(
-    id: string,
-    category: "streaming" | "rental",
-  ): void {
-    const container = this.document.getElementById(id);
-    if (!container) return;
-    replaceContent(container);
-    const error = this.document.createElement("p");
-    error.className = "watch-availability__empty";
-    error.textContent = `${category === "streaming" ? "Streaming" : "Rental"} availability could not be loaded for ${this.countryLabel()}.`;
-    container.append(error);
+    this.hideCategories();
   }
 
   private renderAvailability(availability: WatchAvailability): void {
-    const status = this.document.getElementById("watch-status");
-    if (status) {
-      if (availability.streaming.length === 0 && availability.rent.length === 0) {
-        status.textContent = `No streaming or rental services are listed for ${this.countryLabel()}.`;
-      } else if (availability.streaming.length === 0) {
-        status.textContent = `No streaming services are listed for ${this.countryLabel()}.`;
-      } else if (availability.rent.length === 0) {
-        status.textContent = `No rental services are listed for ${this.countryLabel()}.`;
-      } else {
-        status.textContent = "Watch availability updated.";
-      }
-    }
+    this.setStatus("Watch availability updated.");
+    this.hideMessage();
     this.hideRetry();
     this.setCountryExpanded(false);
-    this.renderCategory("watch-streaming", availability.streaming, "streaming");
-    this.renderCategory("watch-rent", availability.rent, "rental");
+    this.showCategories();
+    this.renderCategory("watch-streaming", availability.streaming);
+    this.renderCategory("watch-rent", availability.rent);
   }
 
   private renderCategory(
     id: string,
     providers: WatchAvailability["streaming"],
-    category: "streaming" | "rental",
   ): void {
     const container = this.document.getElementById(id);
     if (!container) return;
@@ -320,7 +313,7 @@ export class WatchPanelController {
     if (providers.length === 0) {
       const empty = this.document.createElement("p");
       empty.className = "watch-availability__empty";
-      empty.textContent = `No ${category} services are listed for ${this.countryLabel()}.`;
+      empty.textContent = "None listed in this country.";
       container.append(empty);
       return;
     }
@@ -336,11 +329,54 @@ export class WatchPanelController {
     }
   }
 
-  private clearProviders(): void {
-    const streaming = this.document.getElementById("watch-streaming");
-    const rent = this.document.getElementById("watch-rent");
-    if (streaming) replaceContent(streaming);
-    if (rent) replaceContent(rent);
+  private renderCategoryState(id: string, text: string): void {
+    const container = this.document.getElementById(id);
+    if (!container) return;
+    replaceContent(container);
+    const state = this.document.createElement("p");
+    state.className = "watch-availability__empty";
+    state.textContent = text;
+    container.append(state);
+  }
+
+  private showCategories(): void {
+    this.setCategoriesHidden(false);
+  }
+
+  private hideCategories(): void {
+    this.setCategoriesHidden(true);
+  }
+
+  private removeAttribution(): void {
+    this.document.querySelector(".watch-availability__attribution")?.remove();
+  }
+
+  private setCategoriesHidden(hidden: boolean): void {
+    this.document.querySelectorAll<HTMLElement>(".watch-availability__category")
+      .forEach((category) => {
+        category.hidden = hidden;
+      });
+    const separator = this.document.querySelector<HTMLElement>(".watch-availability__separator");
+    if (separator) separator.hidden = hidden;
+  }
+
+  private setStatus(text: string): void {
+    const status = this.document.getElementById("watch-status");
+    if (status) status.textContent = text;
+  }
+
+  private showMessage(text: string): void {
+    const message = this.document.getElementById("watch-message");
+    if (!message) return;
+    message.textContent = text;
+    message.hidden = false;
+  }
+
+  private hideMessage(): void {
+    const message = this.document.getElementById("watch-message");
+    if (!message) return;
+    replaceContent(message);
+    message.hidden = true;
   }
 
   private showRetry(): void {
@@ -354,12 +390,15 @@ export class WatchPanelController {
   }
 
   private countryLabel(): string {
+    return `${this.countryName()} (${this.country})`;
+  }
+
+  private countryName(): string {
     const found = this.regions.find((region) => region.code === this.country);
-    const name = found?.name
+    return found?.name
       ?? (this.country === "ES" ? "Spain"
         : this.country === "RU" ? "Russia"
           : "Colombia");
-    return `${name} (${this.country})`;
   }
 
   private setCountryExpanded(expanded: boolean): void {

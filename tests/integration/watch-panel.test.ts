@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { http, HttpResponse } from "msw";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import DetailsPanel from "../../src/components/DetailsPanel.astro";
 import WatchAvailability from "../../src/components/WatchAvailability.astro";
 import { loadPage, renderAstro } from "../support/render";
@@ -8,6 +10,26 @@ import { readyMovie } from "../support/fixtures";
 import { installNetwork, server, world } from "../support/msw";
 
 installNetwork();
+
+const recordedRegions = JSON.parse(
+  JSON.parse(
+    readFileSync(
+      join(process.cwd(), "tests/fixtures/e2e/api-themoviedb-org-3-watch-providers-regions-d3d2a898.json"),
+      "utf8",
+    ),
+  ).body,
+).results as { iso_3166_1: string; english_name: string }[];
+
+function watchVisibleText(page: Awaited<ReturnType<typeof openBoard>>): string {
+  const clone = page.$("watch-availability").cloneNode(true) as HTMLElement;
+  clone.querySelector("#watch-status")?.remove();
+  clone.querySelectorAll<HTMLElement>("[hidden]").forEach((element) => element.remove());
+  return clone.textContent?.replace(/\s+/g, " ").trim() ?? "";
+}
+
+function textOccurrences(text: string, phrase: string): number {
+  return text.split(phrase).length - 1;
+}
 
 describe("details watch panel rendering", () => {
   it("text-only Streaming/Rent chips: renders categories, country control, attribution, and no provider logos", async () => {
@@ -18,14 +40,30 @@ describe("details watch panel rendering", () => {
     const dom = loadPage(html);
     const panel = dom.window.document.getElementById("details-panel");
     const text = panel?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+    const attribution = panel?.querySelector(".watch-availability__attribution");
+    const marks = [...(attribution?.querySelectorAll<HTMLImageElement>("img") ?? [])];
+    const markSources = marks.map((mark) => mark.getAttribute("src"));
+    const markAlternatives = marks.map((mark) => mark.getAttribute("alt"));
+    const markTabIndexes = marks.map((mark) => mark.getAttribute("tabindex"));
+    const markup = attribution?.innerHTML ?? "";
+    const notice = "Data from TMDB and JustWatch. This product uses the TMDB API but is not endorsed or certified by TMDB.";
 
     // Assert
     expect(text).toContain("Watch");
     expect(text).toContain("About");
     expect(text).toContain("Streaming");
     expect(text).toContain("Rent");
-    expect(text).toContain("Provider data and links are provided by TMDB");
-    expect(panel?.querySelector("img")).toBeNull();
+    expect(attribution?.textContent?.replace(/\s+/g, " ").trim()).toBe(notice);
+    expect(markSources).toEqual([
+      "/movies-selector/attribution/tmdb.svg",
+      "/movies-selector/attribution/justwatch.svg",
+    ]);
+    expect(markAlternatives).toEqual(["", ""]);
+    expect(markTabIndexes).toEqual([null, null]);
+    expect(markup.indexOf("tmdb.svg")).toBeLessThan(markup.indexOf("TMDB</span>"));
+    expect(markup.indexOf("justwatch.svg")).toBeLessThan(markup.indexOf("JustWatch</span>"));
+    expect(panel?.querySelector("#details-about-panel")?.textContent).not.toContain(notice);
+    expect(panel?.querySelectorAll("#watch-availability img")).toHaveLength(2);
     expect(panel?.querySelector("#details-tab-links")).toBeNull();
     expect(panel?.querySelector("#details-links-panel")).toBeNull();
     expect(panel?.querySelector("#details-panel-meta")).toBeNull();
@@ -71,6 +109,84 @@ describe("details watch panel rendering", () => {
       // Assert
       expect(page.$("details-panel").hidden).toBe(false);
       expect(page.$("country-selector").hidden).toBe(false);
+    });
+
+    it("country list selects Zambia by click and Argentina by touch while preserving focus and Details", async () => {
+      // Arrange
+      world.regions.set("regions", { results: recordedRegions });
+      world.tmdb.set("tt0000050", {
+        tmdbId: 1050,
+        mediaType: "movie",
+        title: "Full Country List",
+        year: 2000,
+      });
+      world.providers.set("movie-1050", {
+        CO: { flatrate: [], rent: [] },
+        ZM: { flatrate: [], rent: [] },
+        AR: { flatrate: [], rent: [] },
+      });
+      const page = await openBoard({
+        tmdbKey: "ab".repeat(16),
+        storage: {
+          "shortlistBoard.v1": JSON.stringify([
+            readyMovie({
+              id: "tt0000050",
+              title: "Full Country List",
+              year: 2000,
+              tmdbId: 1050,
+            }),
+          ]),
+          "watchRegion.v1": "CO",
+        },
+      });
+      page.press(page.card("tt0000050"), "Enter");
+      await page.idle();
+      page.click("country-control");
+      const zambia = [...page.document.querySelectorAll<HTMLElement>("#country-list [data-code]")]
+        .find((item) => item.dataset.code === "ZM")!;
+
+      // Act
+      page.click(zambia);
+      await new Promise((resolve) => page.window.setTimeout(resolve, 500));
+      const afterClick = {
+        country: page.window.localStorage.getItem("watchRegion.v1"),
+        closed: page.$("country-selector").hidden,
+        focus: page.document.activeElement?.id,
+      };
+      page.click("country-control");
+      const argentina = [...page.document.querySelectorAll<HTMLElement>("#country-list [data-code]")]
+        .find((item) => item.dataset.code === "AR")!;
+      argentina.dispatchEvent(new page.window.Event("touchstart", {
+        bubbles: true,
+        cancelable: true,
+      }));
+      await new Promise((resolve) => page.window.setTimeout(resolve, 500));
+      const afterTouch = {
+        country: page.window.localStorage.getItem("watchRegion.v1"),
+        closed: page.$("country-selector").hidden,
+        focus: page.document.activeElement?.id,
+      };
+      page.click("country-control");
+      const active = page.document.activeElement as HTMLElement | null;
+      page.press(active!, "ArrowLeft");
+      page.press(active!, "ArrowRight");
+
+      // Assert
+      expect(page.$("country-selector").textContent).toContain("Choose country");
+      expect(afterClick).toEqual({
+        country: "ZM",
+        closed: true,
+        focus: "country-control",
+      });
+      expect(afterTouch).toEqual({
+        country: "AR",
+        closed: true,
+        focus: "country-control",
+      });
+      expect(page.document.activeElement).toBe(active);
+      expect(active?.dataset.code).toBe("AR");
+      expect(page.$("country-selector").hidden).toBe(false);
+      expect(page.$("details-panel").hidden).toBe(false);
     });
 
     it("Spain and Russia show category-specific provider states and rapid switching stays stale-safe", async () => {
@@ -125,6 +241,8 @@ describe("details watch panel rendering", () => {
         streaming: page.$("watch-streaming").textContent,
         rent: page.$("watch-rent").textContent,
         status: page.$("watch-status").textContent,
+        statusHidden: page.$("watch-status").classList.contains("sr-only"),
+        visible: watchVisibleText(page),
       };
       page.click("country-control");
       const russia = [...page.document.querySelectorAll<HTMLElement>("[data-code]")]
@@ -136,34 +254,127 @@ describe("details watch panel rendering", () => {
         streaming: page.$("watch-streaming").textContent,
         rent: page.$("watch-rent").textContent,
         status: page.$("watch-status").textContent,
+        statusHidden: page.$("watch-status").classList.contains("sr-only"),
+        visible: watchVisibleText(page),
       };
 
       // Assert
       expect(spainState.control).toBe("Spain (ES)");
-      expect(spainState.status).toBe("No rental services are listed for Spain (ES).");
+      expect(spainState.status).toBe("Watch availability updated.");
+      expect(spainState.statusHidden).toBe(true);
       expect(spainState.streaming).toBe("Netflix");
-      expect(spainState.rent).toBe("No rental services are listed for Spain (ES).");
+      expect(spainState.rent).toBe("None listed in this country.");
+      expect(textOccurrences(spainState.visible, "Spain (ES)")).toBe(1);
+      expect(textOccurrences(spainState.visible, "None listed in this country.")).toBe(1);
       expect(russiaState.control).toBe("Russia (RU)");
-      expect(russiaState.streaming).toBe("No streaming services are listed for Russia (RU).");
+      expect(russiaState.status).toBe("Watch availability updated.");
+      expect(russiaState.statusHidden).toBe(true);
+      expect(russiaState.streaming).toBe("None listed in this country.");
       expect(russiaState.rent).toBe("Apple TV");
-      expect(russiaState.status).toBe("No streaming services are listed for Russia (RU).");
+      expect(textOccurrences(russiaState.visible, "Russia (RU)")).toBe(1);
+      expect(textOccurrences(russiaState.visible, "None listed in this country.")).toBe(1);
+    });
+
+    it("UAE and GB responses never repeat visible state or country copy", async () => {
+      // Arrange
+      world.tmdb.set("tt0000006", {
+        tmdbId: 1006,
+        mediaType: "movie",
+        title: "Regional Empty States",
+        year: 1997,
+      });
+      world.regions.set("regions", {
+        results: [
+          { iso_3166_1: "AE", english_name: "United Arab Emirates" },
+          { iso_3166_1: "GB", english_name: "United Kingdom" },
+        ],
+      });
+      world.providers.set("movie-1006", {
+        AE: { flatrate: [], rent: [] },
+        GB: { flatrate: [{ provider_id: 8, provider_name: "Disney Plus" }], rent: [] },
+      });
+      const page = await openBoard({
+        tmdbKey: "ab".repeat(16),
+        storage: {
+          "shortlistBoard.v1": JSON.stringify([readyMovie({
+            id: "tt0000006",
+            title: "Regional Empty States",
+            year: 1997,
+            tmdbId: 1006,
+            mediaType: "movie",
+          })]),
+          "watchRegion.v1": "AE",
+        },
+      });
+
+      // Act
+      page.press(page.card("tt0000006"), "Enter");
+      await page.idle();
+      await new Promise((resolve) => page.window.setTimeout(resolve, 500));
+      const uae = {
+        control: page.$("country-control").textContent,
+        streaming: page.$("watch-streaming").textContent,
+        rent: page.$("watch-rent").textContent,
+        status: page.$("watch-status").textContent,
+        statusHidden: page.$("watch-status").classList.contains("sr-only"),
+        visible: watchVisibleText(page),
+      };
+      page.click("country-control");
+      const unitedKingdom = [...page.document.querySelectorAll<HTMLElement>("[data-code]")]
+        .find((item) => item.dataset.code === "GB");
+      unitedKingdom?.dispatchEvent(new page.window.MouseEvent("click", { bubbles: true }));
+      await new Promise((resolve) => page.window.setTimeout(resolve, 500));
+      const gb = {
+        control: page.$("country-control").textContent,
+        streaming: page.$("watch-streaming").textContent,
+        rent: page.$("watch-rent").textContent,
+        status: page.$("watch-status").textContent,
+        statusHidden: page.$("watch-status").classList.contains("sr-only"),
+        visible: watchVisibleText(page),
+      };
+
+      // Assert
+      expect(uae.control).toBe("United Arab Emirates (AE)");
+      expect(uae.streaming).toBe("None listed in this country.");
+      expect(uae.rent).toBe("None listed in this country.");
+      expect(uae.status).toBe("Watch availability updated.");
+      expect(uae.statusHidden).toBe(true);
+      expect(textOccurrences(uae.visible, "United Arab Emirates")).toBe(1);
+      expect(textOccurrences(uae.visible, "None listed in this country.")).toBe(2);
+      expect(gb.control).toBe("United Kingdom (GB)");
+      expect(gb.streaming).toBe("Disney Plus");
+      expect(gb.rent).toBe("None listed in this country.");
+      expect(gb.status).toBe("Watch availability updated.");
+      expect(gb.statusHidden).toBe(true);
+      expect(textOccurrences(gb.visible, "United Kingdom")).toBe(1);
+      expect(textOccurrences(gb.visible, "None listed in this country.")).toBe(1);
     });
 
     it("Both-empty ES/RU and series fixtures render honest category states", async () => {
       // Arrange
-      world.tmdb.set("tt0000006", { tmdbId: 1006, mediaType: "movie", title: "Empty Movie", year: 1997 });
-      world.tmdb.set("tt0000007", { tmdbId: 1396, mediaType: "tv", title: "Series Example", year: 2011 });
+      world.tmdb.set("tt0000022", {
+        tmdbId: 1022,
+        mediaType: "movie",
+        title: "Both Empty",
+        year: 2013,
+      });
+      world.tmdb.set("tt0000023", {
+        tmdbId: 1023,
+        mediaType: "tv",
+        title: "Regional Series",
+        year: 2014,
+      });
       world.regions.set("regions", {
         results: [
           { iso_3166_1: "ES", english_name: "Spain" },
           { iso_3166_1: "RU", english_name: "Russia" },
         ],
       });
-      world.providers.set("movie-1006", {
+      world.providers.set("movie-1022", {
         ES: { flatrate: [], rent: [] },
         RU: { flatrate: [], rent: [] },
       });
-      world.providers.set("tv-1396", {
+      world.providers.set("tv-1023", {
         ES: { flatrate: [{ provider_id: 8, provider_name: "Series Spain" }], rent: [] },
         RU: { flatrate: [], rent: [{ provider_id: 2, provider_name: "Series Russia" }] },
       });
@@ -171,27 +382,41 @@ describe("details watch panel rendering", () => {
         tmdbKey: "ab".repeat(16),
         storage: {
           "shortlistBoard.v1": JSON.stringify([
-            readyMovie({ id: "tt0000006", title: "Empty Movie", year: 1997, tmdbId: 1006, mediaType: "movie" }),
-            readyMovie({ id: "tt0000007", title: "Series Example", year: 2011, tmdbId: 1396, mediaType: "tv" }),
+            readyMovie({
+              id: "tt0000022",
+              title: "Both Empty",
+              year: 2013,
+              tmdbId: 1022,
+              mediaType: "movie",
+            }),
+            readyMovie({
+              id: "tt0000023",
+              title: "Regional Series",
+              year: 2014,
+              tmdbId: 1023,
+              mediaType: "tv",
+            }),
           ]),
+          "watchRegion.v1": "ES",
         },
       });
 
       // Act
-      page.press(page.card("tt0000006"), "Enter");
+      page.press(page.card("tt0000022"), "Enter");
       await page.idle();
-      page.click("country-control");
-      const spain = [...page.document.querySelectorAll<HTMLElement>("[data-code]")]
-        .find((item) => item.dataset.code === "ES");
-      spain?.dispatchEvent(new page.window.MouseEvent("click", { bubbles: true }));
       await new Promise((resolve) => page.window.setTimeout(resolve, 500));
       const emptyMovie = {
         streaming: page.$("watch-streaming").textContent,
         rent: page.$("watch-rent").textContent,
       };
       page.press(page.document, "Escape");
-      page.press(page.card("tt0000007"), "Enter");
+      page.press(page.card("tt0000023"), "Enter");
       await page.idle();
+      await new Promise((resolve) => page.window.setTimeout(resolve, 500));
+      const seriesSpain = {
+        streaming: page.$("watch-streaming").textContent,
+        rent: page.$("watch-rent").textContent,
+      };
       page.click("country-control");
       const russia = [...page.document.querySelectorAll<HTMLElement>("[data-code]")]
         .find((item) => item.dataset.code === "RU");
@@ -203,9 +428,11 @@ describe("details watch panel rendering", () => {
       };
 
       // Assert
-      expect(emptyMovie.streaming).toBe("No streaming services are listed for Spain (ES).");
-      expect(emptyMovie.rent).toBe("No rental services are listed for Spain (ES).");
-      expect(seriesRussia.streaming).toBe("No streaming services are listed for Russia (RU).");
+      expect(emptyMovie.streaming).toBe("None listed in this country.");
+      expect(emptyMovie.rent).toBe("None listed in this country.");
+      expect(seriesSpain.streaming).toBe("Series Spain");
+      expect(seriesSpain.rent).toBe("None listed in this country.");
+      expect(seriesRussia.streaming).toBe("None listed in this country.");
       expect(seriesRussia.rent).toBe("Series Russia");
     });
 
@@ -218,10 +445,9 @@ describe("details watch panel rendering", () => {
           { iso_3166_1: "RU", english_name: "Russia" },
         ],
       });
-      let providerRequests = 0;
+      let providersFail = true;
       server.use(http.get("https://api.themoviedb.org/3/movie/1008/watch/providers", () => {
-        providerRequests += 1;
-        if (providerRequests <= 2) return new HttpResponse(null, { status: 500 });
+        if (providersFail) return new HttpResponse(null, { status: 500 });
         return HttpResponse.json({
           results: {
             RU: { flatrate: [], rent: [{ provider_id: 2, provider_name: "Retry Russia" }] },
@@ -249,7 +475,12 @@ describe("details watch panel rendering", () => {
       const failed = {
         status: page.$("watch-status").textContent,
         retryHidden: page.$<HTMLButtonElement>("watch-retry").hidden,
+        statusHidden: page.$("watch-status").classList.contains("sr-only"),
+        streamingHidden: page.$("watch-streaming").closest<HTMLElement>(".watch-availability__category")?.hidden,
+        rentHidden: page.$("watch-rent").closest<HTMLElement>(".watch-availability__category")?.hidden,
+        visible: watchVisibleText(page),
       };
+      providersFail = false;
       page.click("watch-retry");
       await new Promise((resolve) => page.window.setTimeout(resolve, 500));
       const recovered = {
@@ -260,10 +491,14 @@ describe("details watch panel rendering", () => {
       };
 
       // Assert
-      expect(failed.status).toBe("Watch availability could not be loaded for Russia (RU).");
+      expect(failed.status).toBe("Watch availability could not be loaded. Try again.");
       expect(failed.retryHidden).toBe(false);
-      expect(recovered.status).toBe("No streaming services are listed for Russia (RU).");
-      expect(recovered.streaming).toBe("No streaming services are listed for Russia (RU).");
+      expect(failed.statusHidden).toBe(true);
+      expect(failed.streamingHidden).toBe(true);
+      expect(failed.rentHidden).toBe(true);
+      expect(textOccurrences(failed.visible, failed.status ?? "")).toBe(1);
+      expect(recovered.status).toBe("Watch availability updated.");
+      expect(recovered.streaming).toBe("None listed in this country.");
       expect(recovered.rent).toBe("Retry Russia");
       expect(recovered.retryHidden).toBe(true);
     });
@@ -317,7 +552,7 @@ describe("details watch panel rendering", () => {
       // Assert
       expect(finalState.control).toBe("Spain (ES)");
       expect(finalState.streaming).toBe("Final Spain");
-      expect(finalState.rent).toBe("No rental services are listed for Spain (ES).");
+      expect(finalState.rent).toBe("None listed in this country.");
     });
   });
 
@@ -333,7 +568,83 @@ describe("details watch panel rendering", () => {
     // Assert
     expect(status?.getAttribute("role")).toBe("status");
     expect(status?.getAttribute("aria-live")).toBe("polite");
+    expect(status?.classList.contains("sr-only")).toBe(true);
     expect(retry.hidden).toBe(true);
+  });
+
+  it("loading renders one hidden announcement and one state per category", async () => {
+    // Arrange
+    world.tmdb.set("tt0000019", {
+      tmdbId: 1019,
+      mediaType: "movie",
+      title: "Loading State",
+      year: 2010,
+    });
+    const page = await openBoard({
+      tmdbKey: "ab".repeat(16),
+      storage: {
+        "shortlistBoard.v1": JSON.stringify([readyMovie({
+          id: "tt0000019",
+          title: "Loading State",
+          year: 2010,
+          tmdbId: 1019,
+        })]),
+      },
+    });
+
+    // Act
+    page.press(page.card("tt0000019"), "Enter");
+    const state = {
+      status: page.$("watch-status").textContent,
+      statusHidden: page.$("watch-status").classList.contains("sr-only"),
+      streaming: page.$("watch-streaming").textContent,
+      rent: page.$("watch-rent").textContent,
+      visible: watchVisibleText(page),
+    };
+
+    // Assert
+    expect(state.status).toBe("Loading watch availability.");
+    expect(state.statusHidden).toBe(true);
+    expect(state.streaming).toBe("Loading…");
+    expect(state.rent).toBe("Loading…");
+    expect(textOccurrences(state.visible, "Loading…")).toBe(2);
+  });
+
+  it("keyless builds show one explanation and hide both provider categories", async () => {
+    // Arrange
+    const page = await openBoard({
+      tmdbKey: "",
+      storage: {
+        "shortlistBoard.v1": JSON.stringify([readyMovie({
+          id: "tt0000021",
+          title: "Keyless State",
+          year: 2012,
+          tmdbId: 1021,
+        })]),
+      },
+    });
+
+    // Act
+    page.press(page.card("tt0000021"), "Enter");
+    const state = {
+      control: page.$("country-control").textContent,
+      status: page.$("watch-status").textContent,
+      statusHidden: page.$("watch-status").classList.contains("sr-only"),
+      visible: watchVisibleText(page),
+      streamingHidden: page.$("watch-streaming").closest<HTMLElement>(".watch-availability__category")?.hidden,
+      rentHidden: page.$("watch-rent").closest<HTMLElement>(".watch-availability__category")?.hidden,
+      attribution: page.document.querySelector(".watch-availability__attribution"),
+    };
+
+    // Assert
+    expect(state.control).toBe("Colombia (CO)");
+    expect(state.status).toBe("Watch availability is unavailable in this build.");
+    expect(state.statusHidden).toBe(true);
+    expect(state.streamingHidden).toBe(true);
+    expect(state.rentHidden).toBe(true);
+    expect(state.attribution).toBeNull();
+    expect(textOccurrences(state.visible, "Watch availability is unavailable in this build.")).toBe(1);
+    expect(textOccurrences(state.visible, "Colombia (CO)")).toBe(1);
   });
 
   it("click selection synchronizes an open panel and closes back to the latest card", async () => {
@@ -619,7 +930,7 @@ describe("details watch panel rendering", () => {
 
     // Assert
     expect(text).toContain("Details are loading.");
-    expect(text).not.toContain("Collateral");
+    expect(text).toContain("Collateral");
     expect(text).not.toContain("2004");
     expect(text).not.toContain("7.9");
     expect(page.document.querySelector("#details-panel-overview")).toBeNull();
@@ -663,7 +974,7 @@ describe("details watch panel rendering", () => {
     const text = page.$("details-about-panel").textContent?.replace(/\s+/g, " ").trim() ?? "";
 
     // Assert
-    expect(text).not.toContain("Unknown Fields");
+    expect(text).toContain("Unknown Fields");
     expect(text).not.toContain("2026");
     expect(page.document.querySelector("#details-panel-poster")).toBeNull();
     expect(page.document.querySelector("#details-panel-score")).toBeNull();

@@ -47,6 +47,7 @@ export class SpatialFocusController {
       items: zone.items.filter((item) => !item.hidden && !item.hasAttribute("disabled")),
     }));
     this.onZoneChange = options.onZoneChange;
+    this.document.addEventListener("focusin", this.revealFocusedElement);
   }
 
   get zoneNames(): string[] {
@@ -159,4 +160,10 @@ export class SpatialFocusController {
     item.focus();
     this.onZoneChange?.(zone!.name, this.activeIndex);
   }
+
+  private readonly revealFocusedElement = (event: FocusEvent): void => {
+    const target = event.target as HTMLElement | null;
+    if (!target || typeof target.scrollIntoView !== "function") return;
+    target.scrollIntoView({ block: "nearest", inline: "nearest" });
+  };
 }

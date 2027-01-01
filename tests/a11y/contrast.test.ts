@@ -7,6 +7,25 @@ beforeEach(() => world.reset());
 afterAll(closeBrowser);
 
 describe("pixel-sampled contrast", () => {
+  it("Both recipes and passive readiness meet text contrast", async () => {
+    // Arrange
+    movieFixtures(1);
+    const session = await openSession({ storage: savedSession(1, { budget: 4, votes: {} }) });
+    await session.page.goto(sites().keyed);
+    await settle(session.page);
+
+    // Act
+    const findings = [
+      await measureText(session.page, "#rail-details"),
+      await measureText(session.page, ".badge--year"),
+      await measureText(session.page, "#show-winner"),
+    ];
+    await session.close();
+
+    // Assert
+    expect(findings.filter((finding) => finding.ratio < finding.required).map(format)).toEqual([]);
+  });
+
   it("Incomplete state contrast is measured", async () => {
     // Arrange
     movieFixtures(1);

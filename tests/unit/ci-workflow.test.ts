@@ -86,18 +86,39 @@ describe("CI workflow", () => {
     expect(needsOf(jobs.deploy!)).toContain("compose");
   });
 
-  it("runs the accessibility level in the Playwright image that matches the pinned playwright version", () => {
+  it("Toolchain smoke gates the build and deployment", () => {
     // Arrange
-    const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { devDependencies: Record<string, string> };
-    const version = pkg.devDependencies.playwright!;
+    const toolchain = jobs["toolchain-smoke"]!;
 
     // Act
-    const image = jobs.a11y!.container;
+    const text = toolchain ? stepsText(toolchain) : "";
 
     // Assert
-    expect(image).toBe("mcr.microsoft.com/playwright:v1.66.0-noble");
-    expect(image).toContain(`mcr.microsoft.com/playwright:v${version}`);
-    expect(stepsText(jobs.a11y!)).toContain("pnpm test:a11y");
+    expect(toolchain["runs-on"]).toBe("ubuntu-latest");
+    expect(toolchain.container).toBeUndefined();
+    expect(text).toContain("pnpm test:toolchain");
+    expect(needsOf(jobs.build!)).toContain("toolchain-smoke");
+    expect(needsOf(jobs.deploy!)).toContain("toolchain-smoke");
+  });
+
+  it("runs accessibility and end-to-end jobs through Compose without nested Node setup", () => {
+    // Arrange
+    const accessibility = jobs.a11y!;
+    const endToEnd = jobs.e2e!;
+
+    // Act
+    const accessibilityText = stepsText(accessibility);
+    const endToEndText = stepsText(endToEnd);
+    const setupNodes = [accessibility, endToEnd].flatMap((job) =>
+      (job.steps ?? []).filter((step) => step.uses === "actions/setup-node@v4"),
+    );
+
+    // Assert
+    expect(accessibility.container).toBeUndefined();
+    expect(endToEnd.container).toBeUndefined();
+    expect(accessibilityText).toContain("docker compose run --rm browser-test");
+    expect(endToEndText).toContain("docker compose run --rm e2e");
+    expect(setupNodes).toEqual([]);
   });
 
   it("Legacy engine image derives from the pinned image", () => {
@@ -116,6 +137,7 @@ describe("CI workflow", () => {
   it("Cross-browser engines come from the image", () => {
     // Arrange
     const compose = readFileSync(join(ROOT, "compose.yaml"), "utf8");
+    const dockerfile = readFileSync(join(ROOT, "Dockerfile"), "utf8");
     const text = compose.replace(/\s+/g, " ");
 
     // Act
@@ -123,7 +145,8 @@ describe("CI workflow", () => {
 
     // Assert
     expect(text).toContain("e2e:");
-    expect(text).toContain("image: mcr.microsoft.com/playwright:v1.66.0-noble");
+    expect(text).toContain("target: browser-toolchain");
+    expect(dockerfile).toContain("FROM mcr.microsoft.com/playwright:v1.66.0-noble AS browser-toolchain");
     expect(servicesInstallBrowsers).toBe(false);
   });
 
@@ -173,12 +196,12 @@ describe("CI workflow", () => {
     const gatedNeeds = [needsOf(jobs.build!), needsOf(jobs.deploy!)];
 
     // Assert
-    expect(modern?.container).toBe("mcr.microsoft.com/playwright:v1.66.0-noble");
-    expect(modern?.env?.HOME).toBe("/root");
+    expect(modern?.container).toBeUndefined();
     expect(matrix).toContain("chromium");
     expect(matrix).toContain("firefox");
     expect(matrix).toContain("webkit");
-    expect(modernText).toContain("pnpm test:e2e");
+    expect(modernText).toContain("docker compose run --rm e2e");
+    expect(JSON.stringify(modern)).toContain("E2E_ENGINES");
     expect(legacyText).toContain("docker compose run --rm e2e-legacy");
     for (const needs of gatedNeeds) {
       expect(needs).toContain("e2e");
@@ -186,20 +209,30 @@ describe("CI workflow", () => {
     }
   });
 
-  it("lints the workflow with actionlint and boots pnpm before unit and integration tests", () => {
+  it("host jobs use the Node file pin and the single bootstrap script", () => {
     // Arrange
-    const unit = jobs["unit-integration"]!;
-    const setupNode = unit.steps?.find((step) => step.uses === "actions/setup-node@v4");
+    const hostJobs = Object.entries(jobs).filter(([, job]) =>
+      (job.steps ?? []).some((step) => step.uses === "actions/setup-node@v4"),
+    );
 
     // Act
+    const drift = hostJobs.flatMap(([name, job]) => {
+      const setupNode = job.steps?.find((step) => step.uses === "actions/setup-node@v4");
+      const text = stepsText(job);
+      return [
+        setupNode?.with?.["node-version-file"] !== ".node-version" ? `${name}: node pin` : "",
+        text.includes("scripts/bootstrap-toolchain.sh") ? "" : `${name}: bootstrap`,
+      ].filter(Boolean);
+    });
+    const unit = jobs["unit-integration"]!;
     const text = stepsText(unit);
     const unitIndex = text.indexOf("pnpm test:unit");
     const integrationIndex = text.indexOf("pnpm test:integration");
 
     // Assert
     expect(unit.container).toBeUndefined();
-    expect(Number(setupNode?.with?.["node-version"])).toBe(24);
-    expect(text).toContain("corepack enable");
+    expect(hostJobs.length).toBeGreaterThan(0);
+    expect(drift).toEqual([]);
     expect(text).toContain("pnpm install --frozen-lockfile");
     expect(unitIndex).toBeGreaterThanOrEqual(0);
     expect(integrationIndex).toBeGreaterThan(unitIndex);

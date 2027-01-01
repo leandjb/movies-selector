@@ -1,11 +1,16 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const PKG = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { packageManager: string };
 const PINNED_PNPM = PKG.packageManager.replace(/^pnpm@/, "");
+const PINNED_NODE = readFileSync(join(ROOT, ".node-version"), "utf8").trim();
+const PINNED_COREPACK = readFileSync(join(ROOT, "scripts/toolchain.env"), "utf8").match(
+  /^COREPACK_VERSION=(.+)$/m,
+)?.[1]!;
 
 const DEFAULT_PREVIEW_PORT = process.env.PREVIEW_PORT || "8080";
 const DEFAULT_DEV_PORT = process.env.DEV_PORT || "4321";
@@ -81,34 +86,90 @@ afterAll(() => {
 
 describe("Docker Compose environment", () => {
   describe("toolchain", () => {
-    it("Pinned versions are reported: Node 24 and the pnpm version pinned in package.json", () => {
+    it("Pinned versions are reported: exact toolchain versions in the test service", () => {
       // Arrange
       const nodeArgs = ["run", "--rm", "test", "node", "--version"];
+      const corepackArgs = ["run", "--rm", "test", "corepack", "--version"];
       const pnpmArgs = ["run", "--rm", "test", "pnpm", "--version"];
 
       // Act
       const nodeVersion = composeOrThrow(nodeArgs);
+      const corepackVersion = composeOrThrow(corepackArgs);
       const pnpmVersion = composeOrThrow(pnpmArgs);
 
       // Assert
-      expect(lastLine(nodeVersion)).toMatch(/^v24\./);
+      expect(lastLine(nodeVersion)).toBe(`v${PINNED_NODE}`);
+      expect(lastLine(corepackVersion)).toBe(PINNED_COREPACK);
       expect(lastLine(pnpmVersion)).toBe(PINNED_PNPM);
+    });
+
+    it("Retained Docker inventory rejects removed artifacts and stale consumers", () => {
+      // Arrange
+      const directory = mkdtempSync(join(tmpdir(), "compose-maintenance-"));
+      const composePath = join(directory, "compose.json");
+      const output = join(directory, "inventory.json");
+      writeFileSync(composePath, composeOrThrow(["config", "--format", "json"]));
+      const script = join(ROOT, "scripts", "docker-maintenance.mjs");
+
+      // Act
+      const result = spawnSync(process.execPath, [
+        script,
+        "audit",
+        "--root",
+        ROOT,
+        "--compose",
+        composePath,
+        "--output",
+        output,
+      ], { cwd: ROOT, encoding: "utf8" });
+      const report = JSON.parse(readFileSync(output, "utf8"));
+      const forbidden = report.removable.filter((artifact: { type: string }) =>
+        ["service", "stage", "volume"].includes(artifact.type),
+      );
+
+      // Assert
+      expect(result.status, runOutput(result)).toBe(0);
+      expect(report.errors).toEqual([]);
+      expect(forbidden).toEqual([]);
+      expect(report.artifacts).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          type: "service",
+          name: "browser-test",
+          state: "retained",
+          consumers: expect.arrayContaining([expect.objectContaining({ source: "readme" })]),
+        }),
+        expect.objectContaining({
+          type: "stage",
+          name: "test",
+          state: "retained",
+        }),
+      ]));
+      rmSync(directory, { recursive: true, force: true });
     });
   });
 
   describe("test service", () => {
-    it("Browser test service uses the pinned Playwright image without host Chromium", () => {
+    it("browser test service derives from the pinned Playwright image and reports the package-manager pins", () => {
       // Arrange
+      const dockerfile = readFileSync(join(ROOT, "Dockerfile"), "utf8");
       const config = JSON.parse(composeOrThrow(["config", "--format", "json"])) as {
-        services: Record<string, { image?: string; command?: string[] }>;
+        services: Record<string, { build?: { target?: string }; command?: string[] }>;
       };
 
       // Act
       const browser = config.services["browser-test"];
+      const stage = dockerfile.match(
+        /FROM mcr\.microsoft\.com\/playwright:v1\.66\.0-noble AS browser-toolchain([\s\S]*?)(?=\nFROM |\s*$)/,
+      );
+      const corepackVersion = composeOrThrow(["run", "--rm", "browser-test", "corepack", "--version"]);
+      const pnpmVersion = composeOrThrow(["run", "--rm", "browser-test", "pnpm", "--version"]);
 
       // Assert
-      expect(browser?.image).toBe("mcr.microsoft.com/playwright:v1.66.0-noble");
+      expect(browser?.build?.target).toBe("browser-toolchain");
+      expect(stage).not.toBeNull();
       expect(JSON.stringify(browser?.command ?? [])).toContain("pnpm test:a11y");
+      expect(lastLine(corepackVersion)).toBe(PINNED_COREPACK);
+      expect(lastLine(pnpmVersion)).toBe(PINNED_PNPM);
     });
 
     it("Passing suite exits zero", () => {
@@ -348,6 +409,44 @@ describe("Docker Compose environment", () => {
       // Assert
       expect(result.status).not.toBe(0);
       expect(result.stderr).toBe("");
+    });
+
+    it("Project teardown leaves unrelated containers, images, volumes, and networks intact", () => {
+      // Arrange
+      const suffix = `${process.pid}-${Date.now()}`;
+      const image = `movies-selector-unrelated-${suffix}`;
+      const container = `movies-selector-unrelated-container-${suffix}`;
+      const volume = `movies-selector_unrelated_volume_${suffix}`;
+      const network = `movies-selector_unrelated_network_${suffix}`;
+      const directory = mkdtempSync(join(tmpdir(), "compose-unrelated-"));
+      writeFileSync(join(directory, "Dockerfile"), "FROM scratch\nLABEL purpose=\"teardown-smoke\"\n");
+      docker(["build", "--tag", image, directory]);
+      docker(["volume", "create", volume]);
+      docker(["network", "create", network]);
+      docker(["create", "--name", container, "--network", network, "--volume", `${volume}:/data`, image, "/bin/true"]);
+      let teardown: Run;
+      let resources: Run[];
+
+      // Act
+      try {
+        teardown = compose(["down", "--remove-orphans", "--volumes", "--rmi", "local"]);
+        resources = [
+          docker(["container", "inspect", container]),
+          docker(["image", "inspect", image]),
+          docker(["volume", "inspect", volume]),
+          docker(["network", "inspect", network]),
+        ];
+      } finally {
+        docker(["container", "rm", "--force", container]);
+        docker(["network", "rm", network]);
+        docker(["volume", "rm", volume]);
+        docker(["image", "rm", image]);
+        rmSync(directory, { recursive: true, force: true });
+      }
+
+      // Assert
+      expect(teardown.status, runOutput(teardown)).toBe(0);
+      expect(resources.map((result) => result.status)).toEqual([0, 0, 0, 0]);
     });
   });
 });

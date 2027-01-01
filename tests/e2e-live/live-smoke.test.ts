@@ -171,7 +171,10 @@ it("Core journeys pass live", async () => {
   for (let index = 0; index < 4; index += 1) await page.click("#rail-vote-inc");
   await page.click("#show-winner");
   await page.waitFor("#winner-modal");
-  const winner = await page.text("#winner-hero");
+  const winner = {
+    title: await page.text("#winner-title"),
+    votes: await page.text("#winner-votes"),
+  };
   const browserGithubRequests = await page.evaluate(() =>
     performance
       .getEntriesByType("resource")
@@ -191,8 +194,7 @@ it("Core journeys pass live", async () => {
   const skipped = summaryCount(gistSummary, /(\d+) skipped/);
   expect(invalid).toBeGreaterThanOrEqual(gist.invalidLines);
   expect(added + duplicates + invalid + skipped).toBe(gist.references + gist.invalidLines);
-  expect(winner).toContain("Heat");
-  expect(winner).toContain("4 votes");
+  expect(winner).toEqual({ title: "Heat", votes: "4 votes" });
 });
 
 it("Request volume stays bounded", async () => {

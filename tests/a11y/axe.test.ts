@@ -18,11 +18,22 @@ describe("axe-core audit matrix", () => {
 
         // Act
         const results = await new AxeBuilder({ page: session.page }).withTags(TAGS).analyze();
+        const cardLabels = await session.page.locator(".menu__card").evaluateAll((cards) =>
+          cards.map((card) => ({
+            text: card.textContent?.replace(/\s+/g, " ").trim(),
+            label: card.getAttribute("aria-label"),
+          })),
+        );
         await session.close();
 
         // Assert
-        const report = results.violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(" ")).slice(0, 4).join(" | ")}`);
-        expect(report).toEqual([]);
+        const report = results.violations.map((violation) => {
+          const nodes = violation.nodes.slice(0, 4).map((node) =>
+            `${node.target.join(" ")}: ${node.failureSummary ?? ""}`,
+          );
+          return `${violation.id} (${violation.impact}): ${nodes.join(" | ")}`;
+        });
+        expect(report, JSON.stringify(cardLabels, null, 2)).toEqual([]);
       });
     }
   }

@@ -20,6 +20,8 @@ export interface PageOptions {
   storage?: Record<string, string>;
   /** Collects uncaught JSDOM listener failures. */
   onJsdomError?: (error: Error) => void;
+  /** Initial viewport dimensions, applied before page controllers mount. */
+  viewport?: { width: number; height: number };
   /** Makes the window localStorage getter throw as it does in blocked private browsing contexts. */
   storageUnavailable?: boolean;
 }
@@ -28,6 +30,22 @@ export interface PageOptions {
 export function loadPage(html: string, options: PageOptions = {}): JSDOM {
   const virtualConsole = options.onJsdomError ? new VirtualConsole().on("jsdomError", options.onJsdomError) : undefined;
   const dom = new JSDOM(html, { url: options.url ?? SITE_URL, pretendToBeVisual: true, virtualConsole });
+  if (options.viewport) {
+    Object.defineProperties(dom.window, {
+      innerWidth: { configurable: true, value: options.viewport.width },
+      innerHeight: { configurable: true, value: options.viewport.height },
+      matchMedia: {
+        configurable: true,
+        value: (query: string) => ({
+          matches: query === "(orientation: portrait)"
+            ? options.viewport!.height > options.viewport!.width
+            : false,
+          addEventListener() {},
+          removeEventListener() {},
+        }),
+      },
+    });
+  }
   for (const [key, value] of Object.entries(options.storage ?? {})) dom.window.localStorage.setItem(key, value);
   if (options.storageUnavailable) {
     Object.defineProperty(dom.window, "localStorage", {

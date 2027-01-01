@@ -14,7 +14,7 @@ function productionBase(): Plugin {
   };
 }
 
-// Four projects (design D7). `compose` is opt-in and is never part of `pnpm test`.
+// Optional smoke projects are never part of `pnpm test`.
 export default defineConfig({
   test: {
     coverage: {
@@ -63,6 +63,16 @@ export default defineConfig({
       },
       {
         test: {
+          name: "toolchain",
+          environment: "node",
+          include: ["tests/toolchain/**/*.test.ts"],
+          testTimeout: 240_000,
+          hookTimeout: 240_000,
+          fileParallelism: false,
+        },
+      },
+      {
+        test: {
           name: "e2e",
           environment: "node",
           include: ["tests/e2e/**/*.test.ts"],
@@ -77,6 +87,7 @@ export default defineConfig({
           name: "e2e-live",
           environment: "node",
           include: ["tests/e2e-live/**/*.test.ts"],
+          globalSetup: ["tests/e2e-live/setup.ts"],
           testTimeout: 120_000,
           hookTimeout: 240_000,
           fileParallelism: false,

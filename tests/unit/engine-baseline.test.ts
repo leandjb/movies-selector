@@ -155,7 +155,7 @@ function unsupportedAspectRatios(source: string, filename = "fixture.css"): stri
   const rules = cssRules(source, filename);
   const missing: string[] = [];
   if (!css.includes("@supportsnot(aspect-ratio:1/1)")) missing.push("@supports fallback");
-  if (!rules.some((rule) => rule.selector === ".winner-hero__poster" && hasValue(rule, "height", "144px"))) {
+  if (!rules.some((rule) => rule.selector === ".winner-feature__poster" && hasValue(rule, "height", "21rem"))) {
     missing.push("winner poster height");
   }
   if (!rules.some((rule) => rule.selector === ".winner-row__thumb" && hasValue(rule, "height", "3.6rem"))) {
@@ -163,9 +163,6 @@ function unsupportedAspectRatios(source: string, filename = "fixture.css"): stri
   }
   if (!rules.some((rule) => rule.selector === ".menu__poster-wrap" && hasValue(rule, "padding-top", "150%"))) {
     missing.push("poster ratio");
-  }
-  if (!rules.some((rule) => rule.selector === ".menu__poster-wrap" && hasValue(rule, "padding-top", "43.75%"))) {
-    missing.push("mobile poster ratio");
   }
   return missing;
 }

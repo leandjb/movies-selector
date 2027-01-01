@@ -80,7 +80,7 @@ function worstRatio(text: Rgba, darkest: Rgba, lightest: Rgba): number {
   );
 }
 
-/** Settles entrance and celebration animations so geometry and colours are final before sampling. */
+/** Settles entrance and reveal animations so geometry and colours are final before sampling. */
 export async function settleAnimations(page: Page): Promise<void> {
   await page.evaluate(() => {
     for (const animation of document.getAnimations()) {

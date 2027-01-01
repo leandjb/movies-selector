@@ -49,7 +49,9 @@ describe("sessions saved by the previous version", () => {
     expect(firstPaint.budget).toBe("16");
     expect(firstPaint.votes).toEqual(["8", "8"]);
     expect(firstPaint.saved).toEqual({ budget: 16, byId: { tt0000001: 8, tt0000002: 8 } });
-    expect(firstPaint.notices.filter((message) => message.includes("Vote budget migrated"))).toHaveLength(1);
+    expect(firstPaint.notices.filter((message) =>
+      message === "Voters reset to 16 and extra votes were removed.",
+    )).toHaveLength(1);
   });
 
   it("Board saved by the previous version is restored in order with its stored details", async () => {
@@ -64,8 +66,8 @@ describe("sessions saved by the previous version", () => {
     expect(firstPaint).toEqual([
       [SHAWSHANK, "The Shawshank Redemption", "1994"],
       [GODFATHER, "The Godfather", "1972"],
-      [DARK_KNIGHT, "Loading…", "—"],
-      [GODFATHER_II, "Unavailable", "—"],
+      [DARK_KNIGHT, "Loading…", "No year"],
+      [GODFATHER_II, "Unavailable", "No year"],
     ]);
     expect(cardView(page.card(SHAWSHANK)).poster).toContain("m.media-amazon.com");
     await page.idle();
@@ -121,7 +123,7 @@ describe("sessions saved by the previous version", () => {
     // Assert
     expect(page.cards().map((c) => c.dataset.id)).toEqual(orderBefore);
     expect(cardView(page.card(SHAWSHANK))).toMatchObject({
-      score: "TMDB score 8.7",
+      score: "TMDB 8.7",
       votes: "3",
     });
     expect(page.stored<Array<{ id: string; source?: string; status: string }>>("shortlistBoard.v1")?.find((m) => m.id === SHAWSHANK)).toMatchObject({
@@ -139,7 +141,7 @@ describe("sessions saved by the previous version", () => {
     await page.idle();
 
     // Assert
-    expect(cardView(page.card(GODFATHER))).toMatchObject({ title: "The Godfather", votes: "2", score: null, tmdb: null });
+    expect(cardView(page.card(GODFATHER))).toMatchObject({ title: "The Godfather", votes: "2", score: "No score", tmdb: null });
     expect(page.$("show-winner").textContent).toBe("1 vote left");
     const saved = page.stored<Array<{ id: string; status: string; source?: string }>>("shortlistBoard.v1")!;
     expect(saved.find((m) => m.id === GODFATHER)).toMatchObject({ status: "ready", source: "imdb" });

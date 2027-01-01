@@ -22,7 +22,7 @@ jobs:
         engine: [chromium, firefox, webkit, chromium79]
     steps:
       - uses: actions/checkout@v4
-      - name: Run live smoke in ${{ matrix.engine }}
+      - name: Run Docker-only live smoke in ${{ matrix.engine }}
         env:
           E2E_ENGINES: ${{ matrix.engine }}
         run: docker compose run --rm e2e-live

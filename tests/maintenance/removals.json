@@ -1,7 +1,20 @@
 [
   {
+    "category": "bounded-country-dom-window",
+    "requirement": "Country list renders every supported region",
+    "command": "pnpm exec vitest run --project unit tests/unit/details-panel-controller.test.ts",
+    "source": {
+      "file": "tests/unit/details-panel-controller.test.ts",
+      "title": "Country list is bounded: renders at most 10 visible rows"
+    },
+    "replacement": {
+      "file": "tests/unit/details-panel-controller.test.ts",
+      "title": "First and last regions are reachable by pointer: every recorded region is rendered within the policy bound"
+    }
+  },
+  {
     "category": "independent-details-route",
-    "requirement": "Legacy Details routes redirect to the board panel",
+    "requirement": "Legacy Details paths redirect into the board",
     "command": "pnpm exec vitest run --project integration tests/integration/watch-panel.test.ts",
     "source": {
       "file": "tests/integration/details-page.test.ts",
@@ -53,7 +66,7 @@
   },
   {
     "category": "old-empty-first-visit-seed",
-    "requirement": "A first visit starts with the seeded trilogy",
+    "requirement": "A genuine first visit starts with the prequel trilogy",
     "command": "pnpm exec vitest run --project integration tests/integration/seed.test.ts",
     "source": {
       "file": "tests/integration/voting.test.ts",
@@ -66,7 +79,7 @@
   },
   {
     "category": "old-empty-first-visit-empty-state",
-    "requirement": "Clearing the seeded board preserves the empty state across reloads",
+    "requirement": "Explicitly cleared board state",
     "command": "pnpm exec vitest run --project integration tests/integration/seed.test.ts",
     "source": {
       "file": "tests/integration/voting.test.ts",
@@ -79,7 +92,7 @@
   },
   {
     "category": "old-country-locale",
-    "requirement": "Fresh browser locale is ignored for persisted country selection",
+    "requirement": "Country initialization is deterministic",
     "command": "pnpm exec vitest run --project unit tests/unit/watch-region.test.ts",
     "source": {
       "file": "tests/unit/watch-region.test.ts",
@@ -87,7 +100,7 @@
     },
     "replacement": {
       "file": "tests/unit/watch-region.test.ts",
-      "title": "Fresh browser locale is ignored"
+      "title": "Fresh browser locale is ignored; Browser locale has no supported region: MX, ES, RU, AR, and unsupported languages do not replace Colombia"
     }
   },
   {
@@ -100,12 +113,12 @@
     },
     "replacement": {
       "file": "tests/integration/title-search.test.ts",
-      "title": "Result boundary navigation with %i result(s) reaches Back and returns"
+      "title": "Result boundary navigation with %i result(s) reaches Back and returns; Search flow uses arrow navigation; Search text owns arrow keys; Result count is announced"
     }
   },
   {
     "category": "emoji-dependent-details-selectors",
-    "requirement": "Application-authored UI uses English text and no emoji",
+    "requirement": "Application-authored UI does not use emoji",
     "command": "pnpm exec vitest run --project unit tests/unit/design-docs.test.ts",
     "source": {
       "file": "tests/integration/details-page.test.ts",
@@ -178,7 +191,7 @@
     },
     "replacement": {
       "file": "tests/a11y/keyboard.test.ts",
-      "title": "Details tab, scroll, country, provider, Close, and stale-selection paths"
+      "title": "Details tab, scroll, country, provider, Close, and stale-selection paths are D-pad equivalent"
     }
   },
   {

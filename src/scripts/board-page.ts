@@ -4,7 +4,6 @@ import { classifyGistRef, fetchGistText, GistError, type GistErrorCode } from ".
 import { listUserGists, paginateGistSummaries, type GistSummary } from "../lib/gists-list";
 import { createResolver } from "../lib/metadata/resolve";
 import { assertDirectInput, isImdbId, parseTitleRefs, parseTmdbParam, TMDB_KEYLESS_MESSAGE, type TmdbRef } from "../lib/links";
-import { POSTER_FALLBACK } from "../lib/poster";
 import { createQueue } from "../lib/queue";
 import { limits } from "../lib/limits";
 import { LimitError } from "../lib/limits";
@@ -26,7 +25,7 @@ import {
   totalAllocated,
   trimExcess,
 } from "../lib/votes";
-import { tallyResults, type TallyResult } from "../lib/winner";
+import { tallyResults } from "../lib/winner";
 import { createCard, fillCard } from "./cards";
 import { byId, el, replaceContent, safeStorage, type Win } from "./dom";
 import { createModal } from "./modal";
@@ -43,6 +42,10 @@ import { SpatialFocusController } from "./spatial-focus";
 import { WatchProviderService } from "../lib/watch-provider";
 import { RequestCoordinator } from "../lib/request-coordinator";
 import { normalizeRemoteKey } from "./remote-key";
+import { FocusRecoveryController } from "./focus-recovery";
+import { LayoutModeController } from "./layout-mode-controller";
+import { CardFlipController } from "./card-flip-controller";
+import { WinnerResultsController } from "./winner-results-controller";
 
 export interface BoardPageOptions {
   window?: Win;
@@ -161,6 +164,8 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
   const boardWorkspace = byId(doc, "board-workspace");
   const detailsPanel = byId(doc, "details-panel");
   const detailsClose = byId<HTMLButtonElement>(doc, "details-close");
+  const detailsRemove = byId<HTMLButtonElement>(doc, "details-remove");
+  const detailsRemoveZone = byId(doc, "details-remove-zone");
   const detailsLegacyContext = byId(doc, "details-legacy-context");
   const detailsLegacyAdd = byId<HTMLButtonElement>(doc, "details-legacy-add");
   const budgetValue = byId(doc, "budget-value");
@@ -190,6 +195,7 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
     document: doc,
     zones: [],
   });
+  new FocusRecoveryController({ document: doc });
 
   const toasts = mountToasts(doc, byId(doc, "toast-region"), options.toastDuration);
   const say = (message: string, error = false) => toasts.show(message, { type: error ? "error" : "info" });
@@ -197,20 +203,42 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
   let detailsGeneration = 0;
   let detailsOpenId: string | null = null;
   let legacyMovieId: string | null = null;
+  let cardFlipController: CardFlipController | null = null;
+  let commandRailController: CommandRailController;
   const carouselController = new CarouselController({
     window: win,
     document: doc,
     root: carouselRoot,
     ids: board.list().map((movie) => movie.id),
     onSelectionChange: (id) => {
-      if (id) selectedId = id;
+      if (!id) {
+        selectedId = null;
+        return;
+      }
+      selectedId = id;
+      const movie = board.list().find((candidate) => candidate.id === id) ?? null;
+      commandRailController?.bind({
+        movie,
+        votes: allocatedTo(votes, id),
+        canAddVote: remaining(votes) > 0,
+        canClear: board.count() > 0,
+        canAdd: !board.isFull(),
+      });
+      syncSpatialShell();
     },
   });
-  const commandRailController = new CommandRailController({
+  commandRailController = new CommandRailController({
     document: doc,
     window: win,
     root: byId(doc, "command-rail"),
-    onDetails: (id) => openDetails(id),
+    onDetails: (id) => {
+      const card = cardFor(id);
+      if (doc.documentElement.dataset.layout === "feed" && card) {
+        cardFlipController?.activate(card);
+      } else {
+        openDetails(id);
+      }
+    },
     onDecrement: (id) => vote(id, "dec"),
     onIncrement: (id) => vote(id, "inc"),
     onRemove: (id) => removeMovie(id),
@@ -227,6 +255,7 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
       carouselController.setDetailsOpen(false);
       carouselController.reflow();
       watchPanelController.cancel();
+      cardFlipController?.flipBack(false);
     },
   });
   const regionService = new WatchRegionService({
@@ -248,8 +277,27 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
     storage,
     coordinator,
   });
+  cardFlipController = new CardFlipController({
+    window: win,
+    document: doc,
+    feed: grid,
+    panel: detailsPanel,
+    details: {
+      open: (origin) => {
+        const id = origin.dataset.id;
+        if (id) openDetails(id);
+      },
+      close: () => closeDetails(),
+    },
+    selectCard: (id) => {
+      selectedId = id;
+      carouselController.select(id);
+      render();
+      cardFor(id)?.focus();
+    },
+  });
   if (normalizedVotes.migration === "legacy") {
-    say("Vote budget migrated to 16 and excess votes were trimmed.");
+    say("Voters reset to 16 and extra votes were removed.");
   }
 
   /* ---- async bookkeeping (lets tests and callers await a quiet page) ---- */
@@ -272,6 +320,7 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
   function cardContext(movie: Movie, rank: number) {
     return {
       rank,
+      boardSize: board.count(),
       share: allocatedTo(votes, movie.id) / maxAllocated(),
       votes: allocatedTo(votes, movie.id),
       canAddVote: remaining(votes) > 0,
@@ -303,12 +352,16 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
 
   function syncSpatialShell(): void {
     const topItems = [
+      ...((doc.documentElement.dataset.layout === "feed" && !clearAllBtn.disabled)
+        ? [clearAllBtn]
+        : []),
       byId<HTMLButtonElement>(doc, "budget-minus"),
       byId<HTMLButtonElement>(doc, "budget-plus"),
       ...(!showWinnerBtn.disabled ? [showWinnerBtn] : []),
     ];
     const cardItems = [...grid.querySelectorAll<HTMLElement>(".menu__card")];
-    const railItems = [...byId(doc, "command-rail").querySelectorAll<HTMLElement>("button:not([disabled])")];
+    const railItems = [...byId(doc, "command-rail").querySelectorAll<HTMLElement>("button:not([disabled])")]
+      .filter((button) => !button.hidden);
     spatialShell.setZones([
       { name: "top", items: topItems },
       { name: "cards", items: cardItems },
@@ -355,7 +408,7 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
       canAdd: !board.isFull(),
     });
 
-    budgetValue.textContent = String(votes.budget);
+    budgetValue.querySelector<HTMLElement>(".budget__value-text")!.textContent = String(votes.budget);
 
     const empty = movies.length === 0;
     clearAllBtn.disabled = empty;
@@ -716,8 +769,13 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
     selectedId = next?.id ?? null;
     render();
     if (removingOpenDetails) {
-      if (next) openDetails(next.id, false);
-      else closeDetails();
+      if (doc.documentElement.dataset.layout === "feed") {
+        closeDetails();
+      } else if (next) {
+        openDetails(next.id, false);
+      } else {
+        closeDetails();
+      }
     }
     if (selectedId) cardFor(selectedId)?.focus();
     else addMoviesBtn.focus();
@@ -730,16 +788,27 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
     return hours > 0 ? `${hours}h${remainder > 0 ? ` ${remainder}m` : ""}` : `${remainder}m`;
   }
 
-  function renderBasicAbout(): void {
+  function setDetailsTitle(title: string): void {
+    byId(doc, "details-panel-title").textContent = title;
+    byId(doc, "details-panel-full-title").textContent = title;
+  }
+
+  function renderAboutTitle(content: HTMLElement, title: string): void {
+    content.append(el(doc, "p", "details-panel__about-title", title));
+  }
+
+  function renderBasicAbout(title: string): void {
     const content = byId(doc, "details-about-content");
     replaceContent(content);
+    renderAboutTitle(content, title);
     const state = el(doc, "p", "details-panel__brief", "Details are loading.");
     content.append(state);
   }
 
-  function renderFullAbout(details: TmdbDetails): void {
+  function renderFullAbout(details: TmdbDetails, title: string): void {
     const content = byId(doc, "details-about-content");
     replaceContent(content);
+    renderAboutTitle(content, title);
     const detailsBlock = el(doc, "section", "details-panel__details");
     const detailsHeading = el(doc, "h3", "details-panel__section-heading", "DETAILS");
     detailsBlock.append(detailsHeading);
@@ -831,8 +900,9 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
     render();
     boardWorkspace.setAttribute("data-details-open", "true");
     carouselController.setDetailsOpen(true);
-    byId(doc, "details-panel-title").textContent = movie.title || movie.id;
-    renderBasicAbout();
+    const title = movie.title || movie.id;
+    setDetailsTitle(title);
+    renderBasicAbout(title);
     renderSourceAction(movie);
     const origin = cardFor(id) ?? byId(doc, "rail-details");
     if (wasOpen) {
@@ -865,7 +935,7 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
       try {
         const details = await resolver.fetchTmdbDetails(mediaType, tmdbId, "interactive", token);
         if (generation !== detailsGeneration || selectedId !== id || !token.isCurrent(coordinator)) return;
-        renderFullAbout(details);
+        renderFullAbout(details, title);
         renderSourceAction(movie, details);
       } catch {
         if (generation !== detailsGeneration || selectedId !== id) return;
@@ -882,8 +952,9 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
     detailsPanel.hidden = false;
     boardWorkspace.setAttribute("data-details-open", "true");
     carouselController.setDetailsOpen(true);
-    byId(doc, "details-panel-title").textContent = movie.title || movie.id;
-    renderBasicAbout();
+    const title = movie.title || movie.id;
+    setDetailsTitle(title);
+    renderBasicAbout(title);
     renderSourceAction(movie);
     detailsLegacyContext.hidden = false;
     detailsLegacyAdd.disabled = board.isFull();
@@ -899,11 +970,11 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
         try {
           const details = await resolver.fetchTmdbDetails(movie.mediaType!, movie.tmdbId!, "interactive", token);
           if (generation !== detailsGeneration || legacyMovieId !== movie.id || !token.isCurrent(coordinator)) return;
-          renderFullAbout(details);
+          renderFullAbout(details, title);
           renderSourceAction(movie, details);
         } catch {
           if (generation === detailsGeneration && legacyMovieId === movie.id) {
-            renderBasicAbout();
+            renderBasicAbout(title);
             renderSourceAction(movie);
           }
         }
@@ -918,9 +989,10 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
     detailsPanel.hidden = false;
     boardWorkspace.setAttribute("data-details-open", "true");
     carouselController.setDetailsOpen(true);
-    byId(doc, "details-panel-title").textContent = title;
+    setDetailsTitle(title);
     replaceContent(
       byId(doc, "details-about-content"),
+      el(doc, "p", "details-panel__about-title", title),
       el(doc, "p", "details-panel__overview", message),
     );
     byId(doc, "details-panel-source").hidden = true;
@@ -1036,6 +1108,10 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
   grid.addEventListener("click", (event) => {
     const card = (event.target as Element | null)?.closest<HTMLElement>(".menu__card");
     if (!card?.dataset.id) return;
+    if (doc.documentElement.dataset.layout === "feed") {
+      cardFlipController?.activate(card);
+      return;
+    }
     selectedId = card.dataset.id;
     render();
     cardFor(selectedId)?.focus();
@@ -1056,7 +1132,8 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
     const vertical = event.key === "ArrowUp" || event.key === "ArrowDown";
     const topArrow = top && (vertical || event.key === "ArrowLeft" || event.key === "ArrowRight");
     const topActivation = top && (event.key === "Enter" || event.key === " ");
-    const cardVertical = card && event.key === "ArrowUp";
+    const feed = doc.documentElement.dataset.layout === "feed";
+    const cardVertical = card && event.key === "ArrowUp" && !feed;
     const railUp = rail && event.key === "ArrowUp";
     if (topArrow || topActivation || cardVertical || railUp) spatialShell.handleKey(event);
   }, true);
@@ -1067,6 +1144,31 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
     if (!card?.dataset.id) return;
     const ids = board.list().map((movie) => movie.id);
     const index = ids.indexOf(card.dataset.id);
+    if (doc.documentElement.dataset.layout === "feed"
+      && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+      event.preventDefault();
+      const delta = event.key === "ArrowDown" ? 1 : -1;
+      const nextIndex = index + delta;
+      if (nextIndex < 0) {
+        spatialShell.focus("top", 0);
+        return;
+      }
+      if (nextIndex >= ids.length) {
+        spatialShell.focus("rail", 0);
+        return;
+      }
+      const nextId = ids[nextIndex]!;
+      selectedId = nextId;
+      carouselController.select(nextId);
+      render();
+      cardFor(nextId)?.focus();
+      return;
+    }
+    if (doc.documentElement.dataset.layout === "feed"
+      && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+      event.preventDefault();
+      return;
+    }
     if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       event.preventDefault();
       const delta = event.key === "ArrowRight" ? 1 : -1;
@@ -1089,7 +1191,11 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
     }
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      openDetails(card.dataset.id);
+      if (doc.documentElement.dataset.layout === "feed") {
+        cardFlipController?.activate(card);
+      } else {
+        openDetails(card.dataset.id);
+      }
     } else if (event.key === "Escape" || event.key === "Back") {
       event.preventDefault();
       closeDetails();
@@ -1139,10 +1245,15 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
   });
   byId(doc, "budget-minus").addEventListener("click", () => changeBudget(votes.budget - 1));
   byId(doc, "budget-plus").addEventListener("click", () => changeBudget(votes.budget + 1));
+  detailsRemove.addEventListener("click", () => {
+    if (doc.documentElement.dataset.layout !== "feed" || !detailsOpenId) return;
+    removeMovie(detailsOpenId);
+  });
 
   /* ---- clear all ---- */
   const clearModalEl = byId(doc, "clear-modal");
   const clearConfirm = byId<HTMLButtonElement>(doc, "clear-confirm");
+  const clearCancel = clearModalEl.querySelector<HTMLButtonElement>(".modal__cancel")!;
   const clearCount = byId(doc, "clear-modal-count");
   const clearDialog = new BoardDialogController({
     document: doc,
@@ -1157,7 +1268,7 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
   function openClearDialog(): void {
     if (board.count() === 0) return;
     clearCount.textContent = String(board.count());
-    clearDialog.open(clearConfirm);
+    clearDialog.open(clearCancel);
   }
 
   clearAllBtn.addEventListener("click", openClearDialog);
@@ -1429,56 +1540,19 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
 
   /* ---- winner reveal ---- */
   const winnerEl = byId(doc, "winner-modal");
-  const winnerModal = createModal(doc, winnerEl, () => winnerEl.classList.remove("celebrating"));
-
-  const posterImg = (className: string, url: string | null, alt: string): HTMLImageElement => {
-    const img = el(doc, "img", className);
-    img.alt = alt;
-    img.loading = "lazy";
-    img.src = url || POSTER_FALLBACK;
-    img.addEventListener("error", () => {
-      if (img.getAttribute("src") !== POSTER_FALLBACK) img.src = POSTER_FALLBACK;
-    });
-    return img;
-  };
-
-  function renderReveal(result: Extract<TallyResult, { ok: true }>): void {
-    const winner = result.rows.find((r) => r.id === result.winnerId) ?? result.rows[0]!;
-    const hero = byId(doc, "winner-hero");
-    const poster = el(doc, "div", "winner-hero__poster");
-    poster.append(posterImg("menu__poster", winner.posterUrl, `${winner.title || "Movie"} poster`));
-    const meta = el(doc, "div", "winner-hero__meta");
-    const pct = el(doc, "p", "winner-hero__pct", `${winner.pct}%`);
-    pct.setAttribute("aria-hidden", "true");
-    meta.append(
-      pct,
-      el(doc, "h3", "winner-hero__title", winner.title || "—"),
-      el(doc, "p", "winner-hero__sub", `${winner.year !== null ? `${winner.year} · ` : ""}${plural(winner.votes, "vote", "votes")}`),
-    );
-    replaceContent(hero, poster, meta);
-
-    replaceContent(
-      byId(doc, "winner-rows"),
-      ...result.rows.map((r, i) => {
-        const li = el(doc, "li", r.id === result.winnerId ? "winner-row winner-row--winner" : "winner-row");
-        const rank = el(doc, "span", "winner-row__rank", String(i + 1));
-        rank.setAttribute("aria-hidden", "true");
-        const share = el(doc, "span", "winner-row__pct", `${r.pct}%`);
-        share.setAttribute("aria-hidden", "true");
-        li.append(
-          rank,
-          posterImg("winner-row__thumb", r.posterUrl, ""),
-          el(doc, "span", "winner-row__title", r.title || "—"),
-          el(doc, "span", "winner-row__votes", plural(r.votes, "vote", "votes")),
-          share,
-        );
-        return li;
-      }),
-    );
-  }
+  let winnerResults: WinnerResultsController;
+  const winnerModal = createModal(doc, winnerEl, () => winnerResults.handleModalClose());
+  winnerResults = new WinnerResultsController({
+    document: doc,
+    window: win,
+    root: winnerEl,
+    modal: winnerModal,
+    limits,
+    getResult: () => tallyResults(board.list(), votes.byId, votes.budget),
+  });
 
   showWinnerBtn.addEventListener("click", () => {
-    const result = tallyResults(board.list(), votes.byId, votes.budget);
+    const result = winnerResults.open();
     if (!result.ok) {
       if (result.reason === "missing-votes") {
         say(`Allocate ${result.remaining} more ${result.remaining === 1 ? "vote" : "votes"} before revealing the winner.`, true);
@@ -1489,21 +1563,42 @@ export function mountBoardPage(options: BoardPageOptions = {}): BoardPageControl
       }
       return;
     }
-    renderReveal(result);
-    winnerEl.classList.add("celebrating");
-    winnerModal.open(winnerEl.querySelector<HTMLElement>("button:not([disabled])"));
   });
 
   /* ---- boot ---- */
   const rotateLandscape = byId(doc, "rotate-landscape");
-  const boardShell = doc.querySelector<HTMLElement>(".board-shell");
-  function updateLandscapeMode(): void {
-    const portrait = win.innerHeight > win.innerWidth && win.innerWidth < 900;
-    rotateLandscape.hidden = !portrait;
-    if (boardShell) boardShell.hidden = portrait;
-  }
-  win.addEventListener("resize", updateLandscapeMode);
-  updateLandscapeMode();
+  const boardShell = byId(doc, "board-shell");
+  new LayoutModeController({
+    window: win,
+    shell: boardShell,
+    notice: rotateLandscape,
+    onModeChange: (mode) => {
+      const topClear = byId(doc, "feed-top-clear");
+      const railClear = byId(doc, "rail-clear-home");
+      const railRemove = byId<HTMLButtonElement>(doc, "rail-remove");
+      if (mode === "feed") {
+        topClear.hidden = false;
+        topClear.append(clearAllBtn);
+      } else {
+        topClear.hidden = true;
+        railClear.append(clearAllBtn);
+      }
+      railRemove.hidden = mode === "feed";
+      detailsRemove.hidden = mode !== "feed";
+      detailsRemoveZone.hidden = mode !== "feed";
+      carouselController.reflow();
+      syncSpatialShell();
+    },
+    getCardBackOpen: () => cardFlipController?.isOpen ?? false,
+    setCardBackOpen: (open) => {
+      const card = selectedId ? cardFor(selectedId) : null;
+      if (open && card) {
+        cardFlipController?.activate(card);
+      } else {
+        cardFlipController?.flipBack();
+      }
+    },
+  });
   render();
   const legacyOwnsFocus = openLegacyReference();
   const active = doc.activeElement;

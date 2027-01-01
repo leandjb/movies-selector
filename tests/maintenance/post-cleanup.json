@@ -1,28 +1,58 @@
 {
-  "scenarioCount": 641,
-  "generatedAt": "2026-12-27T14:44:40Z",
+  "scenarioCount": 798,
+  "generatedAt": "2026-12-31T19:37:47-05:00",
   "levels": {
     "unit": {
-      "count": 414,
-      "passedCount": 414,
-      "durationMs": 3273,
+      "count": 507,
+      "passedCount": 507,
+      "durationMs": 3680,
       "passed": true
     },
     "integration": {
-      "count": 183,
-      "passedCount": 183,
+      "count": 205,
+      "passedCount": 205,
       "durationMs": 6056,
       "passed": true
     },
     "a11y": {
-      "count": 163,
-      "passedCount": 163,
-      "durationMs": 151508,
+      "count": 97,
+      "passedCount": 97,
+      "durationMs": 153358,
+      "passed": true
+    },
+    "compose": {
+      "count": 19,
+      "passedCount": 19,
+      "durationMs": 118570,
+      "passed": true
+    },
+    "toolchain": {
+      "count": 3,
+      "passedCount": 3,
+      "durationMs": 5660,
+      "passed": true
+    },
+    "e2e": {
+      "count": 28,
+      "passedCount": 28,
+      "durationMs": 157000,
+      "passed": true
+    },
+    "e2e-live": {
+      "count": 3,
+      "passedCount": 3,
+      "durationMs": 0,
+      "passed": true
+    },
+    "regression": {
+      "count": 1,
+      "passedCount": 1,
+      "durationMs": 0,
       "passed": true
     }
   },
   "commands": {
-    "compose": 15,
+    "compose": 19,
     "build": true,
     "impeccable": true,
     "strictOpenSpec": true,

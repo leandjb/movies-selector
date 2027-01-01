@@ -8,6 +8,8 @@ import {
   normalizeExternalIds,
   normalizeFind,
   posterUrl,
+  posterW500Url,
+  posterW780Url,
   roundScore,
   tmdbPageUrl,
 } from "../../src/lib/metadata/tmdb";
@@ -166,6 +168,22 @@ describe("URL building", () => {
     expect(urls).toEqual([
       "https://image.tmdb.org/t/p/w500/abc.jpg",
       "https://image.tmdb.org/t/p/w1280/abc.jpg",
+      null,
+      null,
+    ]);
+  });
+
+  it("builds the w500 and w780 poster variants", () => {
+    // Arrange
+    const path = "/heat.jpg";
+
+    // Act
+    const urls = [posterW500Url(path), posterW780Url(path), posterW500Url(null), posterW780Url(null)];
+
+    // Assert
+    expect(urls).toEqual([
+      "https://image.tmdb.org/t/p/w500/heat.jpg",
+      "https://image.tmdb.org/t/p/w780/heat.jpg",
       null,
       null,
     ]);

@@ -217,19 +217,19 @@ The page SHALL persist the last successfully submitted gist username in that bro
 - **THEN** the stored value is replaced by the newly submitted username
 
 ### Requirement: Board controls live in the navbar and hero control column
-The page SHALL present global status and the Show winner control in the sticky top status bar and SHALL present Add movies, selected-card actions, and Clear all in a symmetric sticky bottom command rail. The old hero control column MUST NOT remain; import and budget interactions SHALL open focused dialogs from the appropriate command or status control.
+The page SHALL present global status, the Voters control, and the Show winner control in the sticky top status bar and SHALL present Add movies, selected-card actions, and Clear all in a symmetric sticky bottom command rail. The old hero control column MUST NOT remain. Import interactions SHALL open focused dialogs from the appropriate command control, and the voter count SHALL be adjusted directly in the top bar without a dialog.
 
 #### Scenario: Navbar holds brand, count, pill, and reveal
 - **WHEN** the page loads
-- **THEN** the top bar shows the brand, board count, vote status/budget control, and Show winner
+- **THEN** the top bar shows the brand, board count, Voters control, and Show winner
 
 #### Scenario: Hero column stacks the three controls
 - **WHEN** the board renders
 - **THEN** the old hero column is absent and the bottom rail shows Add movies, selected-card actions, and Clear all in equal-height zones
 
 #### Scenario: Budget progress is visible
-- **WHEN** the visitor activates the vote-status control in the top bar
-- **THEN** the Vote Budget dialog opens and traps focus until it is dismissed
+- **WHEN** the visitor activates More voters or Fewer voters in the top bar
+- **THEN** the value updates in place, no dialog opens, and focus stays on the activated control
 
 #### Scenario: Clear all sits at the board edge
 - **WHEN** the board has movies
@@ -270,19 +270,27 @@ The shared add pipeline SHALL accept IMDb title links that include a locale path
 - **THEN** no card is created and an error message is shown
 
 ### Requirement: Clear all erases the board immediately
-The visible red Clear all control SHALL remove every movie and allocated vote immediately without a confirmation dialog. The application SHALL announce the result and move focus to Add movies when the board becomes empty.
+The visible red Clear all control SHALL open the Erase everything confirmation dialog with initial focus on Cancel. Confirming SHALL remove every movie and allocated vote. Canceling or closing SHALL leave the board unchanged. The application SHALL announce the result and move focus to Add movies when the board becomes empty.
 
 #### Scenario: Clear all erases everything
-- **WHEN** the visitor activates Clear all
+- **WHEN** the visitor activates Clear all and confirms Erase
 - **THEN** all cards and allocated votes are removed, persistence is cleared, and the empty state is shown
 
 #### Scenario: Clear all restores valid focus
-- **WHEN** Clear all empties the board
+- **WHEN** a confirmed Clear all empties the board
 - **THEN** focus moves to Add movies rather than remaining on a removed action
 
 #### Scenario: Clear all is inert on an empty board
 - **WHEN** the board has no movies
 - **THEN** Clear all is disabled and cannot mutate storage
+
+#### Scenario: Clear all asks before erasing
+- **WHEN** the visitor activates Clear all on a board with movies
+- **THEN** the Erase everything dialog opens with focus on Cancel and nothing is removed yet
+
+#### Scenario: Canceling keeps the board
+- **WHEN** the visitor activates Cancel, Close, Escape, or Back in the Erase everything dialog
+- **THEN** the dialog closes, every card and vote remains, and focus returns to Clear all
 
 ### Requirement: Import inputs are bounded
 Direct-link and Gist reference inputs SHALL be rejected before parsing when they exceed the configured character limit. Gist text SHALL be rejected before line parsing when it exceeds 64 KiB, and a single submission SHALL process no more than the configured number of title references.

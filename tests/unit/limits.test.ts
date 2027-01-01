@@ -88,6 +88,7 @@ describe("central limit policy", () => {
       REQUEST_BACKOFF_CAP_MS: 6_000,
       REQUEST_BACKOFF_JITTER_MS: 500,
     });
+    expect("MAX_VISIBLE_COUNTRY_ROWS" in policy).toBe(false);
     expect(limits).toBeInstanceOf(LimitPolicy);
   });
 

@@ -1,9 +1,83 @@
 import { JSDOM } from "jsdom";
 import { describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { DetailsPanelController } from "../../src/scripts/details-panel-controller";
 import { CountrySelectorController } from "../../src/scripts/country-selector-controller";
 
 describe("DetailsPanelController", () => {
+  it("Close is reachable from tabs and returns focus to the active tab or origin card", () => {
+    // Arrange
+    const dom = new JSDOM(`
+      <button id="origin"></button>
+      <aside id="details-panel" hidden>
+        <button id="details-tab-watch" tabindex="0"></button>
+        <button id="details-tab-about" tabindex="-1"></button>
+        <button id="details-close"></button>
+        <section id="details-watch-panel"></section>
+        <section id="details-about-panel" hidden></section>
+      </aside>
+    `);
+    const doc = dom.window.document;
+    const origin = doc.getElementById("origin") as HTMLElement;
+    const panel = doc.getElementById("details-panel") as HTMLElement;
+    const close = doc.getElementById("details-close") as HTMLElement;
+    const watch = doc.getElementById("details-tab-watch") as HTMLElement;
+    const about = doc.getElementById("details-tab-about") as HTMLElement;
+    const controller = new DetailsPanelController({
+      window: dom.window as unknown as Window,
+      document: doc,
+      panel,
+    });
+
+    // Act
+    controller.open(origin);
+    watch.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+    const watchLeft = doc.activeElement?.id;
+    watch.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+    const watchUp = doc.activeElement?.id;
+    close.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    const downReturn = doc.activeElement?.id;
+    controller.setTab("about");
+    about.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    const aboutRight = doc.activeElement?.id;
+    close.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+    const leftReturn = doc.activeElement?.id;
+    about.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+    const aboutUp = doc.activeElement?.id;
+    close.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    const enterClosed = panel.hidden;
+    const enterReturn = doc.activeElement?.id;
+    controller.open(origin);
+    doc.getElementById("details-close")!.focus();
+    close.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Back", bubbles: true }));
+    const backClosed = panel.hidden;
+    const backReturn = doc.activeElement?.id;
+
+    // Assert
+    expect([
+      watchLeft,
+      watchUp,
+      downReturn,
+      aboutRight,
+      leftReturn,
+      aboutUp,
+    ]).toEqual([
+      "details-tab-watch",
+      "details-close",
+      "details-tab-watch",
+      "details-close",
+      "details-tab-about",
+      "details-close",
+    ]);
+    expect([enterClosed, enterReturn, backClosed, backReturn]).toEqual([
+      true,
+      "origin",
+      true,
+      "origin",
+    ]);
+  });
+
   it("Only Watch and About are valid tab targets", () => {
     // Arrange
     const dom = new JSDOM(`
@@ -442,7 +516,7 @@ describe("DetailsPanelController", () => {
     expect(controller.isOpen).toBe(true);
   });
 
-  it("Source Up returns to the last visible body control or the body focus level", () => {
+  it("Source Up returns to the last visible control or the active tab", () => {
     // Arrange
     const dom = new JSDOM(`
       <aside id="details-panel" hidden>
@@ -482,13 +556,193 @@ describe("DetailsPanelController", () => {
     // Assert
     expect(watchReturn).toBe("last-control");
     expect(watchLevel).toBe("control");
-    expect(aboutReturn).toBe("details-about-panel");
-    expect(aboutLevel).toBe("body");
+    expect(aboutReturn).toBe("details-tab-about");
+    expect(aboutLevel).toBe("tab");
   });
 });
 
+describe("Details page reading", () => {
+  function setup(tab: "watch" | "about") {
+    // Arrange
+    const dom = new JSDOM(`
+      <aside id="details-panel" hidden>
+        <button id="details-tab-watch" tabindex="0"></button>
+        <button id="details-tab-about" tabindex="-1"></button>
+        <section id="details-watch-panel" tabindex="0">
+          <button id="watch-first">First Watch control</button>
+          <a id="watch-last" href="https://example.com/watch">Last Watch control</a>
+        </section>
+        <section id="details-about-panel" tabindex="0" hidden>
+          <button id="about-first">First About control</button>
+          <a id="about-last" href="https://example.com/about">Last About control</a>
+        </section>
+        <a id="details-panel-source" href="https://example.com/source">Source</a>
+      </aside>
+    `);
+    const doc = dom.window.document;
+    const panel = doc.getElementById("details-panel") as HTMLElement;
+    const controller = new DetailsPanelController({
+      window: dom.window as unknown as Window,
+      document: doc,
+      panel,
+    });
+    const body = doc.getElementById(`details-${tab}-panel`) as HTMLElement;
+    const first = doc.getElementById(`${tab}-first`) as HTMLElement;
+    const last = doc.getElementById(`${tab}-last`) as HTMLElement;
+    const source = doc.getElementById("details-panel-source") as HTMLElement;
+    const bodyRect = rectangle(0, 100);
+    Object.defineProperties(body, {
+      clientHeight: { configurable: true, value: 100 },
+      scrollHeight: { configurable: true, value: 400 },
+    });
+    body.getBoundingClientRect = () => bodyRect;
+    const scrollBy = vi.fn(({ top }: ScrollToOptions) => {
+      body.scrollTop = Math.max(0, Math.min(300, body.scrollTop + Number(top ?? 0)));
+    });
+    body.scrollBy = scrollBy as unknown as typeof body.scrollBy;
+    first.scrollIntoView = vi.fn();
+    last.scrollIntoView = vi.fn();
+    source.scrollIntoView = vi.fn();
+    controller.open();
+    controller.setTab(tab);
+    return { dom, doc, controller, body, first, last, source, scrollBy };
+  }
+
+  function rectangle(top: number, bottom: number): DOMRect {
+    return {
+      x: 0,
+      y: top,
+      top,
+      right: 240,
+      bottom,
+      left: 0,
+      width: 240,
+      height: bottom - top,
+      toJSON: () => ({}),
+    };
+  }
+
+  for (const tab of ["watch", "about"] as const) {
+    it(`${tab} focuses a fully visible next control`, () => {
+      // Arrange
+      const { dom, doc, body, first, last } = setup(tab);
+      body.getBoundingClientRect = () => rectangle(0, 100);
+      first.getBoundingClientRect = () => rectangle(10, 30);
+      last.getBoundingClientRect = () => rectangle(40, 60);
+      first.focus();
+
+      // Act
+      first.dispatchEvent(new dom.window.KeyboardEvent("keydown", {
+        key: "ArrowDown",
+        bubbles: true,
+      }));
+
+      // Assert
+      expect(doc.activeElement).toBe(last);
+    });
+
+    it(`${tab} pages before an off-screen next control`, () => {
+      // Arrange
+      const { dom, doc, body, first, last, scrollBy } = setup(tab);
+      body.getBoundingClientRect = () => rectangle(0, 100);
+      first.getBoundingClientRect = () => rectangle(10, 30);
+      last.getBoundingClientRect = () => rectangle(180, 200);
+      first.focus();
+
+      // Act
+      first.dispatchEvent(new dom.window.KeyboardEvent("keydown", {
+        key: "ArrowDown",
+        bubbles: true,
+      }));
+
+      // Assert
+      expect(scrollBy).toHaveBeenCalledWith({ top: 75, behavior: "auto" });
+      expect(doc.activeElement).toBe(first);
+    });
+
+    it(`${tab} reaches the source action at the bottom boundary`, () => {
+      // Arrange
+      const { dom, doc, body, first, last, source } = setup(tab);
+      body.scrollTop = 300;
+      first.getBoundingClientRect = () => rectangle(-100, -80);
+      last.getBoundingClientRect = () => rectangle(10, 30);
+      last.focus();
+
+      // Act
+      last.dispatchEvent(new dom.window.KeyboardEvent("keydown", {
+        key: "ArrowDown",
+        bubbles: true,
+      }));
+
+      // Assert
+      expect(doc.activeElement).toBe(source);
+    });
+
+    it(`${tab} reads upward before returning to the tab`, () => {
+      // Arrange
+      const { dom, doc, body, last, source, scrollBy } = setup(tab);
+      body.scrollTop = 150;
+      last.getBoundingClientRect = () => rectangle(-80, -60);
+      source.focus();
+
+      // Act
+      source.dispatchEvent(new dom.window.KeyboardEvent("keydown", {
+        key: "ArrowUp",
+        bubbles: true,
+      }));
+      const focusedDuringReading = doc.activeElement;
+      body.scrollTop = 0;
+      body.focus();
+      body.dispatchEvent(new dom.window.KeyboardEvent("keydown", {
+        key: "ArrowUp",
+        bubbles: true,
+      }));
+
+      // Assert
+      expect(scrollBy).toHaveBeenCalledWith({ top: -75, behavior: "auto" });
+      expect(focusedDuringReading).toBe(source);
+      expect(doc.activeElement?.id).toBe(`details-tab-${tab}`);
+    });
+
+    it(`${tab} exits to the active tab with Left and Right`, () => {
+      // Arrange
+      const { dom, doc, first } = setup(tab);
+      first.focus();
+
+      // Act
+      first.dispatchEvent(new dom.window.KeyboardEvent("keydown", {
+        key: "ArrowLeft",
+        bubbles: true,
+      }));
+      const focusedAfterLeft = doc.activeElement?.id;
+      first.focus();
+      first.dispatchEvent(new dom.window.KeyboardEvent("keydown", {
+        key: "ArrowRight",
+        bubbles: true,
+      }));
+      const focusedAfterRight = doc.activeElement?.id;
+
+      // Assert
+      expect(focusedAfterLeft).toBe(`details-tab-${tab}`);
+      expect(focusedAfterRight).toBe(`details-tab-${tab}`);
+    });
+  }
+});
+
 describe("CountrySelectorController", () => {
-  function setup() {
+  const recordedRegions = JSON.parse(
+    JSON.parse(
+      readFileSync(
+        join(process.cwd(), "tests/fixtures/e2e/api-themoviedb-org-3-watch-providers-regions-d3d2a898.json"),
+        "utf8",
+      ),
+    ).body,
+  ).results.map((region: { iso_3166_1: string; english_name: string }) => ({
+    code: region.iso_3166_1,
+    name: region.english_name,
+  }));
+
+  function setup(regions = recordedRegions, selectedCode = "CO") {
     const dom = new JSDOM(`
       <button id="country-control"></button>
       <div id="country-selector" hidden>
@@ -496,17 +750,17 @@ describe("CountrySelectorController", () => {
       </div>
     `);
     const doc = dom.window.document;
+    Object.defineProperty(dom.window.HTMLElement.prototype, "scrollIntoView", {
+      configurable: true,
+      value: vi.fn(),
+    });
     const onChange = vi.fn();
     const controller = new CountrySelectorController({
       window: dom.window as unknown as Window,
       document: doc,
       root: doc.getElementById("country-selector") as HTMLElement,
-      regions: [
-        { code: "AR", name: "Argentina" },
-        { code: "BR", name: "Brazil" },
-        { code: "CO", name: "Colombia" },
-      ],
-      selectedCode: "AR",
+      regions,
+      selectedCode,
       onChange,
     });
     return { dom, doc, controller, onChange };
@@ -522,8 +776,8 @@ describe("CountrySelectorController", () => {
     controller.apply();
 
     // Assert
-    expect(controller.selectedCode).toBe("BR");
-    expect(onChange).toHaveBeenCalledWith("BR");
+    expect(controller.selectedCode).toBe("CR");
+    expect(onChange).toHaveBeenCalledWith("CR");
   });
 
   it("Country selection cancel: Escape keeps the previous region", () => {
@@ -536,20 +790,22 @@ describe("CountrySelectorController", () => {
     controller.handleKey(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 
     // Assert
-    expect(controller.selectedCode).toBe("AR");
+    expect(controller.selectedCode).toBe("CO");
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("Letter search: typing a prefix focuses the matching country", () => {
+  it("Letter search reaches Argentina: typing a then r focuses it", () => {
     // Arrange
     const { dom, controller } = setup();
     controller.open();
 
     // Act
     controller.handleKey(new dom.window.KeyboardEvent("keydown", { key: "a", bubbles: true }));
+    controller.handleKey(new dom.window.KeyboardEvent("keydown", { key: "r", bubbles: true }));
 
     // Assert
-    expect(controller.activeIndex).toBe(0);
+    expect(controller.activeIndex).toBe(recordedRegions.findIndex((region: { code: string }) =>
+      region.code === "AR"));
   });
 
   it("Country cancel restores focus to the country control", () => {
@@ -566,26 +822,86 @@ describe("CountrySelectorController", () => {
     expect(activeId).toBe(control.id);
   });
 
-  it("Country list is bounded: renders at most 10 visible rows", () => {
+  it("First and last regions are reachable by pointer: every recorded region is rendered within the policy bound", () => {
     // Arrange
-    const dom = new JSDOM(`<div id="country-selector" hidden><ul id="country-list" role="listbox"></ul></div>`);
-    const doc = dom.window.document;
-    const controller = new CountrySelectorController({
-      window: dom.window as unknown as Window,
-      document: doc,
-      root: doc.getElementById("country-selector") as HTMLElement,
-      regions: Array.from({ length: 250 }, (_, index) => ({
-        code: `${String.fromCharCode(65 + (index % 26))}${String.fromCharCode(65 + (Math.floor(index / 26) % 26))}`,
-        name: `Country ${index}`,
-      })),
-      selectedCode: "CO",
-    });
+    const { doc, controller } = setup();
 
     // Act
     controller.open();
+    const options = [...doc.querySelectorAll<HTMLElement>("#country-list [role=\"option\"]")];
 
     // Assert
-    expect(doc.getElementById("country-list")!.querySelectorAll("li").length).toBeLessThanOrEqual(10);
+    expect(recordedRegions).toHaveLength(139);
+    expect(options).toHaveLength(139);
+    expect(options.length).toBeLessThanOrEqual(250);
+    expect(options.map((option) => option.dataset.code)).toEqual(
+      expect.arrayContaining(["AR", "ZM", "ZW"]),
+    );
+  });
+
+  it("Country list moves the active option without rebuilding its DOM", () => {
+    // Arrange
+    const { controller, doc } = setup();
+    controller.open();
+    const list = doc.getElementById("country-list") as HTMLElement;
+    const options = [...list.querySelectorAll<HTMLElement>("[role=\"option\"]")];
+
+    // Act
+    controller.moveDown();
+    const optionsAfterMove = [...list.querySelectorAll<HTMLElement>("[role=\"option\"]")];
+
+    // Assert
+    expect(optionsAfterMove.every((option, index) => option === options[index])).toBe(true);
+  });
+
+  it("D-pad reaches the ends of the list: Up wraps from Albania to Zimbabwe", () => {
+    // Arrange
+    const { doc, controller, onChange } = setup(recordedRegions, "CO");
+    controller.open();
+
+    // Act
+    while ((doc.activeElement as HTMLElement | null)?.dataset.code !== "AL") {
+      controller.moveUp();
+    }
+    controller.moveUp();
+    const zimbabwe = (doc.activeElement as HTMLElement | null)?.dataset.code;
+    controller.moveUp();
+    const zambia = (doc.activeElement as HTMLElement | null)?.dataset.code;
+    controller.apply();
+
+    // Assert
+    expect(zimbabwe).toBe("ZW");
+    expect(zambia).toBe("ZM");
+    expect(onChange).toHaveBeenCalledWith("ZM");
+  });
+
+  it("Visitor presses Left and Right: both are inert while the country list is open", () => {
+    // Arrange
+    const { dom, doc, controller } = setup();
+    controller.open();
+    const activeBefore = doc.activeElement;
+    const indexBefore = controller.activeIndex;
+    const left = new dom.window.KeyboardEvent("keydown", {
+      key: "ArrowLeft",
+      bubbles: true,
+      cancelable: true,
+    });
+    const right = new dom.window.KeyboardEvent("keydown", {
+      key: "ArrowRight",
+      bubbles: true,
+      cancelable: true,
+    });
+
+    // Act
+    controller.handleKey(left);
+    controller.handleKey(right);
+
+    // Assert
+    expect(controller.activeIndex).toBe(indexBefore);
+    expect(doc.activeElement).toBe(activeBefore);
+    expect(controller.isOpen).toBe(true);
+    expect(left.defaultPrevented).toBe(true);
+    expect(right.defaultPrevented).toBe(true);
   });
 
   it("Country name labels and delegated activation: pointer, touch, and keyboard share one confirmation path", () => {
