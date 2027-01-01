@@ -10,8 +10,9 @@
 
 ## 2. Host CI jobs recover
 
-- [ ] 2.1 Push and verify through the public Actions API that `toolchain-smoke`, `unit-integration`, and `compose` pass their bootstrap step
-- [ ] 2.2 For each further failure the three jobs expose, add a failing test first, fix it, and verify the job is green; record each in this file
+- [x] 2.1 Push and verify through the public Actions API that `toolchain-smoke`, `unit-integration`, and `compose` pass their bootstrap step
+- [x] 2.2 For each further failure the three jobs expose, add a failing test first, fix it, and verify the job is green; record each in this file
+  - Result: CI run 53176631606 on `dev` (f48793f) passed every job, including `toolchain-smoke`, `unit-integration`, and `compose`. No further failures were exposed, so no extra fixes were needed.
 - [ ] 2.3 Verify `build` and `deploy` run on `main` and that the published site's deployment SHA matches the pushed commit
 
 ## 3. Live smoke diagnostics
