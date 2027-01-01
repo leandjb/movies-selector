@@ -13,7 +13,8 @@
 - [x] 2.1 Push and verify through the public Actions API that `toolchain-smoke`, `unit-integration`, and `compose` pass their bootstrap step
 - [x] 2.2 For each further failure the three jobs expose, add a failing test first, fix it, and verify the job is green; record each in this file
   - Result: CI run 53176631606 on `dev` (f48793f) passed every job, including `toolchain-smoke`, `unit-integration`, and `compose`. No further failures were exposed, so no extra fixes were needed.
-- [ ] 2.3 Verify `build` and `deploy` run on `main` and that the published site's deployment SHA matches the pushed commit
+- [x] 2.3 Verify `build` and `deploy` run on `main` and that the published site's deployment SHA matches the pushed commit
+  - Result: CI run 53177647599 on `main` (f76249e) passed every job including `build` and `deploy`; the Pages deployment SHA is f76249e and the site serves `#winner-title`.
 
 ## 3. Live smoke diagnostics
 
@@ -21,6 +22,7 @@
 - [x] 3.2 Add a test that a failed journey output names journey, engine, and underlying error including HTTP status, observe it fail, then implement the reporting in `tests/e2e-live/` and verify it passes
 - [x] 3.3 If 3.1 finds a defect in the smoke or the site, add a failing test, fix it, and verify it; otherwise record that no fix applies
 - [ ] 3.4 Run `docker compose run --rm e2e-live` and dispatch the `Live smoke` workflow; verify the job output meets the attribution requirement and a run after the redeploy passes or fails with a named cause
+  - Partial result: Live smoke run 53178318212 (after the redeploy) passed in chromium, firefox, and webkit, confirming the stale-site cause. `chromium79` failed in CI but passes locally against the same site (`E2E_ENGINES=chromium79 docker compose run --rm e2e-live`); its job log is not readable without credentials, so its cause is still unnamed. Needs `gh run view 53178318212 --log-failed --job 164676008328`.
 
 ## 4. Integration checks
 
